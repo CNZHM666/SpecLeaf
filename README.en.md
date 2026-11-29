@@ -9,7 +9,7 @@
 <h1 align="center">SpecLeaf</h1>
 
 <p align="center">
-  <strong>Turn multi-turn AI chats into a living, source-cited <code>SPEC.md</code> for Vibe Coding</strong>
+  <strong>One living project summary from your AI chats, with links back to the original messages</strong>
 </p>
 
 <p align="center">
@@ -26,58 +26,41 @@
 </p>
 
 <p align="center">
-  30 turns in, 3 architecture pivots later — where did your real decisions go?<br>
-  <strong>SpecLeaf</strong> is a local-first Chrome / Edge extension beside ChatGPT, DeepSeek, Claude, Gemini, Doubao, Kimi, and Qwen. As your discussion evolves, it builds one <strong>project wiki with verifiable citations</strong> so you can export Markdown straight to <strong>Cursor</strong>, <strong>Codex</strong>, <strong>Claude Code</strong>, or teammates.
+  Come back to a project after a few days and remember where you left off.<br>
+  <strong>SpecLeaf</strong> is a local-first extension for Chrome and Edge. Bring together AI chats about the same project to see <strong>where things stand, what you decided, and what’s still open</strong>. Review changes as you keep chatting, and open the original messages to see how you reached a decision.
 </p>
 
 > [!NOTE]
-> **Alpha · Chrome / Edge (Edge Add-ons listing coming soon).** Local reading, keyword search, project files, sticky notes, and Markdown export require no AI key. Wiki generation and incremental updates use your own model API (BYOK, direct to provider). Verify key conclusions against inline citations and back up your data before upgrading.
+> **Alpha · Chrome / Edge (Edge Add-ons listing coming soon).** Local reading, keyword search, project files, sticky notes, and Markdown export require no AI key. Generating and updating summaries uses your own model API (BYOK, direct to provider). Verify key conclusions against inline citations and back up your data before upgrading.
 
 ## What problem does it solve?
 
-| Pain point in long AI chats | How SpecLeaf handles it |
+| The problem | How SpecLeaf helps |
 | :--- | :--- |
-| You pivot architecture (e.g. Electron → Tauri) or change limits at turn 25, leaving stale specs buried across screens | **Incremental diff & review**: extracts new/changed points as Markdown review cards (replace, merge, add, or create a new chapter) and cleans up superseded open questions |
-| Handing a discussed spec to Cursor / Codex / Claude Code means copy-pasting fragments from chat history | **3-mode Markdown export**: switch between **Brief**, **Handoff**, and **Audit** Markdown in one click (copy or download `.md`) without regenerating |
-| Hard to trust an AI summary without knowing whether a line was your decision or an AI suggestion | **Verifiable source citations**: separates **Your Decisions** vs **AI Suggestions** vs **Open Questions**; click any citation to inspect the original quote and surrounding context |
-| Switching AI platforms breaks your working notes and reference files | **Sidebar Files & bidirectional Sticky Notes**: drop/paste files once, drag selected chat text into Sticky Notes, and drag notes or files back into any AI composer |
+| One project sprawls across several AI chats | Bring selected conversations into one project and see its progress, decisions, and open questions in one overview |
+| A decision changes and the old version is still in the chat | Preview additions, merges, and replacements before saving them to the relevant chapter |
+| You remember the decision but forget why you made it | See your decisions, AI suggestions, and open questions separately, then follow a citation to the original message and its context |
 
 ## Why use SpecLeaf?
 
-- **Native sidebar workspace beside your AI chats.** Create projects, generate a first wiki in the background, review incremental updates (replace old paragraphs, target subsections, or create a new chapter inline), read chapters with an in-chapter outline and source markers, and keep **Files** and **Sticky Notes** right next to the chat—separate from formal wiki prose.
-- **Full Workbench for deep review and traceability.** Browse the one-page project **Overview**, filter **Your Decisions** vs **AI Suggestions** in the **Knowledge Ledger**, and inspect every claim side by side with the original conversation message and surrounding context.
-- **Three Markdown export modes (copy or download).** Switch between **Brief** (clean reading & quick context), **Handoff** (technical specs, confirmed decisions, and compact locators for Cursor / Codex / Claude Code), and **Audit** (full overview, attribution marks, excerpts, and check details) in both the Workbench and the sidebar—without regenerating.
-- **Local-first, with BYOK AI on demand.** Conversations, the knowledge ledger, wiki versions, files, and notes stay in your browser's IndexedDB. Reading, keyword search, and export run locally. When you generate or update a wiki, only the selected material is sent directly to your configured provider.
+- **Organize as you chat in the sidebar.** Start a project, generate its first summary, and review what changed. Files and sticky notes stay within reach for reuse in chat.
+- **Review the whole project in the Workbench.** Open chapters from the overview, filter knowledge points by status, and read the original conversation beside the summary.
+- **Export Markdown for reuse.** Copy or download Brief, Handoff, or Audit from the sidebar or Workbench to keep a copy, share it with someone, or continue the discussion in another AI tool.
+- **Local-first, with BYOK AI on demand.** Conversations, the knowledge ledger, wiki versions, files, and notes stay in your browser's IndexedDB. Reading, keyword search, and export run locally. When you generate or update a summary, the selected material is sent directly to your configured provider.
 
 ## Preview
 
-**[🚀 Try the English live demo (No install / No API key)](https://cnzhm666.github.io/SpecLeaf/?lang=en#/overview)** · Explore the project overview, Knowledge Ledger, side-by-side citations, and 3-mode Markdown export.
+**[🚀 Try the English live demo (No install / No API key)](https://cnzhm666.github.io/SpecLeaf/?lang=en#/overview)** · See where a sample project stands, then open a decision’s original conversation.
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="SpecLeaf live demo: maintain a structured, source-cited project spec beside your AI chat and export Markdown in one click" width="920">
-  <br><sub>Live demo: generate and incrementally update a living spec beside your AI chat, verify original quotes, and export Markdown in one click</sub>
+  <img src="docs/images/demo.gif" alt="Organize and update a project summary beside an AI chat, verify original quotes, and export Markdown" width="920">
 </p>
 
 ## Quick start (3 steps)
 
 1. **Start a project.** Open the SpecLeaf side panel on any supported AI site and click **New** (or organize existing conversations from the **Project Workbench**). Configure your own model API in **Settings → AI settings** when ready to generate or update.
-2. **Evolve the doc as you chat.** Generate a first wiki in the background; as the conversation grows, review extracted additions and replacements with verbatim quotes before saving (or route items straight into a new chapter).
-3. **Hand off or reuse.** Export **Brief**, **Handoff**, or **Audit** Markdown to **Cursor / Codex / Claude Code** in one click, and drag files or sticky notes directly into any AI composer.
-
-## Supported platforms and sources
-
-| Source | File import | Automatic web capture & sidebar |
-| :--- | :--- | :--- |
-| **ChatGPT** | ✅ Official export | ✅ Supported, with dedicated history sync |
-| **Claude** | ✅ Official export | 🧪 Experimental (with native history sync) |
-| **Gemini** | ✅ Google Takeout JSON | 🧪 Experimental (with native history sync) |
-| **DeepSeek** | ✅ Official export | 🧪 Experimental (with native history sync) |
-| **Doubao** | — | 🧪 Experimental (with native history sync) |
-| **Kimi** | — | 🧪 Experimental (with native history sync) |
-| **Qwen (including Qwen Intl)** | — | 🧪 Experimental (with native history sync) |
-| **Generic Markdown / JSON** | ✅ Compatible conversation files | — |
-
-Web capture runs by default once the browser grants access to a supported site. You can toggle site access per host in your browser's extension settings. Experimental capture only saves messages currently loaded on the page, so older history may be incomplete (you can also trigger native history sync from the sidebar).
+2. **Generate and update the summary.** Click **Update** for the first summary. As the discussion continues, open the preview and confirm what to save.
+3. **Pick up where you left off.** Open the overview to check progress and open questions, then follow citations from the chapters if you need the original wording. Copy or download Markdown when you want to use the summary elsewhere.
 
 ## How it works
 
@@ -85,7 +68,7 @@ Web capture runs by default once the browser grants access to a supported site. 
 flowchart LR
   A["Create or open project in sidebar"] --> B["Sync & review chat updates"]
   B --> C["Save decisions & citations to ledger"]
-  C --> D["Read, check sources & manage versions in Workbench"]
+  C --> D["Review progress, original messages & versions"]
   C --> E["Export Brief / Handoff / Audit Markdown"]
 ```
 
