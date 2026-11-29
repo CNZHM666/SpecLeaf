@@ -1,18 +1,21 @@
 import {expect,it} from "vitest";
 import zh from "../../README.md?raw";
 import en from "../../README.en.md?raw";
-import principles from "../../PRODUCT_PRINCIPLES.md?raw";
+import zhPrinciples from "../../PRODUCT_PRINCIPLES.md?raw";
+import enPrinciples from "../../docs/en/PRODUCT_PRINCIPLES.md?raw";
 import {version} from "../../package.json";
 
-it("leads with source-checkable Markdown and states the key-free search option",()=>{
+it("introduces a project summary with original messages and explains key-free search",()=>{
  const zhIntro = zh.split("## 安装到")[0], enIntro = en.split("## Install on")[0];
  expect(enIntro).toContain('href="README.md">简体中文</a>');
  expect(zhIntro).toContain('href="README.en.md">English</a>');
  expect(zhIntro).toMatch(/(?:基础|关键词)搜索[^。\n]*(?:无需|不需要) AI Key/u);
  expect(enIntro).toMatch(/(?:basic|keyword) search[^.\n]*(?:needs?|requires?) no AI key/iu);
- expect(zhIntro).toMatch(/可核对原话/u);
+ expect(zhIntro).toMatch(/项目总结/u);
+ expect(zhIntro).toMatch(/原话/u);
  expect(zhIntro).toMatch(/导出 Markdown/u);
- expect(enIntro).toMatch(/verifiable citations/iu);
+ expect(enIntro).toMatch(/project summary/iu);
+ expect(enIntro).toMatch(/original messages/iu);
  expect(enIntro).toMatch(/export[^.\n]*Markdown/iu);
  for(const text of [zh,en]){
   expect(text).toContain("docs/images/demo.gif");
@@ -32,16 +35,12 @@ it("links directly to the current preview ZIP and explains loading it in both br
   expect(install.match(/^\d\. /gmu)).toHaveLength(3);
  }
 });
-it("retains the product principles' import and native-integration boundaries in both editions",()=>{
- const scope=principles.split("\n")[6];
- for(const platform of ["ChatGPT","Claude","Gemini","Google Takeout JSON","DeepSeek"]){
-  expect(scope).toContain(platform);
-  expect(zh).toContain(platform);
-  expect(en).toContain(platform);
+it("keeps platform coverage and capture boundaries in both versions of the product principles",()=>{
+ for(const text of [zhPrinciples,enPrinciples]){
+  for(const platform of ["ChatGPT","Claude","Gemini","Google Takeout JSON","DeepSeek","Kimi","Qwen"])expect(text).toContain(platform);
  }
- expect(zh).toMatch(/浏览器授予(?:对应)?网站权限后[^。\n]*默认(?:自动运行|启用)/u);
- expect(en).toMatch(/by default once the browser grants access/iu);
- expect(zh).toMatch(/仅保存当前已加载的消息[^。\n]*(?:不保证完整历史|更早的历史可能尚未加载)/u);
- expect(en).toMatch(/only saves messages currently loaded[^.\n]*older history may be incomplete/iu);
- for(const text of [zh,en])for(const platform of ["Kimi","Qwen"])expect(text).toContain(platform);
+ expect(zhPrinciples).toMatch(/浏览器授予(?:对应)?网站权限后[^。\n]*默认(?:自动运行|启用)/u);
+ expect(enPrinciples).toMatch(/run automatically after browser website permission/iu);
+ expect(zhPrinciples).toMatch(/仅保存当前已加载的消息[^。\n]*(?:不保证完整历史|更早的历史可能尚未加载)/u);
+ expect(enPrinciples).toMatch(/saves currently loaded messages, not guaranteed full history/iu);
 });
