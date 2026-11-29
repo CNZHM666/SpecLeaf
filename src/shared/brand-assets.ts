@@ -5,7 +5,7 @@ import darkFavicon from "../assets/brand/icon-dark-32.png";
 
 export const brandLogos = { light: lightLogo, dark: darkLogo };
 
-/** Match the app's explicit theme, including appearance messages from the host. */
+/** Match the browser chrome's color scheme for the tab favicon, falling back to document theme. */
 export function installBrandFavicon(): void {
   let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!icon) {
@@ -14,7 +14,16 @@ export function installBrandFavicon(): void {
     icon.type = "image/png";
     document.head.append(icon);
   }
-  const update = () => { icon.href = document.documentElement.dataset.theme === "dark" ? darkFavicon : lightFavicon; };
+  const media = typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-color-scheme: dark)")
+    : null;
+  const update = () => {
+    const dark = media ? media.matches : document.documentElement.dataset.theme === "dark";
+    icon.href = dark ? darkFavicon : lightFavicon;
+  };
   update();
-  new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  media?.addEventListener?.("change", update);
+  if (!media) {
+    new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
 }

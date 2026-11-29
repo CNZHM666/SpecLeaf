@@ -61,7 +61,7 @@ describe("Knowledge Space Overview interaction", () => {
     fireEvent.click(screen.getByRole("button", { name: "How to import a ChatGPT export" }));
     expect(screen.getByRole("dialog", { name: "Import your ChatGPT data" })).toBeVisible();
     expect(screen.getByText("Request an export in ChatGPT")).toBeVisible();
-    expect(screen.getByText("Choose the file in ChatAtlas")).toBeVisible();
+    expect(screen.getByText("Choose the file in SpecLeaf")).toBeVisible();
     expect(screen.getByRole("link", { name: "Open OpenAI's official export instructions" })).toHaveAttribute("href", "https://help.openai.com/en/articles/7260999-how-do-i-export-my-chatgpt-history-and-data");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

@@ -22,7 +22,7 @@ afterEach(() => { navigator.stop(); vi.useRealTimers(); document.getElementById(
 it("keeps one labelled ChatAtlas button directly left of Share even when a model control is present",()=>{
  navigator.stop();document.body.innerHTML='<div id="stage-slideover-sidebar"><header><button>ChatGPT</button></header></div><header><div id="models"><button data-testid="model-switcher-dropdown-button">ChatGPT</button></div><div id="actions"><button id="share">分享</button><button>更多</button></div></header><main></main>';
  navigator.start();const share=document.querySelector("#share")!,entry=document.querySelector(".atlas-navigator-trigger")!;
- expect(share.previousElementSibling).toBe(entry);expect(entry).toHaveClass("atlas-navigator-trigger--toolbar");expect(entry).toHaveTextContent("ChatAtlas");
+ expect(share.previousElementSibling).toBe(entry);expect(entry).toHaveClass("atlas-navigator-trigger--toolbar");expect(entry).toHaveTextContent("SpecLeaf");
  navigator.ensureTrigger();expect(document.querySelectorAll(".atlas-navigator-trigger")).toHaveLength(1);
  share.replaceWith(share.cloneNode(true));navigator.ensureTrigger();expect(document.querySelector("#share")!.previousElementSibling).toBe(entry);
 });
@@ -33,7 +33,7 @@ it("finds the top Share action outside semantic headers and ignores message shar
 });
 it("keeps the upper-right shortcut when only the left model and navigation controls are present",()=>{
  navigator.stop();document.body.innerHTML='<header><button data-testid="model-switcher-dropdown-button">ChatGPT</button></header><div id="stage-sidebar"><div id="new"><a href="/">新聊天</a></div><a href="/tasks">定时任务</a></div><main><article><button>分享</button></article></main>';navigator.start();
- const entry=document.querySelector<HTMLButtonElement>(".atlas-navigator-trigger")!;expect(entry.parentElement).toBe(document.body);expect(entry).toHaveClass("atlas-navigator-trigger--edge");expect(entry.textContent).toBe("ChatAtlas");expect(entry.querySelector(".atlas-trigger-mark img")).toHaveAttribute("alt", "");
+ const entry=document.querySelector<HTMLButtonElement>(".atlas-navigator-trigger")!;expect(entry.parentElement).toBe(document.body);expect(entry).toHaveClass("atlas-navigator-trigger--edge");expect(entry.textContent).toBe("SpecLeaf");expect(entry.querySelector(".atlas-trigger-mark img")).toHaveAttribute("alt", "");
  navigator.ensureTrigger();expect(document.querySelectorAll(".atlas-navigator-trigger")).toHaveLength(1);
 });
 it("keeps one working edge shortcut and moves it beside Share when the toolbar appears",async()=>{
@@ -53,7 +53,7 @@ it("keeps an entry on project and custom-GPT pages, including before the main el
   navigator.stop(); window.history.replaceState({}, "", "/g/g-project/c/project-thread"); document.body.innerHTML="";
   navigator.start();
   const entry=document.querySelector<HTMLButtonElement>(".atlas-navigator-trigger")!;
-  expect(entry).toHaveClass("atlas-navigator-trigger--edge");expect(entry.textContent).toContain("ChatAtlas");
+  expect(entry).toHaveClass("atlas-navigator-trigger--edge");expect(entry.textContent).toContain("SpecLeaf");
   sendMessage.mockResolvedValueOnce({ok:true,unsupported:false});entry.click();
   await vi.waitFor(()=>expect(sendMessage).toHaveBeenCalledWith({type:"ATLAS_OPEN_SIDEPANEL"}));
   navigator.stop();window.history.replaceState({},"","/g/g-project/project");navigator.start();
@@ -100,7 +100,7 @@ it("opens a single isolated project frame without reading project text into the 
   await navigator.open();
   const frame = root().querySelector<HTMLIFrameElement>(".project-frame")!;
   expect(frame.src).toContain("sidecar.html?conversation=first");
-  expect(frame.title).toBe("ChatAtlas 知识助手");
+  expect(frame.title).toBe("SpecLeaf 知识助手");
   expect(root().querySelector(".tabs,.route,.query-toggle,.summary")).toBeNull();
   navigator.ensureTrigger(); await navigator.open();
   expect(root().querySelectorAll("iframe")).toHaveLength(1); expect(sendMessage).toHaveBeenCalledWith({type:"ATLAS_OPEN_SIDEPANEL"});
@@ -113,7 +113,7 @@ it("provides the same project entry on the welcome page and keeps it beside the 
   const anchor = document.querySelector<HTMLButtonElement>("#page-header button")!;
   vi.spyOn(anchor,"getBoundingClientRect").mockReturnValue({x:980,y:20,left:980,right:1016,top:20,bottom:56,width:36,height:36,toJSON:()=>({})});
   navigator.start(); const entry = anchor.previousElementSibling as HTMLButtonElement;
-  expect(entry).toHaveAttribute("aria-label","ChatAtlas 知识助手");
+  expect(entry).toHaveAttribute("aria-label","SpecLeaf 知识助手");
   anchor.parentElement!.replaceChildren(anchor); navigator.ensureTrigger(); expect(anchor.previousElementSibling).toHaveClass("atlas-navigator-trigger");
   await navigator.open(); expect(root().querySelector<HTMLIFrameElement>("iframe")!.src).toContain("conversation=&"); expect(sendMessage).toHaveBeenCalledWith({type:"ATLAS_OPEN_SIDEPANEL"});
   root().querySelector<HTMLButtonElement>(".brand")!.click(); expect(sendMessage).toHaveBeenLastCalledWith({type:"ATLAS_OPEN"});
@@ -155,7 +155,7 @@ it("restores the page entry immediately on return and replaces a stale entry fro
  document.querySelector(".atlas-navigator-trigger")!.remove();
  window.dispatchEvent(new Event("focus"));vi.advanceTimersByTime(20);
  expect(document.querySelectorAll(".atlas-navigator-trigger")).toHaveLength(1);
- expect(document.querySelector(".atlas-trigger-label")).toHaveTextContent("ChatAtlas");
+ expect(document.querySelector(".atlas-trigger-label")).toHaveTextContent("SpecLeaf");
  navigator.stop();vi.useRealTimers();
 });
 

@@ -170,9 +170,9 @@ export function KnowledgeReader({ card, conversations, anchors, previous, next, 
             const ids = new Set(episode.messageIds);
             const sectionMessages = allMessages.filter((message) => ids.has(message.id));
             return <section id={`knowledge-${conversation.id}-${episode.id}`} key={episode.id} className="chapter-reader-section"><h3>{episode.title}</h3>{episode.contextHeader ? <p className="chapter-reader-context">{episode.contextHeader}</p> : null}<QuestionReader messages={sectionMessages} zh={zh} focusMessageId={initialMessageId ?? restoredMessageId} focusPlacement={initialMessageId ? "question" : "evidence"} onCopy={copyMessage} onMark={addMark} /></section>;
-          }) : <p className="knowledge-reader-status">{zh ? "这条来源的对话内容尚未保存到 ChatAtlas。" : "This source has no conversation content saved in ChatAtlas yet."}</p>}
+          }) : <p className="knowledge-reader-status">{zh ? "这条来源的对话内容尚未保存到 SpecLeaf。" : "This source has no conversation content saved in SpecLeaf yet."}</p>}
           <div className="knowledge-reader-source-actions">
-            {hasExcerpt ? <button onClick={() => setExpanded((current) => { const next = new Set(current); if (next.has(conversation.id)) next.delete(conversation.id); else next.add(conversation.id); return next; })}>{expanded.has(conversation.id) ? zh ? "收起完整对话" : "Show relevant discussion" : zh ? "在 ChatAtlas 查看完整对话" : "Read full conversation in ChatAtlas"}</button> : null}
+            {hasExcerpt ? <button onClick={() => setExpanded((current) => { const next = new Set(current); if (next.has(conversation.id)) next.delete(conversation.id); else next.add(conversation.id); return next; })}>{expanded.has(conversation.id) ? zh ? "收起完整对话" : "Show relevant discussion" : zh ? "在 SpecLeaf 查看完整对话" : "Read full conversation in SpecLeaf"}</button> : null}
           </div>
         </section>;
       }) : <p className="knowledge-reader-status">{zh ? "这个知识还没有关联对话。可以在编辑模式中添加来源，并写下自己的理解。" : "No conversations are linked yet. Add a source and your understanding in Edit mode."}</p>}

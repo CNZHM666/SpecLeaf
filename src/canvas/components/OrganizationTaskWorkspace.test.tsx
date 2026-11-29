@@ -50,8 +50,8 @@ describe("organization task workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: /1 source/ }));
     expect(onSourceRefs).toHaveBeenCalledWith([{ conversationId: conversation.id, messageId: message.id }]);
     rerender(<PreferencesProvider><OrganizationTaskWorkspace {...props} sourceRefs={[{ conversationId: conversation.id, messageId: message.id }]} onSourceRefs={onSourceRefs} /></PreferencesProvider>);
-    await waitFor(() => expect(screen.getByRole("button", { name: /Read in ChatAtlas/ })).toBeVisible());
-    fireEvent.click(screen.getByRole("button", { name: /Read in ChatAtlas/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Read in SpecLeaf/ })).toBeVisible());
+    fireEvent.click(screen.getByRole("button", { name: /Read in SpecLeaf/ }));
     expect(onOpenConversation).toHaveBeenCalledWith(conversation.id, expect.objectContaining({ id: message.id }));
     expect(screen.queryByRole("button", { name: /Open original message/ })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "System poles" })).toBeVisible();

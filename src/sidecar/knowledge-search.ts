@@ -39,7 +39,7 @@ export function knowledgeInsertText(session:FocusSession,sectionId:string,zh:boo
  if(!chapter)throw new Error(zh?"所选章节没有可引用的内容。":"The selected chapter has no content to quote.");
  const inline=(text:string)=>text.replace(/\s+/gu," ").trim();
  const source=`${zh?"《":"“"}${inline(session.title)}${zh?"》":"”"} · ${inline(chapter.title)}`;
- const note=zh?"以下是我在 ChatAtlas 中整理的项目知识，供参考：":"For reference, project knowledge I organized in ChatAtlas:";
+ const note=zh?"以下是我在 SpecLeaf 中整理的项目知识，供参考：":"For reference, project knowledge I organized in SpecLeaf:";
  return formatComposerReference(note,source,plainComposerReference(chapter.body,true));
 }
 

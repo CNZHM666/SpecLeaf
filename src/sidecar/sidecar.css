@@ -192,6 +192,7 @@ html,body,#root { height:100%; margin:0; }
 #root:has(.native-sidecar-header) { display:flex; flex-direction:column; }
 .native-sidecar-header { display:flex; align-items:center; justify-content:space-between; padding:16px 18px 10px; background:var(--page); color:var(--text); flex:none; }
 .native-sidecar-header > strong { display:flex; align-items:center; gap:8px; font-size:22px; font-weight:650; letter-spacing:-.5px; line-height:1.35; }
+.native-sidecar-header .atlas-brand-mark { --atlas-brand-size: 26px; }
 .native-sidecar-header > div { display:flex; gap:6px; }
 .native-sidecar-header button { display:grid; place-items:center; width:32px; height:32px; border:0; border-radius:8px; background:transparent; color:var(--muted); padding:6px; cursor:pointer; }
 .native-sidecar-header button:hover { background:var(--surface-muted); color:var(--text); }

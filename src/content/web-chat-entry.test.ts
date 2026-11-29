@@ -39,7 +39,7 @@ it("shows the brand logo and name, as the ChatGPT button does at the page edge",
  const button=document.getElementById('atlas-web-chat-entry')!;
  expect(button.className).toBe("atlas-navigator-trigger atlas-navigator-trigger--edge");
  expect(button.querySelector(".atlas-trigger-mark img")?.getAttribute("src")).toMatch(/^(?:chrome-extension:\/\/atlas\/|data:image\/)/u);
- expect(button.querySelector(".atlas-trigger-label")?.textContent).toBe("ChatAtlas");
+ expect(button.querySelector(".atlas-trigger-label")?.textContent).toBe("SpecLeaf");
  expect(document.getElementById("atlas-navigator-trigger-style")).not.toBeNull();
 });
 it("aligns with a DeepSeek-style wrapped or standalone top-right icon button",()=>{

@@ -54,30 +54,9 @@
 **[🚀 在线体验中文示例（无需安装 / 无需 API Key）](https://cnzhm666.github.io/SpecLeaf/?lang=zh#/overview)** · 直接体验项目总览、知识点账本、原话并排核对与三模式 Markdown 导出。
 
 <p align="center">
-  <img src="docs/images/project-overview.png" alt="项目文档总览：一页速览章节卡片、已定关键决定与待核对状态" width="920">
-  <br><sub>项目文档总览：一页速览章节卡片、已定决策数量与待核对提醒</sub>
+  <img src="docs/images/demo.gif" alt="SpecLeaf 实录演示：在 AI 对话旁实时维护结构化项目文档、核对原话并一键导出 Markdown" width="920">
+  <br><sub>实录演示：边聊边在侧边栏自动生成与增量更新项目文档、按章节核对原话并一键导出 Markdown</sub>
 </p>
-
-<p align="center">
-  <img src="docs/images/evidence-review.png" alt="在 Wiki 章节右侧并排核对原话与对话前后文" width="920">
-  <br><sub>来源核对：正文归属标注与右侧原始对话摘录、前后文并排对照</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/sidecar-project.png" alt="ChatGPT 旁的 SpecLeaf 原生侧边栏，包含文档、资料与便利贴三个标签页" width="920">
-  <br><sub>原生侧边栏：文档 / 资料 / 便利贴三标签、写作模式切换、增量更新与三模式导出</sub>
-</p>
-
-<details>
-<summary>查看更多界面截图：工作台首页、知识点账本与侧栏章节阅读</summary>
-
-| 项目工作台首页 | 知识点账本 |
-|:---:|:---:|
-| ![项目工作台首页](docs/images/workbench-home.png) | ![知识点账本：区分你的决定与 AI 建议](docs/images/knowledge-ledger.png) |
-| **侧栏章节阅读与出处标注** | **侧栏项目与资料工作区** |
-| ![侧栏章节阅读与出处标注](docs/images/sidecar-chapter.png) | ![原生侧边栏项目视图](docs/images/sidecar-project.png) |
-
-</details>
 
 ## 3 步快速上手
 

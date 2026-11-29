@@ -64,7 +64,7 @@ export class ConversationNavigator {
     if (button.className !== className) button.className = className;
     button.dataset.atlasPlatform = "chatgpt";
     button.dataset.atlasTheme = this.dark ? "dark" : "light";
-    button.setAttribute("aria-label", this.zh ? "ChatAtlas 知识助手" : "ChatAtlas knowledge companion"); button.title = `${button.getAttribute("aria-label")} · Ctrl+Shift+Y`; button.setAttribute("aria-expanded", String(Boolean(this.host) && !this.collapsed));
+    button.setAttribute("aria-label", this.zh ? "SpecLeaf 知识助手" : "SpecLeaf knowledge companion"); button.title = `${button.getAttribute("aria-label")} · Ctrl+Shift+Y`; button.setAttribute("aria-expanded", String(Boolean(this.host) && !this.collapsed));
     if (!document.getElementById("atlas-navigator-trigger-style")) {
       const style = document.createElement("style"); style.id = "atlas-navigator-trigger-style";
       style.textContent = ATLAS_TRIGGER_STYLE;
@@ -80,14 +80,14 @@ export class ConversationNavigator {
       }
       return;
     }
-    if (!button.firstChild) { const mark = document.createElement("span"); mark.className = "atlas-trigger-mark"; mark.append(this.logoImage()); mark.setAttribute("aria-hidden", "true"); const label = document.createElement("span"); label.className = "atlas-trigger-label"; label.textContent = "ChatAtlas"; button.append(mark, label); }
+    if (!button.firstChild) { const mark = document.createElement("span"); mark.className = "atlas-trigger-mark"; mark.append(this.logoImage()); mark.setAttribute("aria-hidden", "true"); const label = document.createElement("span"); label.className = "atlas-trigger-label"; label.textContent = "SpecLeaf"; button.append(mark, label); }
     if (target.variant === "toolbar") {
       button.style.removeProperty("top");
       button.style.removeProperty("right");
       const rect = metricsEl.getBoundingClientRect();
       if (rect.height >= 16) {
         const size = Math.round(Math.min(38, Math.max(28, rect.height)));
-        const icon = Math.round(Math.min(22, Math.max(18, size * 0.64)));
+        const icon = Math.round(Math.min(27, Math.max(22, size * 0.76)));
         button.style.setProperty("--atlas-trigger-size", `${size}px`);
         button.style.setProperty("--atlas-trigger-icon", `${icon}px`);
       }
@@ -96,7 +96,7 @@ export class ConversationNavigator {
       else button.style.removeProperty("--atlas-trigger-radius");
     } else if (alignEdgeTo) {
       const size = Math.round(Math.min(36, Math.max(28, alignEdgeTo.height)));
-      const icon = Math.round(Math.min(22, Math.max(18, size * 0.64)));
+      const icon = Math.round(Math.min(27, Math.max(22, size * 0.76)));
       button.style.setProperty("--atlas-trigger-size", `${size}px`);
       button.style.setProperty("--atlas-trigger-icon", `${icon}px`);
       button.style.removeProperty("--atlas-trigger-radius");
@@ -119,7 +119,7 @@ export class ConversationNavigator {
         this.clippedAnchors.add(anchor);
         if (visible && anchorRect.width > 0 && anchorRect.top >= 0 && anchorRect.top < 100 && anchorRect.left > 60) {
           const size = Math.round(Math.min(36, Math.max(28, anchorRect.height)));
-          const icon = Math.round(Math.min(22, Math.max(18, size * 0.64)));
+          const icon = Math.round(Math.min(27, Math.max(22, size * 0.76)));
           button.className = "atlas-navigator-trigger atlas-navigator-trigger--edge is-anchor-aligned";
           button.style.setProperty("--atlas-trigger-size", `${size}px`);
           button.style.setProperty("--atlas-trigger-icon", `${icon}px`);
@@ -141,9 +141,9 @@ export class ConversationNavigator {
     this.syncPage(); if (this.host || !this.conversationId && location.pathname !== "/") return;
     const host = document.createElement("div"); host.id = "atlas-conversation-navigator"; host.style.width = `${this.width}px`; host.style.fontFamily = getComputedStyle(document.body).fontFamily;
     const root = host.attachShadow({ mode: "open" }), style = document.createElement("style"); style.textContent = sidecarStyle; root.append(style);
-    const panel = document.createElement("aside"); panel.className = "panel"; panel.setAttribute("aria-label", this.zh ? "ChatAtlas 知识助手" : "ChatAtlas knowledge companion"); panel.append(this.resizeHandle());
+    const panel = document.createElement("aside"); panel.className = "panel"; panel.setAttribute("aria-label", this.zh ? "SpecLeaf 知识助手" : "SpecLeaf knowledge companion"); panel.append(this.resizeHandle());
     const header = document.createElement("header"); header.className = "head-top";
-    const brand = this.button("ChatAtlas", "brand", () => void chrome.runtime.sendMessage({ type: "ATLAS_OPEN" } satisfies AtlasMessage).catch(() => undefined)); brand.title = this.zh ? "打开工作台" : "Open workbench";
+    const brand = this.button("SpecLeaf", "brand", () => void chrome.runtime.sendMessage({ type: "ATLAS_OPEN" } satisfies AtlasMessage).catch(() => undefined)); brand.title = this.zh ? "打开工作台" : "Open workbench";
     brand.prepend(this.logoImage());
     const close = this.button("", "collapse", () => this.setCollapsed(!this.collapsed)); close.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M7 10l2 2-2 2"/></svg>'; close.setAttribute("aria-label", this.zh ? "收起侧边栏" : "Collapse sidebar"); close.setAttribute("aria-expanded", "true"); header.append(brand, close); panel.append(header); root.append(panel);
     root.addEventListener("keydown", event => { if ((event as KeyboardEvent).key === "Escape") { event.preventDefault(); this.setCollapsed(true); } });
@@ -161,7 +161,7 @@ export class ConversationNavigator {
   private mountFrame(): void {
     this.frame?.remove(); this.frame = null;
     const panel = this.host?.shadowRoot?.querySelector(".panel"); if (!panel) return;
-    const frame = document.createElement("iframe"); frame.className = "project-frame"; frame.title = this.zh ? "ChatAtlas 知识助手" : "ChatAtlas knowledge companion"; frame.hidden = this.collapsed; frame.inert = this.collapsed;
+    const frame = document.createElement("iframe"); frame.className = "project-frame"; frame.title = this.zh ? "SpecLeaf 知识助手" : "SpecLeaf knowledge companion"; frame.hidden = this.collapsed; frame.inert = this.collapsed;
     const params = new URLSearchParams({ conversation: this.conversationId ?? "", title: this.adapter.detectConversation()?.title ?? "", lang: this.zh ? "zh" : "en", theme: this.host?.classList.contains("dark") ? "dark" : "light" });
     frame.src = `${chrome.runtime.getURL("sidecar.html")}?${params}`; frame.addEventListener("load", () => this.syncTheme()); this.frame = frame; panel.append(frame);
   }

@@ -2,8 +2,9 @@ import type { Locale } from "./preferences";
 
 const knowledgeCanvasTitles: Record<string, Record<Locale, string>> = {
   "总览": { en: "Overview", "zh-CN": "总览" },
-  "My Atlas": { en: "My ChatAtlas", "zh-CN": "我的 ChatAtlas" },
-  "My ChatAtlas": { en: "My ChatAtlas", "zh-CN": "我的 ChatAtlas" },
+  "My Atlas": { en: "My SpecLeaf", "zh-CN": "我的 SpecLeaf" },
+  "My ChatAtlas": { en: "My SpecLeaf", "zh-CN": "我的 SpecLeaf" },
+  "My SpecLeaf": { en: "My SpecLeaf", "zh-CN": "我的 SpecLeaf" },
   "数学": { en: "Mathematics", "zh-CN": "数学" },
   "英语": { en: "English", "zh-CN": "英语" },
   "控制与自动化": { en: "Control & Automation", "zh-CN": "控制与自动化" },

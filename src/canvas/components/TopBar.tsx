@@ -35,9 +35,9 @@ export function TopBar(props: TopBarProps) {
   const canvasStatus = t("canvasHint");
   return (
     <header className="topbar">
-      <button type="button" className="brand brand-home" onClick={props.onHome} aria-label={locale === "zh-CN" ? "ChatAtlas 首页" : "ChatAtlas home"}>
+      <button type="button" className="brand brand-home" onClick={props.onHome} aria-label={locale === "zh-CN" ? "SpecLeaf 首页" : "SpecLeaf home"}>
         <BrandMark className="brand-mark" />
-        <span>ChatAtlas</span>
+        <span>SpecLeaf</span>
       </button>
       {!props.minimal && props.view === "canvas" && props.allowEdit !== false ? <div className="topbar-canvas-status" title={canvasStatus}><span>{canvasStatus}</span></div> : null}
       <div className="topbar-actions">

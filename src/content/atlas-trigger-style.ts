@@ -28,8 +28,8 @@ export const ATLAS_TRIGGER_STYLE = `
 }
 .atlas-trigger-mark {
   display: block;
-  width: var(--atlas-trigger-icon, 20px);
-  height: var(--atlas-trigger-icon, 20px);
+  width: var(--atlas-trigger-icon, 25px);
+  height: var(--atlas-trigger-icon, 25px);
   flex: none;
 }
 .atlas-trigger-mark img {

@@ -65,7 +65,7 @@ function SourceDetail({ refs, conversations, onClose, onOpenConversation }: { re
         {date ? <time>{locale === "zh-CN" ? "对话创建于 " : "Conversation started "}{new Intl.DateTimeFormat(locale, { year: "numeric", month: "2-digit", day: "2-digit" }).format(date)}</time> : null}
         <h3>{message?.preview || conversation?.title || ref.conversationId}</h3>
         {message && conversation ? <p>{conversation.title}</p> : null}
-        <div>{messages[ref.conversationId] ? <button type="button" onClick={() => onOpenConversation(ref.conversationId, message)}>{locale === "zh-CN" ? "在 ChatAtlas 阅读" : "Read in ChatAtlas"} <ArrowUpRight size={13} /></button> : <span role="status">{locale === "zh-CN" ? "正在定位原文…" : "Locating discussion…"}</span>}</div>
+        <div>{messages[ref.conversationId] ? <button type="button" onClick={() => onOpenConversation(ref.conversationId, message)}>{locale === "zh-CN" ? "在 SpecLeaf 阅读" : "Read in SpecLeaf"} <ArrowUpRight size={13} /></button> : <span role="status">{locale === "zh-CN" ? "正在定位原文…" : "Locating discussion…"}</span>}</div>
       </article>;
     })}
   </aside>;

@@ -33,7 +33,7 @@ describe("KnowledgeReader", () => {
     expect(await screen.findByText("Turn 8")).toBeInTheDocument();
     expect(screen.getByText("Turn 4")).toBeInTheDocument();
     expect(screen.queryByText("Turn 0")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Read full conversation in ChatAtlas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Read full conversation in SpecLeaf" }));
     expect(screen.getByText("Turn 0")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Stability" }));
     expect(onSelectCard).toHaveBeenCalledWith("next");

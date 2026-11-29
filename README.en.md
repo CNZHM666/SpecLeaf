@@ -54,30 +54,9 @@
 **[🚀 Try the English live demo (No install / No API key)](https://cnzhm666.github.io/SpecLeaf/?lang=en#/overview)** · Explore the project overview, Knowledge Ledger, side-by-side citations, and 3-mode Markdown export.
 
 <p align="center">
-  <img src="docs/images/project-overview.png" alt="Project overview with one-page chapter cards, confirmed decisions, and open review items" width="920">
-  <br><sub>Project overview: one-page chapter cards, confirmed decisions, and items awaiting review</sub>
+  <img src="docs/images/demo.gif" alt="SpecLeaf live demo: maintain a structured, source-cited project spec beside your AI chat and export Markdown in one click" width="920">
+  <br><sub>Live demo: generate and incrementally update a living spec beside your AI chat, verify original quotes, and export Markdown in one click</sub>
 </p>
-
-<p align="center">
-  <img src="docs/images/evidence-review.png" alt="Review a wiki chapter side by side with the original conversation quote and surrounding context" width="920">
-  <br><sub>Evidence review: inspect attribution marks alongside the original message and surrounding context</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/sidecar-project.png" alt="SpecLeaf native sidebar beside ChatGPT with Document, Files, and Sticky Notes tabs" width="920">
-  <br><sub>Native sidebar: Document, Files, and Sticky Notes tabs, writing mode selector, incremental update, and Markdown export</sub>
-</p>
-
-<details>
-<summary>More screenshots: Workbench home, Knowledge Ledger, and Sidebar chapter reading</summary>
-
-| Project Workbench | Knowledge Ledger |
-|:---:|:---:|
-| ![Project Workbench home](docs/images/workbench-home.png) | ![Knowledge Ledger filtering decisions and AI suggestions](docs/images/knowledge-ledger.png) |
-| **Sidebar chapter reading & source marks** | **Multi-platform sidebar workspace** |
-| ![Sidebar chapter reading with source marks](docs/images/sidecar-chapter.png) | ![Native sidebar project view](docs/images/sidecar-project.png) |
-
-</details>
 
 ## Quick start (3 steps)
 

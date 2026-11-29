@@ -150,7 +150,7 @@ function toolbarAction(platform?: WebCapturePlatform): NativeAnchor | undefined 
 export function webChatEntry(explicitPlatform?: WebCapturePlatform) {
   const id = "atlas-web-chat-entry", styleId = "atlas-navigator-trigger-style";
   const zh = /^zh\b/iu.test(navigator.language);
-  const label = zh ? "ChatAtlas 知识助手" : "ChatAtlas knowledge companion";
+  const label = zh ? "SpecLeaf 知识助手" : "SpecLeaf knowledge companion";
   const resolvePlatform = () => explicitPlatform ?? webCaptureSite(location.href)?.id;
   // This script is built on its own, with the logo inlined as a data URL: only a file path is an extension resource.
   const logo = () => {
@@ -175,8 +175,8 @@ export function webChatEntry(explicitPlatform?: WebCapturePlatform) {
     if (!document.getElementById(id)) return;
     clearStatus();
     status = document.createElement("div"); status.className = "atlas-trigger-status"; status.setAttribute("role", "status");
-    status.textContent = extensionAlive() ? (zh ? "暂时无法打开 ChatAtlas，请重试。" : "Could not open ChatAtlas. Try again.")
-      : (zh ? "扩展已重新加载。请刷新此页面后打开 ChatAtlas。" : "ChatAtlas was reloaded. Refresh this page to reconnect.");
+    status.textContent = extensionAlive() ? (zh ? "暂时无法打开 SpecLeaf，请重试。" : "Could not open SpecLeaf. Try again.")
+      : (zh ? "扩展已重新加载。请刷新此页面后打开 SpecLeaf。" : "SpecLeaf was reloaded. Refresh this page to reconnect.");
     document.body.append(status);
     dismiss = setTimeout(clearStatus, 6000);
   };
@@ -195,8 +195,8 @@ export function webChatEntry(explicitPlatform?: WebCapturePlatform) {
       const created = document.createElement("button"); created.id = id; created.type = "button";
       created.setAttribute("aria-label", label); created.title = `${label} · Ctrl+Shift+Y`;
       const mark = document.createElement("span"); mark.className = "atlas-trigger-mark"; mark.setAttribute("aria-hidden", "true");
-      const image = document.createElement("img"); image.alt = ""; image.width = 23; image.height = 23; image.draggable = false; mark.append(image);
-      const name = document.createElement("span"); name.className = "atlas-trigger-label"; name.textContent = "ChatAtlas";
+      const image = document.createElement("img"); image.alt = ""; image.width = 26; image.height = 26; image.draggable = false; mark.append(image);
+      const name = document.createElement("span"); name.className = "atlas-trigger-label"; name.textContent = "SpecLeaf";
       created.append(mark, name);
       created.addEventListener("click", event => { event.preventDefault(); event.stopPropagation(); void open(); }, { capture: true });
       entries.add(created); button = created;
@@ -217,7 +217,7 @@ export function webChatEntry(explicitPlatform?: WebCapturePlatform) {
     if (button.className !== className) button.className = className;
     if (anchor) {
       const size = Math.round(Math.min(36, Math.max(28, anchor.rect.height)));
-      const icon = Math.round(Math.min(22, Math.max(18, size * 0.64)));
+      const icon = Math.round(Math.min(27, Math.max(22, size * 0.76)));
       button.style.setProperty("--atlas-trigger-size", `${size}px`);
       button.style.setProperty("--atlas-trigger-icon", `${icon}px`);
       const radius = anchor.radius && anchor.radius !== "0px" ? anchor.radius : profile.defaultRadius;
