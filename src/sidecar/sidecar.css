@@ -1514,29 +1514,33 @@ html,body,#root { height:100%; margin:0; }
   flex: none;
   border-bottom: 1px solid var(--sidecar-divider);
 }
-.sidecar-chapter-toc-toggle {
+.sidecar-project .sidecar-chapter-toc-toggle {
   display: flex;
   align-items: center;
   gap: 6px;
   width: 100%;
+  box-sizing: border-box;
   min-height: 32px;
-  padding: 5px 4px;
+  padding: 6px 10px;
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 12px;
   font-weight: 540;
   cursor: pointer;
+  transition: background-color .12s ease, color .12s ease;
 }
-.sidecar-chapter-toc-toggle:hover {
+.sidecar-project .sidecar-chapter-toc-toggle:hover {
+  background: var(--surface-muted);
   color: var(--text);
 }
-.sidecar-chapter-toc-toggle > span {
+.sidecar-project .sidecar-chapter-toc-toggle > span {
   flex: 1;
   text-align: left;
 }
-.sidecar-chapter-toc-toggle > svg:last-child {
+.sidecar-project .sidecar-chapter-toc-toggle > svg:last-child {
   transition: transform .15s ease;
 }
 .sidecar-chapter-toc[data-open] .sidecar-chapter-toc-toggle > svg:last-child {
@@ -1719,10 +1723,17 @@ html,body,#root { height:100%; margin:0; }
   padding-inline: 14px;
 }
 .native-project-content[data-reading] .sidecar-project-wiki[data-reading] > .sidecar-chapter-toc {
-  padding-inline: 14px;
+  padding-inline: 0;
 }
 .native-project-content[data-reading] .sidecar-project-wiki[data-reading] > .sidecar-chapter-toc .sidecar-chapter-toc-toggle {
-  padding: 6px 0;
+  padding: 7px 14px;
+  background: color-mix(in srgb, var(--surface-muted) 42%, var(--surface-solid));
+}
+.native-project-content[data-reading] .sidecar-project-wiki[data-reading] > .sidecar-chapter-toc .sidecar-chapter-toc-toggle:hover {
+  background: var(--surface-muted);
+}
+.native-project-content[data-reading] .sidecar-project-wiki[data-reading] > .sidecar-chapter-toc .sidecar-chapter-toc-list {
+  margin: 0 10px 8px;
 }
 .native-project-content[data-reading] .sidecar-project-wiki[data-reading] > .sidecar-wiki-chapter {
   padding: 14px 14px 20px;
