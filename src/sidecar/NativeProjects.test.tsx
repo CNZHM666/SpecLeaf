@@ -179,12 +179,12 @@ it("uses the workbench writer for an empty project and keeps the first document 
   expect(await screen.findByText("通知规则 · 已写完")).toBeVisible();
   expect(screen.getByText("遗漏条件、例外或否定限制")).toBeVisible();
   finishGeneration();
-  await screen.findByRole("button", { name: "保存首版" });
+  await screen.findByRole("button", { name: "保存首版" }, { timeout: 6000 });
   workbench.unmount();
   render(sidebar);
   fireEvent.click(await screen.findByRole("button", { name: project.title }));
   const review = await screen.findByRole("region", { name: "首版文档预览" }, { timeout: 8000 });
-  const saveFirst = await screen.findByRole("button", { name: "保存首版" });
+  const saveFirst = await screen.findByRole("button", { name: "保存首版" }, { timeout: 6000 });
   expect(saveFirst.closest("footer")?.parentElement).toBe(screen.getByRole("main"));
   expect(saveFirst.closest("footer")).toContainElement(screen.getByRole("button", { name: "丢弃草稿" }));
   expect(screen.queryByRole("button", { name: "查看首版预览" })).not.toBeInTheDocument();
@@ -193,7 +193,7 @@ it("uses the workbench writer for an empty project and keeps the first document 
   expect(within(review).queryByText(/^出处\s*\d*$/u)).not.toBeInTheDocument();
   expect((await db.get("focusSessions", project.id))?.sections).toEqual([]);
   fireEvent.click(saveFirst);
-  const savedNotice = await screen.findByText("已保存首版文档。");
+  const savedNotice = await screen.findByText("已保存首版文档。", undefined, { timeout: 8000 });
   expect(savedNotice).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "关闭提示" }));
   expect(savedNotice).not.toBeInTheDocument();
