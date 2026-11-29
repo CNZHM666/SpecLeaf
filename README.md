@@ -17,7 +17,7 @@
 
 <p align="center">
   <strong>Vibe Coding 前的 Spec 沉淀器：聊了 30 轮、改了 3 次架构，前面定好的结论全沉底？</strong><br>
-  <strong>ChatAtlas</strong> 是一款本地优先的 Chrome / Edge 浏览器扩展：挂在 ChatGPT、DeepSeek、Claude、Gemini、豆包、Kimi、通义千问 旁，<strong>边聊边把多轮讨论沉淀为一份持续更新、每句可溯源的 <code>SPEC.md</code> / 项目 Wiki</strong>，一键交给 <strong>Cursor</strong>、<strong>Codex</strong>、<strong>Claude Code</strong> 或队友开工。
+  <strong>ChatAtlas</strong> 是一款本地优先的 Chrome / Edge 浏览器扩展：挂在 ChatGPT、DeepSeek、Claude、Gemini、豆包、Kimi、通义千问 旁，<strong>边聊边把多轮讨论沉淀为一份持续更新、每句可核对原话的 <code>SPEC.md</code> / 项目 Wiki</strong>，一键导出 Markdown 交给 <strong>Cursor</strong>、<strong>Codex</strong>、<strong>Claude Code</strong> 或队友开工。
 </p>
 
 > [!NOTE]
@@ -88,7 +88,7 @@
 | **通义千问（含 Qwen 国际站）** | — | 🧪 试用（含原生历史同步） |
 | **通用 Markdown / JSON** | ✅ 兼容的对话文件 | — |
 
-浏览器授予对应网站权限后，网页采集默认启用；可在浏览器扩展权限里按网站随时开关。
+浏览器授予对应网站权限后，网页采集默认启用；可在浏览器扩展权限里按网站随时开关。标注「试用」的平台网页采集仅保存当前已加载的消息，更早的历史可能尚未加载（可在侧栏触发原生历史同步补全）。
 
 ## 工作原理与架构
 

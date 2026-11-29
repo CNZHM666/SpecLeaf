@@ -17,7 +17,7 @@
 
 <p align="center">
   <strong>Turn multi-turn AI chats into a living <code>SPEC.md</code> for Vibe Coding — before your decisions sink.</strong><br>
-  <strong>ChatAtlas</strong> is a local-first Chrome / Edge extension beside ChatGPT, DeepSeek, Claude, Gemini, Doubao, Kimi, and Qwen. As your architecture pivots across 30+ turns, it builds one <strong>verifiable, source-cited Markdown spec & project wiki</strong> ready to hand straight to <strong>Cursor</strong>, <strong>Codex</strong>, <strong>Claude Code</strong>, or teammates.
+  <strong>ChatAtlas</strong> is a local-first Chrome / Edge extension beside ChatGPT, DeepSeek, Claude, Gemini, Doubao, Kimi, and Qwen. As your architecture pivots across 30+ turns, it builds one <strong>project wiki with verifiable citations</strong> so you can export Markdown straight to <strong>Cursor</strong>, <strong>Codex</strong>, <strong>Claude Code</strong>, or teammates.
 </p>
 
 > [!NOTE]
@@ -88,7 +88,7 @@
 | **Qwen (including Qwen Intl)** | — | 🧪 Experimental (with native history sync) |
 | **Generic Markdown / JSON** | ✅ Compatible conversation files | — |
 
-Web capture runs by default once the browser grants access to a supported site. You can toggle site access per host in your browser's extension settings.
+Web capture runs by default once the browser grants access to a supported site. You can toggle site access per host in your browser's extension settings. Experimental capture only saves messages currently loaded on the page, so older history may be incomplete (you can also trigger native history sync from the sidebar).
 
 ## How it works
 
