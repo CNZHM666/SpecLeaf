@@ -10,7 +10,7 @@ export function SidecarHeader({ zh, onToggleLanguage, showBrand = true, notifyMi
   useEffect(()=>{const outside=(event:PointerEvent)=>{if(!menu.current?.contains(event.target as Node))menu.current?.removeAttribute("open");};document.addEventListener("pointerdown",outside);return()=>document.removeEventListener("pointerdown",outside);},[]);
   return <div className={`native-sidecar-header${showBrand ? "" : " sidecar-inline-controls"}`}>{showBrand ? <strong><BrandMark />ChatAtlas</strong> : null}
     <details ref={menu} className="sidecar-settings-menu" onKeyDown={event=>{if(event.key==="Escape"&&event.currentTarget.open){event.stopPropagation();event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}}}>
-      <summary aria-label={zh?"侧栏设置":"Sidebar settings"} title={zh?"侧栏设置":"Sidebar settings"}><Settings size={18}/></summary>
+      <summary aria-label={zh?"侧栏设置":"Sidebar settings"} title={zh?"侧栏设置":"Sidebar settings"}><Settings size={showBrand ? 17 : 15}/></summary>
       <div>
         <button className="sidecar-language-toggle" type="button" aria-label={zh ? "Switch to English" : "切换为中文"} onClick={onToggleLanguage}>{zh ? "English" : "简体中文"}</button>
         {onChangeNotifyMin && <label className="sidecar-notify-setting">

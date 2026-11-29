@@ -1082,7 +1082,59 @@ html,body,#root { height:100%; margin:0; }
 
 
 /* --- Sidecar visual & update-review polish --- */
-.native-project-top { min-height: 46px; padding: 0 12px; background: var(--surface-solid); }
+.native-project-top {
+  min-height: 42px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  background: var(--surface-solid);
+}
+.native-project-top > div {
+  gap: 2px;
+  margin-inline-end: -6px;
+}
+.native-project-top[data-project-list] > div {
+  margin-inline-start: -6px;
+  margin-inline-end: 0;
+  gap: 2px;
+}
+.native-projects .native-project-back {
+  min-height: 28px;
+  padding: 4px 6px;
+  margin-inline-start: -6px;
+  gap: 5px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--text);
+}
+.native-projects .native-top-icon {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border-radius: 6px;
+}
+.native-project-top .native-sidecar-header.sidecar-inline-controls,
+.native-project-top .sidecar-settings-menu > summary {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  border-radius: 6px;
+}
+.native-project-top .native-new {
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.native-source-reader > header {
+  min-height: 42px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 14px;
+}
 .native-project-content { padding: 12px 14px 16px; }
 .native-project-heading { margin-bottom: 4px; }
 .native-projects h1 { font-size: 17.5px; font-weight: 660; letter-spacing: -.015em; }
@@ -1711,10 +1763,16 @@ html,body,#root { height:100%; margin:0; }
   margin: 0;
 }
 .native-project-content[data-reading] .sidecar-project-wiki[data-reading] > header {
-  padding: 7px 14px;
+  min-height: 42px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border-bottom-color: var(--border);
 }
 .native-project-content[data-reading] .sidecar-project-wiki[data-reading] > header .sidecar-wiki-back {
   margin-inline-start: -6px;
+  gap: 5px;
+  font-size: 12.5px;
 }
 .native-project-content[data-reading] .sidecar-project-wiki[data-reading] > header .sidecar-wiki-tools {
   margin-inline-end: -6px;

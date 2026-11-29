@@ -38,9 +38,12 @@
 :root[data-theme="dark"] .desk-row-actions .native-tool.is-pinned { color:#fbbf24; }
 
 .desk-sticky-edit { display:grid; gap:7px; margin-bottom:8px; }
-.desk-sticky-edit textarea { width:100%; box-sizing:border-box; padding:8px 10px; color:var(--text); background:var(--surface-solid); border:1px solid color-mix(in srgb,var(--accent) 42%,var(--border)); border-radius:9px; resize:vertical; font:inherit; font-size:13px; line-height:1.55; }
+.desk-sticky-edit textarea { width:100%; box-sizing:border-box; padding:8px 10px; color:var(--text); background:var(--surface-solid); border:1px solid var(--border); border-radius:9px; resize:vertical; font:inherit; font-size:13px; line-height:1.55; transition:border-color .12s ease, box-shadow .12s ease; }
 .desk-sticky-edit textarea:focus { outline:none; border-color:color-mix(in srgb, var(--text) 26%, var(--border)); box-shadow:0 0 0 2px color-mix(in srgb, var(--text) 8%, transparent); }
 .desk-sticky-edit-footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.desk-sticky-edit-footer .desk-row-actions { gap:6px; }
+.native-projects .desk-sticky-edit-footer button { display:inline-flex; align-items:center; justify-content:center; height:28px; min-height:28px; padding:0 10px; border-radius:7px; font-size:12px; line-height:1; }
+.native-projects .desk-sticky-edit-footer .native-tool { width:auto; min-width:0; height:28px; padding:0 8px; }
 .desk-char-count { font-size:11px; color:var(--muted); }
 
 .desk-sticky-list { display:grid; gap:8px; }

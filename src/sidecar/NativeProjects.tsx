@@ -681,12 +681,12 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
 
   return <main className="sidecar-project native-projects" data-source-reader={Boolean(sourceView) || undefined}>
     {!reading && <header ref={navigation} className="native-project-top" data-project-list={screen === "projects" || undefined}>
-      {screen !== "projects" && <button type="button" className="native-tool" aria-label={t("返回项目", "Back to projects")} onClick={() => go("projects")} disabled={Boolean(edit) || busy === "applying" || busy === "creating"}><ArrowLeft size={16}/>{t("项目", "Projects")}</button>}
+      {screen !== "projects" && <button type="button" className="native-tool native-project-back" aria-label={t("返回项目", "Back to projects")} onClick={() => go("projects")} disabled={Boolean(edit) || busy === "applying" || busy === "creating"}><ArrowLeft size={14} aria-hidden="true"/>{t("项目", "Projects")}</button>}
       <div>
-        <button type="button" className="native-tool" aria-label={t("打开工作台首页", "Open workbench home")} title={t("打开工作台首页", "Open workbench home")} onClick={() => void navigate({ type: "ATLAS_OPEN", home: true })}><House size={17} aria-hidden="true"/></button>
+        <button type="button" className="native-tool native-top-icon" aria-label={t("打开工作台首页", "Open workbench home")} title={t("打开工作台首页", "Open workbench home")} onClick={() => void navigate({ type: "ATLAS_OPEN", home: true })}><House size={15} aria-hidden="true"/></button>
         <SidecarHeader zh={zh} onToggleLanguage={onToggleLanguage} showBrand={false} notifyMin={notifyMin} onChangeNotifyMin={updateNotifyMin}/>
       </div>
-      {screen === "projects" && <button type="button" className="native-tool native-new" onClick={() => go("create")}><Plus size={15} aria-hidden="true"/>{t("新建", "New")}</button>}
+      {screen === "projects" && <button type="button" className="native-tool native-new" onClick={() => go("create")}><Plus size={14} aria-hidden="true"/>{t("新建", "New")}</button>}
     </header>}
     <div ref={content} className="sidecar-project-body native-project-content" data-reading={reading || undefined} data-reviewing={reviewing || undefined} data-editing={Boolean(screen === "project" && edit) || undefined}>
       {screen === "projects" && <>
