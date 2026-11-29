@@ -3,12 +3,12 @@
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <b>English</b> · <b>v0.1.8 Alpha</b>
+  <a href="README.md">简体中文</a> · <b>English</b> · <b>v0.1.8 Alpha</b> · Local-First · MIT
 </p>
 
 <p align="center">
-  <a href="https://cnzhm666.github.io/ChatAtlas/?lang=en#/overview"><b>Live demo</b></a>
-  · <a href="https://github.com/CNZHM666/ChatAtlas/releases/download/v0.1.8/ChatAtlas-extension-v0.1.8.zip">Download v0.1.8 ZIP</a>
+  <a href="https://cnzhm666.github.io/ChatAtlas/?lang=en#/overview"><b>🚀 Live Demo (No Install)</b></a>
+  · <a href="https://github.com/CNZHM666/ChatAtlas/releases/download/v0.1.8/ChatAtlas-extension-v0.1.8.zip"><b>⬇️ Download v0.1.8 ZIP</b></a>
   · <a href="#preview">Preview</a>
   · <a href="#install-on-chrome-or-edge">Install</a>
   · <a href="docs/en/CHANGELOG.md">Changelog</a>
@@ -16,23 +16,32 @@
 </p>
 
 <p align="center">
-  <strong>Start a project in ChatGPT, continue in Claude, and keep one verifiable Markdown document.</strong><br>
-  ChatAtlas is a local-first Chrome / Edge extension. Turn multi-platform AI chats into a structured project wiki with verifiable citations, a knowledge ledger, project files, and three Markdown export modes built for teammates, <strong>Codex</strong>, or <strong>Claude Code</strong>.
+  <strong>Turn multi-turn AI chats into a living <code>SPEC.md</code> for Vibe Coding — before your decisions sink.</strong><br>
+  <strong>ChatAtlas</strong> is a local-first Chrome / Edge extension beside ChatGPT, DeepSeek, Claude, Gemini, Doubao, Kimi, and Qwen. As your architecture pivots across 30+ turns, it builds one <strong>verifiable, source-cited Markdown spec & project wiki</strong> ready to hand straight to <strong>Cursor</strong>, <strong>Codex</strong>, <strong>Claude Code</strong>, or teammates.
 </p>
 
 > [!NOTE]
-> **Alpha · Chrome / Edge.** Local reading, keyword search, project files, sticky notes, and Markdown export require no AI key. Wiki generation and incremental updates use your own model connection (BYOK). Check key conclusions against their citations and back up your data before upgrading.
+> **Alpha · Chrome / Edge (Edge Add-ons listing coming soon).** Local reading, keyword search, project files, sticky notes, and Markdown export require no AI key. Wiki generation and incremental updates use your own model API (BYOK, direct to provider). Verify key conclusions against inline citations and back up your data before upgrading.
+
+## What problem does it solve?
+
+| Pain point in long AI chats | How ChatAtlas handles it |
+| :--- | :--- |
+| You pivot architecture (e.g. Electron → Tauri) or change limits at turn 25, leaving stale specs buried across screens | **Incremental diff & review**: extracts new/changed points as Markdown review cards (replace, merge, add, or create a new chapter) and cleans up superseded open questions |
+| Handing a discussed spec to Cursor / Codex / Claude Code means copy-pasting fragments from chat history | **3-mode Markdown export**: switch between **Brief**, **Handoff**, and **Audit** Markdown in one click (copy or download `.md`) without regenerating |
+| Hard to trust an AI summary without knowing whether a line was your decision or an AI suggestion | **Verifiable source citations**: separates **Your Decisions** vs **AI Suggestions** vs **Open Questions**; click any citation to inspect the original quote and surrounding context |
+| Switching AI platforms breaks your working notes and reference files | **Sidebar Files & bidirectional Sticky Notes**: drop/paste files once, drag selected chat text into Sticky Notes, and drag notes or files back into any AI composer |
 
 ## Why use ChatAtlas?
 
-- **Native sidebar workspace beside your AI chats.** Create projects, review incremental updates from the current conversation, read chapters with an in-chapter outline and source markers, and keep **Files** (with drag, paste, and auto-saved chat uploads) and **Sticky Notes** right next to the chat—separate from formal wiki prose.
+- **Native sidebar workspace beside your AI chats.** Create projects, generate a first wiki in the background, review incremental updates (replace old paragraphs, target subsections, or create a new chapter inline), read chapters with an in-chapter outline and source markers, and keep **Files** and **Sticky Notes** right next to the chat—separate from formal wiki prose.
 - **Full Workbench for deep review and traceability.** Browse the one-page project **Overview**, filter **Your Decisions** vs **AI Suggestions** in the **Knowledge Ledger**, and inspect every claim side by side with the original conversation message and surrounding context.
-- **Three Markdown export modes (copy or download).** Switch between **Brief** (clean reading & quick context), **Handoff** (technical specs, confirmed decisions, and compact locators for Codex / Claude Code), and **Audit** (full overview, attribution marks, excerpts, and check details) in both the Workbench and the sidebar—without regenerating.
+- **Three Markdown export modes (copy or download).** Switch between **Brief** (clean reading & quick context), **Handoff** (technical specs, confirmed decisions, and compact locators for Cursor / Codex / Claude Code), and **Audit** (full overview, attribution marks, excerpts, and check details) in both the Workbench and the sidebar—without regenerating.
 - **Local-first, with BYOK AI on demand.** Conversations, the knowledge ledger, wiki versions, files, and notes stay in your browser's IndexedDB. Reading, keyword search, and export run locally. When you generate or update a wiki, only the selected material is sent directly to your configured provider.
 
 ## Preview
 
-**[Try the English demo](https://cnzhm666.github.io/ChatAtlas/?lang=en#/overview)** · No installation or API key required. Explore the project overview, Knowledge Ledger, side-by-side citations, and 3-mode Markdown export.
+**[🚀 Try the English live demo (No install / No API key)](https://cnzhm666.github.io/ChatAtlas/?lang=en#/overview)** · Explore the project overview, Knowledge Ledger, side-by-side citations, and 3-mode Markdown export.
 
 <p align="center">
   <img src="docs/images/project-overview.png" alt="Project overview with one-page chapter cards, confirmed decisions, and open review items" width="920">
@@ -60,27 +69,26 @@
 
 </details>
 
-## Quick start
+## Quick start (3 steps)
 
-1. **Start a project.** Open the ChatAtlas side panel on any supported AI site and click **New** (or organize existing conversations from the **Project Workbench**). Configure a model in **Settings → AI settings** when you are ready to generate or update a wiki.
-2. **Generate or review updates.** Generate a first wiki from the current conversation in the background, or click the update icon to preview new/changed points with verbatim source quotes before saving.
-3. **Keep files & notes beside your chat.** Switch to the **Files** tab to auto-save uploads from the chat (or drop / `Ctrl+V` files directly) and drag saved assets back into another AI composer; jot quick thoughts in **Sticky Notes**.
-4. **Export in the right mode.** Open **Export** in either the sidebar or Workbench, choose **Brief**, **Handoff**, or **Audit**, and copy Markdown or download the `.md` file.
+1. **Start a project.** Open the ChatAtlas side panel on any supported AI site and click **New** (or organize existing conversations from the **Project Workbench**). Configure your own model API in **Settings → AI settings** when ready to generate or update.
+2. **Evolve the doc as you chat.** Generate a first wiki in the background; as the conversation grows, review extracted additions and replacements with verbatim quotes before saving (or route items straight into a new chapter).
+3. **Hand off or reuse.** Export **Brief**, **Handoff**, or **Audit** Markdown to **Cursor / Codex / Claude Code** in one click, and drag files or sticky notes directly into any AI composer.
 
 ## Supported platforms and sources
 
 | Source | File import | Automatic web capture & sidebar |
 | :--- | :--- | :--- |
 | **ChatGPT** | ✅ Official export | ✅ Supported, with dedicated history sync |
-| **Claude** | ✅ Official export | 🧪 Experimental |
-| **Gemini** | ✅ Google Takeout JSON | 🧪 Experimental |
-| **DeepSeek** | ✅ Official export | 🧪 Experimental |
-| **Doubao** | — | 🧪 Experimental |
-| **Kimi** | — | 🧪 Experimental |
-| **Qwen (including Qwen Intl)** | — | 🧪 Experimental |
+| **Claude** | ✅ Official export | 🧪 Experimental (with native history sync) |
+| **Gemini** | ✅ Google Takeout JSON | 🧪 Experimental (with native history sync) |
+| **DeepSeek** | ✅ Official export | 🧪 Experimental (with native history sync) |
+| **Doubao** | — | 🧪 Experimental (with native history sync) |
+| **Kimi** | — | 🧪 Experimental (with native history sync) |
+| **Qwen (including Qwen Intl)** | — | 🧪 Experimental (with native history sync) |
 | **Generic Markdown / JSON** | ✅ Compatible conversation files | — |
 
-Web capture runs by default once the browser grants access to a supported site. To stop capture for a site, change ChatAtlas’s site access in the browser. Experimental capture only saves messages currently loaded on the page, so older history may be incomplete.
+Web capture runs by default once the browser grants access to a supported site. You can toggle site access per host in your browser's extension settings.
 
 ## How it works
 
@@ -93,16 +101,16 @@ flowchart LR
 ```
 
 - **Source material and generated prose stay separate.** Original messages, source versions, knowledge units, generated chapters, personal edits, project files, and sticky notes are stored as distinct records. Every confirmation records its question, answer, and source quote.
-- **Updates protect personal edits.** Manually edited chapters are never silently overwritten; incremental updates preview every proposed addition or revision before writing.
+- **Updates protect personal edits.** Manually edited chapters are never silently overwritten; incremental updates preview every proposed addition or revision before writing, with one-click undo.
 - **BYOK requests go directly to your provider.** API keys stay in your browser. Generation, incremental previews, optional semantic search, and connection tests talk directly to the provider you configure.
 
 [Architecture](docs/en/ARCHITECTURE.md) · [AI workflow](docs/en/AI_WORKFLOWS.md) · [Privacy](docs/en/PRIVACY.md)
 
 ## Install on Chrome or Edge
 
-**[Download v0.1.8 Alpha (ZIP)](https://github.com/CNZHM666/ChatAtlas/releases/download/v0.1.8/ChatAtlas-extension-v0.1.8.zip)** · [Release notes](https://github.com/CNZHM666/ChatAtlas/releases/tag/v0.1.8)
+**[⬇️ Download v0.1.8 Alpha (ZIP)](https://github.com/CNZHM666/ChatAtlas/releases/download/v0.1.8/ChatAtlas-extension-v0.1.8.zip)** · [Release notes](https://github.com/CNZHM666/ChatAtlas/releases/tag/v0.1.8)
 
-Chrome and Edge share the same ZIP. During Alpha, the extension is distributed via GitHub and loaded manually.
+Chrome and Edge share the same ZIP (Edge Add-ons store listing coming soon). Manual install:
 
 1. Download the ZIP and extract it to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
@@ -137,4 +145,4 @@ npm run dev     # Start dev mode and load dist-dev/
 
 ## Community & Contributing
 
-Share your workflow, generated wikis, and feedback on [LINUX DO](https://linux.do) or in [GitHub Discussions](https://github.com/CNZHM666/ChatAtlas/discussions). Bug reports, feature ideas, and PRs are all welcome—see [Contributing](docs/en/CONTRIBUTING.md) to get started. Thanks to the LINUX DO community for its support.
+Share your workflow, generated wikis, and feedback on [LINUX DO](https://linux.do) or in [GitHub Discussions](https://github.com/CNZHM666/ChatAtlas/discussions). Bug reports, feature ideas, and PRs are all welcome—see [Contributing](docs/en/CONTRIBUTING.md) to get started. If ChatAtlas helps your workflow, consider leaving a ⭐ Star!
