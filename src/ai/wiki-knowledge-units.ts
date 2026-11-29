@@ -5,6 +5,7 @@ import type { StructuredAIRequest } from "./provider";
 import { waitForWikiRetry, wikiBatchFailure, wikiCannotFit, wikiRecoveryRequest, wikiRequestIdentity, wikiSplitReason, wikiTransportFailure } from "./wiki-batch-recovery";
 import { wikiRequestFits, wikiStructuredOutput, type WikiBudgetModel } from "./wiki-request-budget";
 import { writingInputScale } from "./token-calibration";
+import { wikiDependencyMention, wikiSeparateScopeName, wikiTechnicalScopeName } from "./wiki-scope-names";
 import { AIProviderHttpError, AIProviderValidationError } from "./provider-errors";
 import { projectProofBlocks } from "../shared/atlas/project-knowledge.js";
 import { resolveProjectProofs } from "./project-knowledge";
@@ -100,7 +101,7 @@ export function comparedProducts(text: string): string[] {
   const names = new Set<string>();
   for (const match of text.matchAll(NAMED)) {
     const name = (match[1] ?? match[0]).trim(), where = match.index ?? 0;
-    if (name.length < 3 || GENERIC_WORDS.has(name) || /^[A-Z]{1,3}\d*$/u.test(name) || !at.some(position => Math.abs(position - where) <= NEAR)) continue;
+    if (name.length < 3 || wikiTechnicalScopeName(name) || GENERIC_WORDS.has(name) || /^[A-Z]{1,3}\d*$/u.test(name) || !at.some(position => Math.abs(position - where) <= NEAR)) continue;
     names.add(name);
   }
   return [...names];
@@ -145,20 +146,33 @@ export function uncoveredSentences(batch: CoverageMaterial[], units: WikiKnowled
     });
     // Clause by clause: a sentence giving two choices read as stated when a unit told the one sharing most of its words.
     const said = (text: string) => {
-      const clause = continuedChoice(text);
+      const clause = continuedChoice(text)
+        .replace(/^\s*\d+[.)、]\s*/u, "")
+        .replace(/^(?:看完(?:对比|比较)我改主意了|(?:另外)?补充(?:一条)?(?:硬)?约束|(?:更新|改动)(?:说明|要求))\s*[：:]\s*/u, "")
+        .replace(/第\s*\d+\s*轮(?:说|提到|讨论)的/gu, "");
       const mine = words(clause);
-      const governsChoice = clause !== text && !/\d|仅|必须|除非|只有|之后|之前|先做|serious|unless|until/iu.test(text);
+      const governsChoice = continuedChoice(text) !== text && !/\d|仅|必须|除非|只有|之后|之前|先做|serious|unless|until/iu.test(text);
       if (governsChoice && evidence.some(({ unit }) => quotesChoice(unit.evidence.quote, text)
         && choiceText(unit.statement).startsWith(choiceText(clause)))) return true;
+      const sourceWording = (value: string) => choiceText(value).replace(/[()、，,：:「」]/gu, "").replace(/此功能(?=留到)/gu, "");
+      const alternatives = [...clause.matchAll(/[「“]([^」”]+)[」”]/gu)].map(match => normalized(match[1]));
+      const sameOpenQuestion = alternatives.length >= 2 && /(?:还没|尚未|未)(?:最终)?决定|待定|尚未确定/u.test(clause)
+        && evidence.some(({ unit }) => unit.kind === "question" && quotesChoice(unit.evidence.quote, text)
+          && /待定|待决|尚未决定|还没决定|尚未确定/u.test(unit.statement)
+          && alternatives.every(option => normalized(unit.statement).includes(option)));
+      if (sameOpenQuestion || evidence.some(({ unit }) => quotesChoice(unit.evidence.quote, text)
+        && sourceWording(unit.statement) === sourceWording(clause))) return true;
       const numbers = clause.normalize("NFKC").match(/\d+(?:\.\d+)?%?/gu) ?? [];
       const exception = clause.match(/(?:除非|例外是|\bunless\b|\bexcept when\b)[^，,。；;！？!?]+/iu)?.[0];
       return !mine.size || evidence.some(({ unit, terms, stated, numbers: held }) => (!unit.evidence.quote || quotesChoice(unit.evidence.quote, text))
         && numbers.every(value => held.has(value)) && (!exception || conditionKept(exception, stated))
-        && !statementsConflict(unit.statement, text) && [...mine].filter(term => terms.has(term)).length / mine.size >= .5);
+        && !statementsConflict(unit.statement, clause) && [...mine].filter(term => terms.has(term)).length / mine.size >= .5);
     };
     const explicit = (text: string) => !asksWhether(text) && (CHOICE_SENTENCE.test(text) || /(?:严格)?(?:仅|只)\s*(?:支持|提供|开放|包含)|\bonly (?:supports?|provides?|includes?)\b/iu.test(text));
     const filler = /^(?:我(?:们)?(?:刚才)?(?:又)?想了想|说实话|坦白说|我(?:最近|其实)?(?:有点|很|太)?(?:焦虑|纠结|迷茫|犹豫))[，,。！!\s]*$/u;
-    const left = sentencesOf(bodyOf(material)).map(withoutResearchQuestion).filter(sentence => explicit(sentence) && !assistantRequest(sentence) && !asksForDiscussionArtifact(sentence) && !wikiQuoteAsksOnlyForFeedback(sentence)).flatMap(sentence => {
+    const localAside = (sentence: string) => pureAside(sentence)
+      || /题外话|跟[^。！？]{1,30}无关/u.test(sentence) && /个人(?:兴趣|最近)|学习路线|自学/u.test(sentence);
+    const left = sentencesOf(bodyOf(material)).map(withoutResearchQuestion).filter(sentence => explicit(sentence) && !localAside(sentence) && !assistantRequest(sentence) && !asksForDiscussionArtifact(sentence) && !wikiQuoteAsksOnlyForFeedback(sentence)).flatMap(sentence => {
       const clauses = choiceClauses(sentence);
       if (clauses.length < 2) return said(sentence) ? [] : [sentence];
       return clauses.filter(clause => !filler.test(clause) && knowledgeTerms(clause).size >= 2 && explicit(clause) && !said(clause));
@@ -172,7 +186,8 @@ interface Passage { alias: string; material: CoverageMaterial; text: string; rol
 const bodyOf = (material: CoverageMaterial) => material.text.replace(/^(?:user|assistant|system|tool): /u, "");
 const roleOf = (material: CoverageMaterial): "user" | "assistant" => material.role === "user" ? "user" : "assistant";
 const normalized = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "").toLocaleLowerCase();
-const pureAside = (text: string) => /^(?:我(?:现在|最近|其实)?(?:觉得)?(?:有点|很|太|好)?(?:焦虑|紧张|迷茫|难受|纠结|担心)|\bI(?:'m| am) (?:just |very |a bit )?(?:anxious|nervous|overwhelmed|frustrated))[\s。！!.]*$/iu.test(text.trim());
+const pureAside = (text: string) => /^(?:(?:我|我们)?(?:先|要|准备|现在)?去吃(?:个)?(?:早饭|午饭|晚饭|饭)(?:了|啦|吧)?|(?:I(?:'m| am) )?(?:going to |gonna )?(?:have|get|grab) (?:lunch|dinner))[\s。！!.]*$/iu.test(text.trim())
+  || /^(?:我(?:现在|最近|其实)?(?:觉得)?(?:有点|很|太|好)?(?:焦虑|紧张|迷茫|难受|纠结|担心)|\bI(?:'m| am) (?:just |very |a bit )?(?:anxious|nervous|overwhelmed|frustrated))[\s。！!.]*$/iu.test(text.trim());
 
 function joinBatchUnits(batch: WikiUnitBatch, protectedIds: ReadonlySet<string> = new Set()): WikiUnitBatch {
   const byId = new Map<string, WikiKnowledgeUnit>(), byClaim = new Map<string, WikiKnowledgeUnit>();
@@ -521,7 +536,13 @@ export function checkWikiUnits(value: unknown, passages: Passage[], project?: st
     } : undefined;
     // About something else: named and role checked; the project's own name means this project.
     const aboutRow = row.about && typeof row.about === "object" ? row.about as Row : undefined, aboutName = text(aboutRow?.name, 60);
-    const about = aboutName && ABOUT_ROLES.includes(aboutRow!.role as WikiUnitAboutRole) && !(project && normalized(aboutName) === normalized(project)) ? { name: aboutName, role: aboutRow!.role as WikiUnitAboutRole } : undefined;
+    const dependency = aboutName && wikiDependencyMention(aboutName, statement, quote);
+    const technical = aboutName && wikiTechnicalScopeName(aboutName);
+    const about = aboutName && ABOUT_ROLES.includes(aboutRow!.role as WikiUnitAboutRole)
+      && !(project && normalized(aboutName) === normalized(project))
+      && !(aboutRow!.role === "other_project" && (technical || dependency))
+      && !(dependency && (adoption.status === "user_decision" || adoption.status === "user_adopted"))
+      ? { name: aboutName, role: aboutRow!.role as WikiUnitAboutRole } : undefined;
     if (about && quote.includes("|")) {
       const citedLines = new Set(quote.split("\n").map(line => line.trim()));
       const table = wikiDocumentBlocks(source.text).find(block => block.kind === "table" && wikiSourceTableRole({ language: TABLE, text: block.text }) === "comparison"
@@ -1680,6 +1701,9 @@ export function discussedProjects(units: WikiKnowledgeUnit[], project?: string, 
   const names = (unit: WikiKnowledgeUnit, name: string) => unit.statement.includes(name) || unit.subject.includes(name);
   const tagged = new Map<string, string>();
   for (const name of candidates) {
+    const bound = units.filter(unit => unit.about && aboutNameKey(unit.about.name) === aboutNameKey(name));
+    const mentions = bound.length ? bound : free.filter(unit => names(unit, name));
+    if (!options.projects?.has(aboutNameKey(name)) && !wikiSeparateScopeName(name, mentions)) continue;
     if (own.has(name.toLowerCase()) || [...own].some(word => name.toLowerCase().includes(word)) || known.has(name.toLowerCase()) && !options.projects?.has(aboutNameKey(name))) continue;
     const given = seeded.get(name) ?? [];
     if (options.seededOnly && !given.length && !options.projects?.has(aboutNameKey(name))) continue;
@@ -1780,13 +1804,21 @@ export function withDiscussedProjects(source: WikiKnowledgeLedger): WikiKnowledg
   // The points the user said are another project's are that project's first, and lead the rest of their messages.
   const owners = source.userOwners ?? {};
   const ledger = Object.keys(owners).length ? { ...source, batches: source.batches.map(batch => batch.units.some(unit => owners[unit.id]) ? { ...batch, units: batch.units.map(unit => owners[unit.id] ? { ...unit, about: { name: owners[unit.id], role: "other_project" as const } } : unit) } : batch) } : source;
-  const units = ledger.batches.flatMap(batch => batch.units);
+  const repair = (unit: WikiKnowledgeUnit) => unit.about?.role === "other_project" && !owners[unit.id]
+    && wikiTechnicalScopeName(unit.about.name) && !ledger.explicitProjectExclusions?.includes(aboutNameKey(unit.about.name))
+    ? { ...unit, about: undefined } : unit;
+  const batches = ledger.batches.map(batch => {
+    const units = batch.units.map(repair);
+    return units.some((unit, index) => unit !== batch.units[index]) ? { ...batch, units } : batch;
+  });
+  const cleaned = batches.some((batch, index) => batch !== ledger.batches[index]) ? { ...ledger, batches } : ledger;
+  const units = cleaned.batches.flatMap(batch => batch.units);
   const projects = new Set([...ledger.explicitProjectExclusions ?? [],
     ...Object.entries(ledger.scopeAnswers ?? {}).filter(([, answer]) => answer === "exclude" || answer === "related").map(([key]) => key)].map(aboutNameKey));
-  if (!units.some(unit => unit.about?.role === "other_project") && !projects.size) return ledger;
+  if (!units.some(unit => unit.about?.role === "other_project") && !projects.size) return cleaned;
   const tagged = discussedProjects(units, ledger.organization?.projectName, new Map(), { seededOnly: true, projects });
-  if (!tagged.size) return ledger;
-  return { ...ledger, batches: ledger.batches.map(batch => batch.units.some(unit => tagged.has(unit.id)) ? { ...batch, units: batch.units.map(unit => tagged.has(unit.id) ? { ...unit, about: { name: tagged.get(unit.id)!, role: "other_project" as const } } : unit) } : batch) };
+  if (!tagged.size) return cleaned;
+  return { ...cleaned, batches: cleaned.batches.map(batch => batch.units.some(unit => tagged.has(unit.id)) ? { ...batch, units: batch.units.map(unit => tagged.has(unit.id) ? { ...unit, about: { name: tagged.get(unit.id)!, role: "other_project" as const } } : unit) } : batch) };
 }
 
 /** The project's own name tagged as another product: extraction marked "AI Circuit Studio" a competitor in the AI

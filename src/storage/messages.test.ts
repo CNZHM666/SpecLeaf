@@ -168,4 +168,22 @@ describe("conversation capture storage", () => {
       { id: "web-answer", replyToMessageId: "dom-user" },
     ]);
   });
+
+  it("deduplicates a DeepSeek DOM refresh capture against an authoritative native history sync", async () => {
+    const native = capture([
+      message("deepseek:s1:1", 0, "使用 SQLite + FTS5。", 100),
+      { ...message("deepseek:s1:2", 1, "已记录：使用 SQLite + FTS5。\n\n第二段说明。", 100), role: "assistant" as const },
+    ], 100);
+    native.conversation = { ...native.conversation, platform: "deepseek", source: "deepseek_history", nativeHistorySourceId: "https://chat.deepseek.com", historyCoverage: "complete" };
+    await saveConversationCapture(native, { warmIndex: false });
+
+    const domRefresh = capture([
+      { ...message("deepseek:s1:user:hash-a:0", 0, "使用 SQLite + FTS5。  ", 200), platformMessageId: undefined },
+      { ...message("deepseek:s1:user:hash-a:0:answer:0", 1, "已记录：使用 SQLite + FTS5。\n\n\n第二段说明。", 200), role: "assistant" as const, platformMessageId: undefined, replyToMessageId: "deepseek:s1:user:hash-a:0" },
+    ], 200);
+    domRefresh.conversation = { ...domRefresh.conversation, platform: "deepseek", source: "deepseek_dom" };
+    const result = await saveConversationCapture(domRefresh, { replace: false, warmIndex: false });
+    expect(result).toEqual({ change: "unchanged", messageCount: 2 });
+    expect((await getMessagesForConversation("conversation-storage", { cache: false })).map(item => item.id)).toEqual(["deepseek:s1:1", "deepseek:s1:2"]);
+  });
 });

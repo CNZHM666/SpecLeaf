@@ -24,7 +24,7 @@ import { extractDroppedStickyText, isExternalStickyTextDrag, saveProjectSticky }
 import { SidecarProjectWiki } from "./SidecarProjectWiki";
 import { ProjectNotice, ProjectUpdateStatus } from "./ProjectUpdateStatus";
 import { ProjectUpdateLog } from "./ProjectUpdateLog";
-import { changeDirectoryId, minimumChapterNotes, projectUpdateIssue, type UpdateIssue, type UpdatePhase } from "./project-update-state";
+import { changeDirectoryId, minimumChapterNotes, NEW_CHAPTER_DESTINATION_PREFIX, projectUpdateIssue, type UpdateIssue, type UpdatePhase } from "./project-update-state";
 import { appendProjectUpdateLog, readProjectUpdateLog, updateDiagnosticCode, updateValidationFields, type ProjectUpdateLogEntry } from "./project-update-log";
 import { sendSidecarMessage } from "./host";
 import { projectIdentity, replacementPoint } from "../shared/project-continuation";
@@ -57,6 +57,16 @@ function WritingModeSelect({ zh, mode, disabled, onChange }: {
   </label>;
 }
 
+const NOTIFY_MIN_KEY = "atlas-sidecar-notify-min";
+function readNotifyMin(): number {
+  try {
+    const raw = localStorage.getItem(NOTIFY_MIN_KEY);
+    if (raw === null) return 1;
+    const value = Number(raw);
+    return [0, 1, 2, 4, 6].includes(value) ? value : 1;
+  } catch { return 1; }
+}
+
 export function NativeProjects({ zh, onToggleLanguage, conversationId, conversationTitle, canInsert, platformLabel }: {
   zh: boolean; onToggleLanguage: () => void; conversationId: string; conversationTitle: string; canInsert: boolean; platformLabel: string;
 }) {
@@ -64,6 +74,11 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
   const [projects, setProjects] = useState<FocusSession[]>([]);
   const [chat, setChat] = useState<Conversation>();
   const [sourceDelta, setSourceDelta] = useState<SourceChange>();
+  const [notifyMin, setNotifyMin] = useState<number>(readNotifyMin);
+  const updateNotifyMin = (next: number) => {
+    setNotifyMin(next);
+    try { localStorage.setItem(NOTIFY_MIN_KEY, String(next)); } catch { /* ignore */ }
+  };
   const [screen, setScreen] = useState<Screen>("projects");
   const [deskView, setDeskView] = useState<typeof deskTabs[number]["id"]>("document");
   const [active, setActive] = useState<string>();
@@ -96,6 +111,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
   const currentChat = useRef(conversationId);
   currentChat.current = conversationId;
   const mounted = useRef(true), action = useRef<AbortController>(), refreshId = useRef(0);
+  const deltaTarget = useRef("");
   const reviewHeading = useRef<HTMLHeadingElement>(null);
   const navigation = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -149,6 +165,11 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
   const firstStale = Boolean(firstBase && project && (firstBase.id !== project.id || firstBase.updatedAt !== project.updatedAt || sidecarWritingMode(firstBase) !== sidecarWritingMode(project)));
   const showFirstWiki = Boolean(showUpdateCard && firstDraft && !reviewingDraft);
   const projectDrafts = drafts.filter(draft => draft.projectId === active && !draft.initialRun?.input && !draft.initialDocument);
+  const currentChatDraft = projectDrafts.find(draft => draft.conversationId === conversationId);
+  const visibleDrafts = projectDrafts.filter(draft => !(updateIssue && draft.conversationId === conversationId));
+  const deltaMessageCount = sourceDelta ? sourceDelta.added + sourceDelta.changed + sourceDelta.removed : 0;
+  const meetsNotifyThreshold = notifyMin > 0 && Boolean(sourceDelta?.unknown || sourceDelta?.reordered || deltaMessageCount >= notifyMin);
+  const showChangeBanner = Boolean(!exportOpen && !reviewingDraft && !busy && !importNeeded && !firstDraft && !firstRunning && !updateIssue && !status && !currentChatDraft && changed && meetsNotifyThreshold && hasChapters);
   const previewChanged = Boolean(reviewingDraft && project && (reviewingDraft.project.id !== project.id || reviewingDraft.project.updatedAt !== project.updatedAt || sidecarWritingMode(reviewingDraft.project) !== sidecarWritingMode(project)));
   const showUndo = Boolean(screen === "project" && deskView === "document" && !reviewingDraft && !showFirstWiki && !reading && !edit && canUndo);
   const looseSelections = new Map(preview?.changes.flatMap((item, index) => choices[index] && !item.target && !(destinations[index] ?? item.appendTo)
@@ -224,16 +245,41 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
     };
   }, [zh, screen, refresh]);
 
+  const deltaProjectId = project?.id ?? "";
+  const deltaProjectUpdated = project?.updatedAt ?? 0;
+  const deltaChatId = current?.id ?? "";
+  const deltaChatUpdated = current?.updatedAt ?? 0;
+  const deltaChatCount = current?.messageCount ?? 0;
+  const deltaChatRevision = current?.rawRevision ?? "";
   useEffect(() => {
     let live = true;
-    setSourceDelta(undefined);
+    const targetKey = linked && deltaProjectId && deltaChatId ? `${deltaProjectId}:${deltaChatId}` : "";
+    if (!targetKey) {
+      deltaTarget.current = "";
+      setSourceDelta(undefined);
+      return;
+    }
+    if (deltaTarget.current !== targetKey) {
+      deltaTarget.current = targetKey;
+      setSourceDelta(undefined);
+    }
     if (project && current && linked) {
       void currentSourceChange(project, current.id).then(change => {
-        if (live) setSourceDelta(change);
+        if (!live) return;
+        setSourceDelta(prev => prev
+          && prev.conversationId === change.conversationId
+          && prev.added === change.added
+          && prev.changed === change.changed
+          && prev.removed === change.removed
+          && prev.unknown === change.unknown
+          && Boolean(prev.reordered) === Boolean(change.reordered)
+          && prev.fingerprint === change.fingerprint ? prev : change);
       }).catch(() => undefined);
     }
     return () => { live = false; };
-  }, [project, current, linked]);
+  // Re-run only when project or conversation persisted identity/content actually changes; keeps previous banner mounted to prevent flicker.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deltaProjectId, deltaProjectUpdated, deltaChatId, deltaChatUpdated, deltaChatCount, deltaChatRevision, linked]);
 
   useEffect(() => () => {
     mounted.current = false;
@@ -638,7 +684,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
       {screen !== "projects" && <button type="button" className="native-tool" aria-label={t("返回项目", "Back to projects")} onClick={() => go("projects")} disabled={Boolean(edit) || busy === "applying" || busy === "creating"}><ArrowLeft size={16}/>{t("项目", "Projects")}</button>}
       <div>
         <button type="button" className="native-tool" aria-label={t("打开工作台首页", "Open workbench home")} title={t("打开工作台首页", "Open workbench home")} onClick={() => void navigate({ type: "ATLAS_OPEN", home: true })}><House size={17} aria-hidden="true"/></button>
-        <SidecarHeader zh={zh} onToggleLanguage={onToggleLanguage} showBrand={false}/>
+        <SidecarHeader zh={zh} onToggleLanguage={onToggleLanguage} showBrand={false} notifyMin={notifyMin} onChangeNotifyMin={updateNotifyMin}/>
       </div>
       {screen === "projects" && <button type="button" className="native-tool native-new" onClick={() => go("create")}><Plus size={15} aria-hidden="true"/>{t("新建", "New")}</button>}
     </header>}
@@ -756,7 +802,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
                 aria-label={busy === "staging" ? t("正在准备更新", "Preparing update") : t("更新项目", "Update project")}
                 title={hasChapters ? t("预览从当前对话提取的项目更新", "Preview project changes from this chat")
                   : t("从当前对话生成首版", "Generate a first document from this chat")}
-                aria-busy={busy === "staging" || firstRunning} data-changed={changed || undefined} disabled={Boolean(busy || preview || firstRunning || firstDraft?.initialDocument)}>
+                aria-busy={busy === "staging" || firstRunning} data-changed={changed && !showChangeBanner || undefined} data-has-delta={changed || undefined} disabled={Boolean(busy || preview || firstRunning || firstDraft?.initialDocument)}>
                 <RefreshCw size={16} aria-hidden="true"/>
               </button>}
               <button type="button" className="native-tool native-chat-export"
@@ -806,13 +852,13 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
               </button>
             </div>
           </div>}
-          {!exportOpen && !reviewingDraft && !busy && !importNeeded && !firstDraft && !firstRunning && changed && hasChapters && <div className="native-change-banner" role="status">
+          {showChangeBanner && <div className="native-change-banner" role="status">
             <span>{changeLabels.length ? `${t("当前对话有更新", "Chat updated")} · ${changeLabels.join(" · ")}` : t("当前对话有新内容可更新", "New content available in this chat")}</span>
             <button type="button" className="native-tool native-update-action" onClick={() => void stage()}>{t("预览更新", "Preview")}</button>
           </div>}
           {updateFeedback}
-          {!reviewingDraft && !busy && projectDrafts.length > 0 && <ul className="native-draft-list" aria-label={t("更新草稿", "Update drafts")}>
-            {projectDrafts.map(draft => {
+          {!reviewingDraft && !busy && visibleDrafts.length > 0 && <ul className="native-draft-list" aria-label={t("更新草稿", "Update drafts")}>
+            {visibleDrafts.map(draft => {
               const ready = Boolean(draft.preview || draft.initialDocument);
               const paused = draft.batchRun;
               return <li key={draft.id}>
@@ -863,7 +909,9 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
           </form>}
         </section>}
         {showFirstWiki && firstDraft && <FirstWikiPanel key={firstDraft.id} draft={firstDraft} zh={zh}
-          actionsHost={firstActionsHost} saving={busy === "applying"} stale={firstStale} onSave={applyFirstDocument}
+          actionsHost={firstActionsHost} saving={busy === "applying"} stale={firstStale}
+          extraLog={updateLog.filter(entry => entry.stage === "saving")}
+          onSave={applyFirstDocument}
           onSettings={() => void navigate({ type: "ATLAS_OPEN_AI_SETTINGS" })}/>}
         {!reviewingDraft && !firstDraft && busy !== "staging" && !reading && !hasChapters && <div className="native-empty-document">
             <FileText size={18} aria-hidden="true"/>
@@ -877,9 +925,22 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
           </div>}
         {!reviewingDraft && hasChapters && <SidecarProjectWiki project={project} chapterId={reading ? chapterId : undefined} onRead={setChapterId} zh={zh} onOpen={openProject}
           onEdit={startEdit} onAdd={() => startEdit()} onSource={openNoteSource} showProjectTitle={false} compact/>}
-        {preview && !question && <section className="native-review" aria-labelledby="native-review-title">
+        {preview && !question && (() => {
+          const regularIndices = preview.changes.map((item, idx) => (!item.operation ? idx : -1)).filter(idx => idx >= 0);
+          const allRegularSelected = regularIndices.length > 0 && regularIndices.every(idx => Boolean(choices[idx]));
+          const decidableIndices = preview.changes.flatMap((item, idx) => {
+            if (item.operation || item.kind === "open_question") return [];
+            const target = item.target ? preview.project.sections.find(section => section.id === item.target) : undefined;
+            if (target && !replacementPoint(target, item)) return [];
+            return [idx];
+          });
+          const allDecided = decidableIndices.length > 0 && decidableIndices.every(idx => choices[idx] === "decide");
+          return <section className="native-review" aria-labelledby="native-review-title">
           <header className="native-review-header">
-            <h2 id="native-review-title" ref={reviewHeading} tabIndex={-1}>{t("本轮更新", "Changes from this chat")}</h2>
+            <div className="native-review-title-wrap">
+              <h2 id="native-review-title" ref={reviewHeading} tabIndex={-1}>{t("本轮更新", "Changes from this chat")}</h2>
+              <small className="native-review-count">{preview.changes.length}</small>
+            </div>
             {updateLogButton}
           </header>
           {updateFeedback}
@@ -890,7 +951,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
             {Boolean(preview.directoryError) && <p className="native-muted" role="status">{outlineUnavailable}</p>}
             {preview.removed > 0 && <p className="native-muted">{t(`有 ${preview.removed} 条原消息不在当前采集中。已保存的文档和引用仍可查看。`, `${preview.removed} messages are missing from this capture. Saved text and citations are still available.`)}</p>}
             {pendingEdits > 0 && <div className="native-review-banner" role="status">
-              <span>{t(`${pendingEdits} 项会改动已有正文，请确认后写入。`, `${pendingEdits} edits change existing text and need confirmation.`)}</span>
+              <span>{t(`${pendingEdits} 项会改动已有正文，确认后才会写入`, `${pendingEdits} edits change existing text`)}</span>
               {!previewChanged && <button type="button" className="native-tool native-update-action" disabled={Boolean(busy)} onClick={() => editReview(review => {
                 const next = { ...review.choices };
                 preview.changes.forEach((item, index) => {
@@ -900,25 +961,37 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
                 return { ...review, choices: next };
               })}>{t("全部确认", "Confirm all")}</button>}
             </div>}
-            {preview.changes.filter(item => !item.operation).length > 1 && <div className="native-review-bulk">
-              <span>{t(`共 ${preview.changes.length} 项变更`, `${preview.changes.length} changes`)}</span>
-              <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => editReview(review => {
-                const regularIndices = preview.changes.map((item, idx) => (!item.operation ? idx : -1)).filter(idx => idx >= 0);
-                const allSelected = regularIndices.every(idx => Boolean(review.choices[idx]));
-                const next = { ...review.choices };
-                for (const idx of regularIndices) {
-                  if (allSelected) delete next[idx];
-                  else if (!next[idx]) next[idx] = "include";
-                }
-                return { ...review, choices: next };
-              })}>
-                {preview.changes.every((item, idx) => item.operation || Boolean(choices[idx])) ? t("取消全选", "Unselect all") : t("全选新增", "Select all")}
-              </button>
+            {(regularIndices.length > 1 || decidableIndices.length > 0) && <div className="native-review-bulk">
+              <span>{t(`已选 ${selectedCount} / ${preview.changes.length}`, `${selectedCount} of ${preview.changes.length} selected`)}</span>
+              <div className="native-review-bulk-actions">
+                {decidableIndices.length > 0 && <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => editReview(review => {
+                  const next = { ...review.choices };
+                  for (const idx of decidableIndices) next[idx] = allDecided ? "include" : "decide";
+                  return { ...review, choices: next };
+                })}>
+                  {allDecided ? t("取消全定", "Unmark decisions") : t("全部设为决定", "Decide all")}
+                </button>}
+                {regularIndices.length > 1 && <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => editReview(review => {
+                  const next = { ...review.choices };
+                  for (const idx of regularIndices) {
+                    if (allRegularSelected) delete next[idx];
+                    else if (!next[idx]) next[idx] = "include";
+                  }
+                  return { ...review, choices: next };
+                })}>
+                  {allRegularSelected ? t("取消全选", "Unselect all") : t("全选新增", "Select all")}
+                </button>}
+              </div>
             </div>}
             {[...changeGroups].map(([destinationId, indices]) => {
-              const groupChapter = preview.project.sections.find(section => section.id === destinationId);
+              const isNewChapterGroup = destinationId.startsWith(NEW_CHAPTER_DESTINATION_PREFIX);
+              const newChapterTitle = isNewChapterGroup ? destinationId.slice(NEW_CHAPTER_DESTINATION_PREFIX.length).trim() : "";
+              const groupChapter = !isNewChapterGroup ? preview.project.sections.find(section => section.id === destinationId) : undefined;
+              const groupHeading = isNewChapterGroup
+                ? t(`新章节 · ${newChapterTitle || "未命名"}`, `New chapter · ${newChapterTitle || "Untitled"}`)
+                : groupChapter?.wikiDisplayTitle || groupChapter?.title || t("项目记录", "Project notes");
               return <section className="native-change-group" key={destinationId}>
-                <h3>{groupChapter?.wikiDisplayTitle || groupChapter?.title || t("项目记录", "Project notes")}<small>{indices.length}</small></h3>
+                <h3>{groupHeading}<small>{indices.length}</small></h3>
                 <ul className="native-changes">{indices.map(index => {
                 const item = preview.changes[index];
                 const target = preview.project.sections.find(section => section.id === item.target);
@@ -928,8 +1001,22 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
                 const allowDecision = !item.operation && item.kind !== "open_question" && (!target || Boolean(prior));
                 const editLabel = item.operation === "remove" ? t("删除旧段落", "Remove old paragraph")
                   : item.operation === "merge" ? t("合并到旧段落", "Merge into old paragraph") : t("替换旧段落", "Replace old paragraph");
-                return <li key={index} data-requires-confirmation={Boolean(item.operation) || undefined}>
-                  {!item.operation && <input className="native-change-checkbox" type="checkbox" id={`native-change-${index}`} checked={Boolean(choices[index])} disabled={Boolean(busy)} onChange={event => editReview(review => {
+                const editShortTag = item.operation === "remove" ? t("删除", "Remove")
+                  : item.operation === "merge" ? t("合并", "Merge") : t("替换", "Replace");
+                const isApprovedEdit = Boolean(item.operation && choices[index] === "approve_edit");
+                const isSelected = Boolean(choices[index]);
+                const kindBadge = item.operation ? (isApprovedEdit ? t(`已确认${editShortTag}`, "Confirmed") : editShortTag)
+                  : prior && choices[index] === "decide" ? t("替换正文", "Replace paragraph")
+                  : answers[index] || choices[index] === "decide" ? t("你的决定", "Your decision")
+                  : target ? t("待核对变更", "Change to review")
+                  : item.kind === "open_question" ? t("待决", "Open")
+                  : item.kind === "proposal" ? t("提案", "Proposal")
+                  : destination ? t("补充", "Add") : null;
+                return <li key={index}
+                  data-requires-confirmation={Boolean(item.operation) || undefined}
+                  data-approved={isApprovedEdit || undefined}
+                  data-unselected={!isSelected && !item.operation || undefined}>
+                  {!item.operation && <input className="native-change-checkbox" type="checkbox" id={`native-change-${index}`} checked={isSelected} disabled={Boolean(busy)} onChange={event => editReview(review => {
                     const next = { ...review.choices };
                     if (event.target.checked) next[index] = "include";
                     else delete next[index];
@@ -938,53 +1025,81 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
                   <div className="native-change-content">
                     <div className="native-change-heading">
                       {item.operation ? <strong className="native-change-title">{item.title}</strong> : <label className="native-change-title" htmlFor={`native-change-${index}`}>{item.title}</label>}
-                      <small className="native-change-kind" data-kind={item.operation ? "edit" : answers[index] || choices[index] === "decide" ? "decided" : item.kind}>{item.operation ? editLabel : prior && choices[index] === "decide" ? t("替换正文", "Replace paragraph")
-                        : answers[index] || choices[index] === "decide" ? t("你的决定", "Your decision")
-                        : target ? t("待核对变更", "Change to review")
-                        : item.kind === "open_question" ? t("待决", "Open") : item.kind === "proposal" ? t("提案", "Proposal") : destination ? t("补充正文", "Add to chapter") : null}</small>
+                      {kindBadge && <small className="native-change-kind" data-kind={isApprovedEdit ? "decided" : item.operation ? "edit" : answers[index] || choices[index] === "decide" ? "decided" : item.kind}>
+                        {kindBadge}
+                      </small>}
                     </div>
-                    {prior && <div className="native-change-before"><small>{t("原文", "Before")}</small><blockquote>{prior.text}</blockquote></div>}
-                    <p>{answers[index]?.text ?? item.text}</p>
+                    {destination && destination === item.appendTo && item.afterHeading && (
+                      <div className="native-change-subsection">↳ {item.afterHeading.replace(/^#+\s/u, "")}</div>
+                    )}
+                    {prior && <div className="native-change-before"><small>{t("原段落", "Before")}</small><div className="native-change-before-prose sidecar-reading-content"><ReaderGuide content={prior.text} zh={zh} complete hideCitationAnnotations/></div></div>}
+                    <div className="native-change-prose sidecar-reading-content"><ReaderGuide content={answers[index]?.text ?? item.text} zh={zh} complete hideCitationAnnotations/></div>
                     {item.table && item.operation !== "remove" && !answers[index] && <details className="native-change-table"><summary>{t("复用原表", "Reuse source table")}</summary>
                       <ReaderGuide content={item.table} zh={zh} complete hideCitationAnnotations/>
                     </details>}
+                    {target && !prior && <details className="native-change-current">
+                      <summary>{previewChanged ? t("草稿依据的版本", "Draft’s base version") : t("当前文档", "Current document")} · {target.title}</summary>
+                      <blockquote>{target.body}</blockquote>
+                    </details>}
+                    {latestTarget && latestTarget.body !== target?.body && <details className="native-change-current">
+                      <summary>{t("当前版本", "Current version")} · {latestTarget.title}</summary><blockquote>{latestTarget.body}</blockquote>
+                    </details>}
                     <div className="native-change-actions">
-                      {!target && projectChapters.length > 0 && <label className="native-change-destination">
-                        <select id={`native-change-destination-${index}`} title={projectChapters.find(chapter => chapter.id === destination)?.title} aria-label={t(`「${item.title}」写入位置`, `Save ${item.title} to`)} value={destination} disabled={Boolean(busy)}
-                          onChange={event => {
-                            const next = event.currentTarget.value;
-                            editReview(review => ({ ...review, destinations: { ...review.destinations, [index]: next } }));
-                            requestAnimationFrame(() => document.getElementById(`native-change-destination-${index}`)?.focus({ preventScroll: true }));
-                          }}>
-                          <option value="">{t("项目记录", "Project notes")}</option>
-                          {projectChapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.wikiDisplayTitle || chapter.title}</option>)}
-                        </select>
-                      </label>}
-                      {destination && destination === item.appendTo && item.afterHeading && <small className="native-change-subsection">{item.afterHeading.replace(/^#+\s/u, "")}</small>}
-                      {target && !prior && <details className="native-change-current">
-                        <summary>{previewChanged ? t("草稿依据的版本", "Draft’s base version") : t("当前文档", "Current document")} · {target.title}</summary>
-                        <blockquote>{target.body}</blockquote>
-                      </details>}
-                      {latestTarget && latestTarget.body !== target?.body && <details className="native-change-current">
-                        <summary>{t("当前版本", "Current version")} · {latestTarget.title}</summary><blockquote>{latestTarget.body}</blockquote>
-                      </details>}
-                      <button type="button" className="native-tool" onClick={() => openSource({ title: preview.source.title, messageId: item.messageId, messages: preview.version.messages })}>{t("查看原话", "View source")}</button>
-                      {item.kind === "open_question" && <button type="button" className="native-tool" disabled={!choices[index] || Boolean(busy)}
-                        onClick={() => editReview(review => {
-                          const answer = review.answers[index];
-                          return { ...review, questionIndices: [index], questionIndex: 0,
-                            answerChoice: answer?.optionIndex ?? (answer && item.options?.length ? "custom" : undefined), answerDraft: answer?.text ?? "" };
-                        })}>
-                        {answers[index] ? t("修改回答", "Edit answer") : t("现在回答", "Answer now")}
-                      </button>}
-                      {allowDecision && <label><input type="checkbox" checked={choices[index] === "decide"} disabled={!choices[index] || Boolean(busy)} onChange={event => editReview(review => ({ ...review, choices: { ...review.choices, [index]: event.target.checked ? "decide" : "include" } }))}/>{target ? t("替换并确认", "Replace and confirm") : t("设为决定", "Mark as decided")}</label>}
-                      {item.operation && <label className="native-confirm-edit"><input type="checkbox" checked={choices[index] === "approve_edit"} disabled={!prior || Boolean(busy) || previewChanged}
-                        onChange={event => editReview(review => {
-                          const next = { ...review.choices };
-                          if (event.target.checked) next[index] = "approve_edit";
-                          else delete next[index];
-                          return { ...review, choices: next };
-                        })}/>{t(`确认${editLabel}`, `Confirm: ${editLabel}`)}</label>}
+                      <div className="native-change-meta-actions">
+                        {!target && <label className="native-change-destination">
+                          <select id={`native-change-destination-${index}`} title={destination.startsWith(NEW_CHAPTER_DESTINATION_PREFIX)
+                            ? t(`新建章节：${destination.slice(NEW_CHAPTER_DESTINATION_PREFIX.length).trim() || item.title}`, `New chapter: ${destination.slice(NEW_CHAPTER_DESTINATION_PREFIX.length).trim() || item.title}`)
+                            : t(`写入章节：${projectChapters.find(chapter => chapter.id === destination)?.title ?? "项目记录"}`, `Save to: ${projectChapters.find(chapter => chapter.id === destination)?.title ?? "Project notes"}`)}
+                            aria-label={t(`「${item.title}」写入位置`, `Save ${item.title} to`)}
+                            value={destination.startsWith(NEW_CHAPTER_DESTINATION_PREFIX) ? NEW_CHAPTER_DESTINATION_PREFIX : destination} disabled={Boolean(busy)}
+                            onChange={event => {
+                              const raw = event.currentTarget.value;
+                              const next = raw === NEW_CHAPTER_DESTINATION_PREFIX ? `${NEW_CHAPTER_DESTINATION_PREFIX}${item.title}` : raw;
+                              editReview(review => ({ ...review, destinations: { ...review.destinations, [index]: next } }));
+                              requestAnimationFrame(() => document.getElementById(raw === NEW_CHAPTER_DESTINATION_PREFIX ? `native-change-new-chapter-${index}` : `native-change-destination-${index}`)?.focus({ preventScroll: true }));
+                            }}>
+                            <option value="">{t("项目记录", "Project notes")}</option>
+                            {projectChapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.wikiDisplayTitle || chapter.title}</option>)}
+                            <option value={NEW_CHAPTER_DESTINATION_PREFIX}>{t("+ 新建章节…", "+ New chapter…")}</option>
+                          </select>
+                        </label>}
+                        {!target && destination.startsWith(NEW_CHAPTER_DESTINATION_PREFIX) && (
+                          <input id={`native-change-new-chapter-${index}`} className="native-new-chapter-input" type="text" maxLength={80}
+                            disabled={Boolean(busy)}
+                            value={destination.slice(NEW_CHAPTER_DESTINATION_PREFIX.length)}
+                            aria-label={t("新章节名称", "New chapter name")}
+                            placeholder={t("输入新章节名", "Chapter title")}
+                            onChange={event => {
+                              const value = event.currentTarget.value;
+                              editReview(review => ({ ...review, destinations: { ...review.destinations, [index]: `${NEW_CHAPTER_DESTINATION_PREFIX}${value}` } }));
+                            }}/>
+                        )}
+                        <button type="button" className="native-tool native-change-source-btn" onClick={() => openSource({ title: preview.source.title, messageId: item.messageId, messages: preview.version.messages })}>{t("查看原话", "View source")}</button>
+                      </div>
+                      <div className="native-change-primary-actions">
+                        {item.kind === "open_question" && <button type="button" className="native-tool native-answer-pill" disabled={!choices[index] || Boolean(busy)}
+                          onClick={() => editReview(review => {
+                            const answer = review.answers[index];
+                            return { ...review, questionIndices: [index], questionIndex: 0,
+                              answerChoice: answer?.optionIndex ?? (answer && item.options?.length ? "custom" : undefined), answerDraft: answer?.text ?? "" };
+                          })}>
+                          {answers[index] ? t("修改回答", "Edit answer") : t("现在回答", "Answer now")}
+                        </button>}
+                        {allowDecision && <label className="native-decision-pill" data-active={choices[index] === "decide" || undefined} data-disabled={!choices[index] || Boolean(busy) || undefined}>
+                          <input type="checkbox" checked={choices[index] === "decide"} disabled={!choices[index] || Boolean(busy)} onChange={event => editReview(review => ({ ...review, choices: { ...review.choices, [index]: event.target.checked ? "decide" : "include" } }))}/>
+                          <span>{target ? t("替换并确认", "Replace and confirm") : t("设为决定", "Mark as decided")}</span>
+                        </label>}
+                        {item.operation && <label className="native-confirm-edit" data-approved={isApprovedEdit || undefined}>
+                          <input type="checkbox" checked={isApprovedEdit} disabled={!prior || Boolean(busy) || previewChanged}
+                            onChange={event => editReview(review => {
+                              const next = { ...review.choices };
+                              if (event.target.checked) next[index] = "approve_edit";
+                              else delete next[index];
+                              return { ...review, choices: next };
+                            })}/>
+                          <span>{t(`确认${editLabel}`, `Confirm: ${editLabel}`)}</span>
+                        </label>}
+                      </div>
                     </div>
                   </div>
                 </li>;
@@ -1014,7 +1129,8 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
             <button type="button" className="native-tool" onClick={() => openReview()} disabled={Boolean(busy || draftError)}>{t("稍后继续", "Resume later")}</button>
             <button type="button" className="native-primary" onClick={apply} disabled={Boolean(busy || previewChanged || updateIssue?.action === "refresh-preview" || draftError || (preview.unmatchedCitations || pendingEdits) && !hasSelection)}>{hasSelection ? t("写入所选", "Apply selected") : t("标记已核对", "Mark reviewed")}</button>
           </footer>
-        </section>}
+        </section>;
+        })()}
         </div>}
       </>}
       {screen === "project" && loaded && !project && !edit && <p role="status">{t("项目已移除。", "This project was removed.")}</p>}

@@ -99,6 +99,37 @@ export async function searchStoredDiscussions(query: string, conversationIds: Re
   return [...best.values()].sort((a, b) => b.score - a.score).map(item => item.match);
 }
 
+function plainComparableText(text: string): string {
+  return text
+    .replace(/\r\n?/gu, "\n")
+    .replace(/\[(?:reference|citation)\s*:\s*\d+\]/giu, "")
+    .replace(/^#{1,6}\s+/gmu, "")
+    .replace(/^\s*[-*+]\s+/gmu, "")
+    .replace(/\|[-:\s|]+\|/gu, "")
+    .replace(/[*_`~>|]/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function isSameVisibleMessage(saved: ConversationMessage, incoming: ConversationMessage): boolean {
+  if (saved.role !== incoming.role) return false;
+  if (sameSourceText(saved, incoming)) return true;
+  const a = plainComparableText(saved.content);
+  const b = plainComparableText(incoming.content);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const shorter = a.length <= b.length ? a : b;
+  const longer = a.length <= b.length ? b : a;
+  // DOM capture can include/omit platform thinking banners or table formatting while representing the same message.
+  if (shorter.length >= 24 && longer.includes(shorter) && shorter.length / longer.length >= 0.72) return true;
+  if (shorter.length >= 48) {
+    const head = shorter.slice(0, 40);
+    const tail = shorter.slice(-40);
+    if (longer.includes(head) && longer.includes(tail)) return true;
+  }
+  return false;
+}
+
 export async function saveConversationCapture(capture: ConversationCapture, options: { replace?: boolean; warmIndex?: boolean } = {}) {
   const db = await getDatabase();
   if (capture.messages.some(message => imageLinks(message.content).some(link => !/^atlas-image:sha256-/u.test(link.source)))) {
@@ -123,21 +154,66 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
   const existingMessages = await messageStore.index("by-conversation").getAll(capture.conversation.id);
   const existingById = new Map(existingMessages.map((message) => [message.id, message]));
   const existingByPosition = new Map(existingMessages.map((message) => [`${message.messageIndex}:${message.role}`, message]));
+  const existingByPlatformId = new Map(existingMessages.filter(message => message.platformMessageId).map(message => [`${message.role}:${message.platformMessageId}`, message]));
   const authoritativeOrder=capture.conversation.hydrationState==="hydrated"&&["chatgpt_live","chatgpt_export"].includes(capture.conversation.source??"");
   const visibleWebCapture=options.replace===false&&capture.conversation.platform!=="chatgpt"&&capture.conversation.source===`${capture.conversation.platform}_dom`;
   const fromVisiblePage=options.replace===false&&!authoritativeOrder;
+  const claimedExisting = new Set<string>();
+  const sortedExisting = existingMessages.slice().sort((a, b) => a.messageIndex - b.messageIndex);
   const idRemap = new Map<string, string>();
   const normalizedMessages = capture.messages.map((message) => {
     const atPosition = existingByPosition.get(`${message.messageIndex}:${message.role}`);
-    const matched = existingById.get(message.id) ?? (!visibleWebCapture && atPosition
-      && (!atPosition.platformMessageId || !message.platformMessageId || atPosition.platformMessageId === message.platformMessageId)
-      && sameSourceText(atPosition, message) ? atPosition : undefined);
+    let matched = existingById.get(message.id)
+      ?? (message.platformMessageId ? existingByPlatformId.get(`${message.role}:${message.platformMessageId}`) : undefined)
+      ?? (!visibleWebCapture && atPosition
+        && (!atPosition.platformMessageId || !message.platformMessageId || atPosition.platformMessageId === message.platformMessageId)
+        && sameSourceText(atPosition, message) ? atPosition : undefined);
+    // Visible DOM captures on DeepSeek/Claude/Gemini/etc. often synthesize hash-based IDs that differ
+    // from native-history API IDs (or shift on refresh). Match against existing messages with identical
+    // comparable text (or same remapped user question's reply) so a page refresh never duplicates messages.
+    if (!matched && visibleWebCapture) {
+      const textMatches = sortedExisting.filter(candidate =>
+        !claimedExisting.has(candidate.id)
+        && isSameVisibleMessage(candidate, message));
+      if (textMatches.length === 1) {
+        matched = textMatches[0];
+      } else if (textMatches.length > 1) {
+        matched = textMatches.reduce((best, candidate) =>
+          Math.abs(candidate.messageIndex - message.messageIndex) < Math.abs(best.messageIndex - message.messageIndex) ? candidate : best);
+      } else if (message.role === "assistant" && message.replyToMessageId) {
+        const mappedQuestionId = idRemap.get(message.replyToMessageId) ?? message.replyToMessageId;
+        const questionIndex = sortedExisting.findIndex(candidate => candidate.id === mappedQuestionId);
+        if (questionIndex >= 0) {
+          const following = sortedExisting[questionIndex + 1];
+          if (following && following.role === "assistant" && !claimedExisting.has(following.id)) {
+            const incomingPlain = plainComparableText(message.content);
+            const savedPlain = plainComparableText(following.content);
+            const incomingLead = incomingPlain.slice(0, 48);
+            const savedLead = savedPlain.slice(0, 48);
+            const incomingTail = incomingPlain.slice(-48);
+            const savedTail = savedPlain.slice(-48);
+            if (incomingLead && savedLead && (
+              incomingLead === savedLead
+              || savedPlain.includes(incomingLead)
+              || incomingPlain.includes(savedLead)
+              || (incomingTail.length >= 24 && savedPlain.includes(incomingTail))
+              || (savedTail.length >= 24 && incomingPlain.includes(savedTail))
+            )) {
+              matched = following;
+            }
+          }
+        }
+      }
+    }
+    if (matched) claimedExisting.add(matched.id);
     if (matched && matched.id !== message.id) idRemap.set(message.id, matched.id);
-    // A visible DOM capture may not contain the original widget payload. Do not erase it
-    // when the corresponding article is unchanged; a changed article invalidates offsets.
-    // A virtualized DOM capture numbers its visible subset from zero. Updating
-    // a known ID must not move an imported late question to the transcript top.
-    if (fromVisiblePage && matched && sameSourceText(matched, message)) {
+    // A visible DOM capture may not contain the original widget payload or authoritative native-API markdown.
+    // Do not overwrite an unchanged message (or an authoritative native-history message with minor DOM formatting diffs).
+    const preserveExistingContent = fromVisiblePage && matched && (
+      sameSourceText(matched, message)
+      || (visibleWebCapture && (isSameVisibleMessage(matched, message) || Boolean(existing?.nativeHistorySourceId && matched.role === "assistant")))
+    );
+    if (preserveExistingContent && matched) {
       return { ...message, content: matched.content, preview: matched.preview, contentHash: matched.contentHash,
         id: matched.id, platformMessageId: matched.platformMessageId ?? message.platformMessageId, messageIndex: matched.messageIndex,
         replyToMessageId: matched.replyToMessageId ?? message.replyToMessageId, sourceCreatedAt: matched.sourceCreatedAt ?? message.sourceCreatedAt,

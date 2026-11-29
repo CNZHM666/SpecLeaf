@@ -7,6 +7,7 @@ export type UpdatePhase = { stage: "reading" | "importing" | "analyzing" | "orga
 export type UpdateIssue = { message: string; action?: "retry" | "retry-analysis" | "retry-smaller" | "settings" | "save" | "refresh-preview" };
 export const changeDirectoryId = (index: number) => `pending-change:${index}`;
 export const minimumChapterNotes = 3;
+export const NEW_CHAPTER_DESTINATION_PREFIX = "__new_chapter__:";
 
 export function projectUpdateIssue(error: unknown, stage: UpdatePhase["stage"] | undefined, zh: boolean, smallBatch = false): UpdateIssue {
   const t = (cn: string, en: string) => zh ? cn : en;
@@ -74,9 +75,18 @@ export function projectUpdateIssue(error: unknown, stage: UpdatePhase["stage"] |
       || t("整理阶段遇到异常。对话已保存，可以重新整理。", "The organizing step failed. Your chat is saved and can be organized again."),
       action: "retry-analysis" };
   }
-  if (stage === "saving") return code === "SIDECAR_PREVIEW_STALE"
-    ? { message: t("项目或对话已有变化。草稿已保留，可以先回到文档查看当前内容。", "The project or chat changed. Your draft is kept. Return to the document to review the current content."), action: "refresh-preview" }
-    : { message: t("写入失败。已选内容和答案保留，请重试。", "Could not save. Your selections and answers are kept. Retry."), action: "save" };
+  if (stage === "saving") {
+    if (code === "SIDECAR_PREVIEW_STALE") {
+      return { message: t("项目或对话已有变化。草稿已保留，可以先回到文档查看当前内容。", "The project or chat changed. Your draft is kept. Return to the document to review the current content."), action: "refresh-preview" };
+    }
+    if (/Failed to fetch dynamically imported module|Importing a module script failed|Extension context invalidated|ChunkLoadError/iu.test(message)) {
+      return { message: t("扩展刚刚更新，请关闭并重开侧边栏后再点保存（草稿已保留）。", "The extension was just reloaded. Reopen the side panel and click save again (your draft is kept)."), action: "save" };
+    }
+    if (error instanceof DOMException && error.name === "QuotaExceededError" || /QuotaExceededError/iu.test(message)) {
+      return { message: t("浏览器本地存储空间不足，清理部分旧记录后请重试。", "Browser local storage is full. Clear some old items and retry."), action: "save" };
+    }
+    return { message: t("写入失败。已选内容和答案保留，请重试。", "Could not save. Your selections and answers are kept. Retry."), action: "save" };
+  }
   return { message: t("操作未完成，请重试。", "The operation did not complete. Please try again.") };
 }
 

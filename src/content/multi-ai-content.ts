@@ -23,7 +23,7 @@ if (site) {
   }, async batch => {
     return await chrome.runtime.sendMessage({ type: "ATLAS_CAPTURE_BATCH", capture: batch } satisfies AtlasMessage) as CaptureCommandResponse;
   });
-  let enabled = false, disposed = false, address = location.href, settingsRevision = 0;
+  let enabled = false, disposed = false, address = location.href, settingsRevision = 0, wasStreaming = false;
   const projectFiles = watchComposerFiles(() => adapter.detectConversation()?.id ?? "", () => adapter.composer(), () => enabled && !disposed);
   capture.pause();
   let entryFrame: number | undefined;
@@ -34,7 +34,17 @@ if (site) {
       if (enabled) entry.ensure();
     });
   };
-  const schedule = () => { if (enabled) {capture.schedule();scheduleEntry();} };
+  const checkStreamingTransition = () => {
+    const streaming = adapter.isStreaming();
+    if (wasStreaming && !streaming) {
+      wasStreaming = false;
+      capture.schedule(900);
+      return true;
+    }
+    wasStreaming = streaming;
+    return false;
+  };
+  const schedule = () => { if (enabled) { if (!checkStreamingTransition()) capture.schedule(); scheduleEntry(); } };
   const observer = new MutationObserver(schedule);
   const apply = (value: unknown) => {
     if (disposed) return;
@@ -61,7 +71,10 @@ if (site) {
     if (value.conversationId && value.conversationId !== adapter.detectConversation()?.id) { reply({ok:false,error:"Conversation changed. Refresh the open conversations list."}); return false; }
     void capture.capture(true).then(reply).catch(error => reply({ok:false,error:String(error)})); return true;
   };
-  const navigation = setInterval(() => { if (location.href !== address) { address = location.href; projectFiles.pageChanged(); schedule(); } }, 1000);
+  const navigation = setInterval(() => {
+    if (location.href !== address) { address = location.href; wasStreaming = false; projectFiles.pageChanged(); schedule(); return; }
+    if (enabled) checkStreamingTransition();
+  }, 1000);
   const hidden = () => capture.pause(), restored = () => { if (enabled) { capture.resume(); schedule(); } };
   window.addEventListener("pagehide", hidden); window.addEventListener("pageshow", restored);
   window.addEventListener("resize", scheduleEntry);

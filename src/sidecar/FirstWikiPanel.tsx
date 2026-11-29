@@ -7,12 +7,14 @@ import type { WikiKnowledgeLedger } from "../shared/wiki-knowledge";
 import type { FocusSession } from "../shared/focus-session";
 import { discardSidecarDraft, sidecarFirstRunActive, updateSidecarFirstRun, type SidecarUpdateDraft } from "../storage/sidecar-update-drafts";
 import { commandFirstWiki, wikiStageLabel } from "./first-wiki-client";
+import type { ProjectUpdateLogEntry } from "./project-update-log";
 import { ProjectUpdateLog } from "./ProjectUpdateLog";
 import { projectUpdateIssue } from "./project-update-state";
 import "./first-wiki-progress.css";
 
-export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, onSave, onSaved, onSettings }: {
+export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, extraLog, onSave, onSaved, onSettings }: {
   draft: SidecarUpdateDraft; zh: boolean; actionsHost?: HTMLElement | null; saving?: boolean; stale?: boolean;
+  extraLog?: ProjectUpdateLogEntry[];
   onSave?: () => void; onSaved?: (session: FocusSession) => void; onSettings: () => void;
 }) {
   const [chapterId, setChapterId] = useState<string>();
@@ -69,15 +71,18 @@ export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, onSave, 
         <Play size={14} aria-hidden="true"/>{t("继续整理", "Resume generation")}
       </button>}
   </>);
+  const logEntries = extraLog?.length
+    ? [...draft.initialLog ?? [], ...extraLog].sort((a, b) => a.at - b.at)
+    : draft.initialLog ?? [];
   return <section className="first-wiki-progress" aria-label={ready ? t("首版文档预览", "First document preview") : t("首版整理进度", "First document progress")}>
     <header>
-      <BookOpen size={16} aria-hidden="true"/><strong>{label}</strong>
+      <span className="first-wiki-icon" aria-hidden="true"><BookOpen size={14}/></span><strong>{label}</strong>
       {active && initial?.input && <button type="button" disabled={locked} className="first-wiki-pause" aria-label={t("暂停整理", "Pause generation")}
         title={t("暂停整理", "Pause generation")} onClick={() => void runAction("pause")}>
-        <Pause size={15} aria-hidden="true"/><span>{t("暂停整理", "Pause generation")}</span>
+        <Pause size={14} aria-hidden="true"/><span>{t("暂停整理", "Pause generation")}</span>
       </button>}
-      <button type="button" aria-label={t("生成日志", "Generation log")} title={t("生成日志", "Generation log")} aria-expanded={logOpen}
-        aria-controls={logOpen ? controlId + "-log" : undefined} onClick={() => setLogOpen(value => !value)}><ScrollText size={16} aria-hidden="true"/></button>
+      <button type="button" className="first-wiki-log-btn" aria-label={t("生成日志", "Generation log")} title={t("生成日志", "Generation log")} aria-expanded={logOpen}
+        aria-controls={logOpen ? controlId + "-log" : undefined} onClick={() => setLogOpen(value => !value)}><ScrollText size={15} aria-hidden="true"/></button>
     </header>
     {active && initial?.state !== "confirming" && <div className="first-wiki-meter">
       <progress value={progress?.total ? progress.done : undefined} max={progress?.total || undefined} aria-label={label}/>
@@ -86,7 +91,7 @@ export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, onSave, 
     {error || initial?.error ? <p role="alert">{error || initial?.error}</p> : null}
     {stale && <p role="status">{t("项目有新版本，首版草稿已保留。", "The project has a newer version. This draft is kept.")}</p>}
     {initial?.state === "confirming" && active && !initial.confirmed && initial.ledger && <DecisionSteps key={initial.id} ledger={initial.ledger} zh={zh} onDone={(_counts, apply) => void decide(apply)}/>}
-    {logOpen && <ProjectUpdateLog entries={draft.initialLog ?? []} zh={zh} id={controlId + "-log"}/>}
+    {logOpen && <ProjectUpdateLog entries={logEntries} zh={zh} id={controlId + "-log"}/>}
     {document && document.sections.length > 0 && <div className="first-wiki-chapters">
       <h3>{t("已写章节", "Written chapters")} <small>{document.sections.length}</small></h3>
       <ul>{document.sections.map((section, index) => {
@@ -100,7 +105,7 @@ export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, onSave, 
             onClick={() => setChapterId(expanded ? undefined : section.id)}>
             <span>{title}</span><ChevronDown size={15} aria-hidden="true"/>
           </button>
-          <div id={id} className="first-wiki-chapter" hidden={!expanded}>
+          <div id={id} className="first-wiki-chapter sidecar-reading-content" hidden={!expanded}>
             {expanded && <WikiChapterBody section={section} zh={zh} hideProposalStatus statusInHeading hideVersionCards sourceTexts={sources.map(ref => ref.excerpt)}/>}
           </div>
         </li>;

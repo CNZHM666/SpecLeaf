@@ -127,7 +127,7 @@ it("explains useful tables in place and drops orphan captions and repeated rows"
  const code='```ts\nconst label = "对照表";\n```';
  const body=`### 渲染\n\n对照表 · 第一版\n\n${useful}\n\n对照表 · 第一版\n\n${useful}\n\n*对照表*\n\n先用 1～3 条相关对话生成草稿。\n\n| 项目 | 说明 |\n|---|---|\n| 预留 | — |\n\n${code}`;
  const actual=wikiReadingFormat(body,{});
- expect(actual).toContain("下表说明第一版如何处理不同类型的内容。");
+ expect(actual).toContain("下表说明第一版如何处理不同类型的内容\n\n|");
  expect(actual.match(/有数据则重新绘制/gu)).toHaveLength(1);
  expect(actual).not.toContain("*对照表*");
  expect(actual).not.toContain("| 预留 |");

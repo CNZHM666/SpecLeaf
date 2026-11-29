@@ -21,7 +21,7 @@ import { organizeLedger } from "./wiki-knowledge-organize";
 import { withWikiSections } from "../shared/wiki-sections";
 import { writeFocusWikiDraft, type FocusWikiDraftCallbacks } from "./focus-wiki-draft";
 import { measureAILocalStep, startAIRun } from "./pipeline-timing";
-import { wikiLedgerUnits, wikiOrganizationIncomplete, type WikiKnowledgeLedger, type WikiProgress, type WikiWritingMode } from "../shared/wiki-knowledge";
+import { protectedDifference, statesCore, wikiLedgerUnits, wikiOrganizationIncomplete, type WikiKnowledgeLedger, type WikiProgress, type WikiWritingMode } from "../shared/wiki-knowledge";
 import { readingTitle } from "../shared/reading-title";
 import { mapSemanticEvidence } from "../shared/semantic-structure";
 import { reconcileWikiTopics } from "./wiki-topic-update";
@@ -214,6 +214,14 @@ function retainSidecarUnits(extracted: WikiKnowledgeLedger, earlier: WikiKnowled
   const identity = (unit: typeof live[number]) => JSON.stringify([unit.evidence.conversationId, unit.evidence.messageId,
     unit.evidence.role, continuationTextKey(unit.statement)]);
   const writtenKeys = new Set(live.map(identity));
+  const savedByQuote = new Map<string, typeof live>();
+  const quoteKey = (unit: typeof live[number]) => JSON.stringify([unit.evidence.conversationId, unit.evidence.messageId,
+    unit.evidence.role, unit.evidence.pasted, unit.evidence.quote.trim()]);
+  for (const unit of live) savedByQuote.set(quoteKey(unit), [...savedByQuote.get(quoteKey(unit)) ?? [], unit]);
+  const alreadyWritten = (unit: typeof live[number]) => writtenKeys.has(identity(unit))
+    || !unit.about && savedByQuote.get(quoteKey(unit))?.some(saved => !saved.about && saved.kind === unit.kind
+      && saved.delivery === unit.delivery && !protectedDifference(saved.statement, unit.statement)
+      && statesCore(saved.statement, unit.statement) && statesCore(unit.statement, saved.statement));
   const placed = new Set<string>();
   const batches = extracted.batches.map(batch => {
     const units = batch.units.flatMap(unit => {
@@ -222,7 +230,7 @@ function retainSidecarUnits(extracted: WikiKnowledgeLedger, earlier: WikiKnowled
         placed.add(saved.id);
         return [saved];
       }
-      return writtenKeys.has(identity(unit)) && !extracted.decisions?.[unit.id] ? [] : [unit];
+      return alreadyWritten(unit) && !extracted.decisions?.[unit.id] ? [] : [unit];
     });
     return units.length !== batch.units.length || units.some((unit, index) => unit !== batch.units[index]) ? { ...batch, units } : batch;
   });

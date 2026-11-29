@@ -11,6 +11,8 @@ import { distinctWikiStageScopes, wikiStageLabels } from "../shared/wiki-roadmap
 /** Questions a model asks the user about the material, read from its answer: ids it was sent, answers from the actions
  * the ledger keeps, at least two answers each, nothing asked twice. Never throws: no questions is a valid answer.
  * real: the ids the model saw → unit ids. prefix tells questions asked before writing from those asked while writing. */
+import { wikiSeparateScopeName } from "./wiki-scope-names";
+
 const ACTIONS = new Set(["confirm", "reject", "open", "both", "owner"]), OWNER_ANSWERS = new Set<WikiScopeAnswer>(["exclude", "related", "reference", "project"]), MAX_OPTIONS = 4;
 const ALIAS = /\bk\d+\b/u;
 const text = (value: unknown, max: number) => typeof value === "string" ? value.trim().slice(0, max) : "";
@@ -239,7 +241,10 @@ export function soundQuestion(question: WikiWritingQuestion, statementOf: (id: s
       return statement !== undefined && labelContradicts(option.label, statement)
         && !confirmsAfterPrerequisite(option.label, statement) && !carriesReleaseAlternative(question.ask, option.label, statement);
     })) return [];
-    const actions = option.actions.filter(action => !(action.do === "owner" && own && ownerKey(action.name) === own));
+    const inScope = option.actions.filter(action => action.do !== "owner"
+      || selectedId || wikiSeparateScopeName(action.name, action.units.flatMap(id => unitOf?.(id) ?? [])));
+    if (option.actions.length && !inScope.length) return [];
+    const actions = inScope.filter(action => action.do !== "owner" || !(own && ownerKey(action.name) === own));
     return [actions.length === option.actions.length ? option : { ...option, actions }];
   });
   if (options.length < 2 && !options.some(option => option.id === selectedId)) return undefined;

@@ -25,8 +25,9 @@ const LATIN=/[A-Za-z0-9]/u;
 // So does one starting or ending at a joiner inside a command or path ("benchmark:**providers…**", "lib/**ai**"): the
 // bold broke a command a reader copies.
 const JOINER=/[:/._-]/u;
+const GROUPED_NUMBER=/(?<![\d.,])\d{1,3}(?:[,，]\d{3})+(?:\.\d+)?(?!\d)/gu;
 const QUANTITY_RANGE=/(?<![\w.])\d+(?:\.\d+)?(?:\s*(?:px|ms|s|%|毫秒|秒|分钟))?\s*(?:[~～–—×-]|至|到)\s*\d+(?:\.\d+)?(?:\s*(?:px|ms|s|%|毫秒|秒|分钟))?/giu;
-const splitsQuantity=(text:string,start:number,end:number)=>[...text.matchAll(QUANTITY_RANGE)].some(match=>{
+const splitsQuantity=(text:string,start:number,end:number)=>[...text.matchAll(QUANTITY_RANGE),...text.matchAll(GROUPED_NUMBER)].some(match=>{
  const left=match.index,right=left+match[0].length;
  return start<right&&end>left&&(start>left||end<right);
 });
@@ -93,7 +94,7 @@ export function readingEmphasisMarkdown(body:string,options:ReaderHighlights):st
  if(options.userEdited||options.origin==="user")return body;
  const preferred:string[]=[];
  const protectedRanges=wikiSupplementRanges(body);
- if(options.sectioned||/\d[~～–—×-].*\*\*|\*\*.*[~～–—×-]\d/u.test(body)){
+ if(options.sectioned||/\d[~～–—×-].*\*\*|\*\*.*[~～–—×-]\d|\d(?:\*\*|__)[,，]\d{3}|\d[,，](?:\*\*|__)\d{3}/u.test(body)){
   const changes:Array<{start:number;end:number;text:string}>=[];
   const originalTables = new Set(options.plainTables ? wikiDocumentBlocks(body).flatMap((block,index,blocks) =>
    block.kind==="table"&&/原文来源|原文表格|Original source|Table from the discussion/iu.test(`${blocks[index-1]?.text??""}\n${blocks[index+1]?.text??""}`)?[block.start]:[]) : []);

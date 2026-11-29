@@ -13,6 +13,7 @@ import {wikiBoundClosedListChoices} from "./wiki-number-diagnostics";
 import {wikiStatesClosedList} from "../shared/wiki-closed-list";
 import {withStop} from "../shared/wiki-sentences";
 import {trimWikiEditorialRepeats} from "./wiki-editorial-repetitions";
+import {wikiSidecarProofText} from "./wiki-sidecar-proof";
 
 /** Apply the same answer reconciliation to saved generated prose as to new
  * drafts. All receipts must still belong to this chapter's selected sources.
@@ -20,6 +21,16 @@ import {trimWikiEditorialRepeats} from "./wiki-editorial-repetitions";
 export function reviewSavedWikiEditorial(section:FocusSection,ledger:WikiKnowledgeLedger,sourceOf:(unit:WikiKnowledgeUnit)=>FocusEvidence|undefined):FocusSection{
  if(section.userEdited||section.origin||ledger.documentType==="learning")return section;
  const units=new Map(wikiLedgerUnits(ledger).map(unit=>[unit.id,unit]));
+ let scopedBody=section.body;
+ const scopedClaims=section.claims?.map(claim=>{
+  const unit=claim.unitIds?.length===1?units.get(claim.unitIds[0]):undefined;
+  if(claim.checked||!unit||!sourceOf(unit)||!scopedBody.includes(claim.text)||scopedBody.indexOf(claim.text)!==scopedBody.lastIndexOf(claim.text))return claim;
+  const text=wikiSidecarProofText(unit,ledger.decisions?.[unit.id],claim.text);
+  if(text===claim.text)return claim;
+  scopedBody=scopedBody.replace(claim.text,()=>text);
+  return {...claim,text,formulations:undefined,sourceReading:undefined};
+ });
+ if(scopedBody!==section.body)section={...section,body:scopedBody,claims:scopedClaims};
  const storedClaims=ledger.draft?.chapters.find(chapter=>chapter.id===section.id)?.paragraphs.flatMap(paragraph=>paragraph.claims??[])??[];
  for(const claim of storedClaims){
   const id=claim.unitIds.length===1?claim.unitIds[0]:"";
@@ -230,7 +241,7 @@ export function polishSavedWikiParagraphs(section:FocusSection,ledger:WikiKnowle
   return [{text:block.text,subtopic:title,claims:points,unitIds:[...new Set(points.flatMap(point=>point.unitIds))]}];
  })};
  trimWikiEditorialRepeats([article],ledger,eligible,checked.map(claim=>claim.text));
- if(article.body===body)return section;
+ if(article.body===body&&compactWikiDecisionHeadings(body,claims.filter(claim=>claim.checked||claim.unitIds?.every(id=>eligible.has(id))))===body)return section;
  const supported=article.paragraphs.flatMap(paragraph=>paragraph.claims??[]);
  for(let index=claims.length-1;index>=0;index--){
   const claim=claims[index],forms=[claim.text,...claim.formulations??[]].filter(Boolean);
@@ -245,7 +256,8 @@ export function polishSavedWikiParagraphs(section:FocusSection,ledger:WikiKnowle
   if(!unit||!ref||!wikiLocalAnswer(ledger,unit.id)||ledger.decisions?.[unit.id]?.verdict!=="confirmed"||point.text!==unit.statement)continue;
   claims.push({text:point.text,quote:unit.evidence.quote,unitIds:[unit.id],evidenceIds:[ref.id],holder:"decided",holderMark:true,userDecided:true,verification:"supported"});
  }
- body=article.body;
- body=compactWikiDecisionHeadings(body);
- return body===section.body&&claims.length===(section.claims?.length??0)?section:{...section,body,claims:claims.filter(claim=>claim.text)};
+ body=compactWikiDecisionHeadings(article.body,claims.filter(claim=>claim.checked||claim.unitIds?.every(id=>eligible.has(id))));
+ const retained=claims.filter(claim=>claim.checked||![claim.text,...claim.formulations??[]].some(text=>text&&article.body.includes(text))
+  ||[claim.text,...claim.formulations??[]].some(text=>text&&body.includes(text)));
+ return body===section.body&&retained.length===(section.claims?.length??0)?section:{...section,body,claims:retained.filter(claim=>claim.text)};
 }

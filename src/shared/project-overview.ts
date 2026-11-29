@@ -9,13 +9,19 @@ import {aiAdvicePresentation} from "./ai-advice-presentation";
 import {readingEmphasisMarkdown} from "./reading-emphasis";
 import {currentWikiOverview} from "./wiki-overview";
 import {qualifyWikiOverviewClaims} from "../ai/wiki-claim-review";
+import { withDigits } from "../ai/wiki-number-diagnostics";
 import type {resolveWikiReading} from "../ai/wiki-knowledge-reading";
 
 /** A common emphasis projection for overview UI and every export. */
 export function projectOverviewReadingText(session:FocusSession,overview=projectOverviewContent(session)){
  if(session.briefUserEdited||session.projectMaintenance?.overview!==undefined)return overview.text;
  const phrases=session.sections.flatMap(section=>(section.claims??[]).filter(claim=>claim.overviewRole&&claim.evidenceIds.some(id=>overview.evidenceIds.includes(id))).flatMap(claim=>[claim.text,...claim.formulations??[]]));
- return readingEmphasisMarkdown(overview.text,{phrases});
+ const key=(text:string)=>withDigits(factTextKey(text).replace(/^(?:第一版|首版)/u,""));
+ const sentences=overview.text.split(/(?<=[。！？])|(?<=[.!?])(?=\s|$)/u).map(text=>text.trim()).filter(Boolean);
+ const decided=new Set(session.sections.flatMap(section=>section.claims?.filter(claim=>claim.userDecided||claim.holder==="decided").map(claim=>key(claim.text))??[]));
+ const keep=sentences.filter(text=>!/\d+项核心功能$/u.test(key(text))||!decided.has(key(text)));
+ const text=keep.length&&keep.length<sentences.length?keep.join(session.locale==="en"?" ":""):overview.text;
+ return readingEmphasisMarkdown(text,{phrases});
 }
 
 export function projectOverviewText(session:FocusSession) {

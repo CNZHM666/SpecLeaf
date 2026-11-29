@@ -9,8 +9,11 @@ export function readableSourceMessages(messages: readonly ConversationMessage[])
 
 export function comparableSourceText(message: ConversationMessage) {
   const text = message.content.replace(/\r\n?/gu, "\n");
-  // Platform citation tokens can appear or disappear when the same answer is captured from a different surface.
-  return (message.role === "assistant" ? withoutPlatformCitations(text) : text).replace(/^\n+|\s+$/gu, "");
+  // Platform citation tokens and incidental line-end/blank-line differences can vary between DOM and native API captures.
+  return (message.role === "assistant" ? withoutPlatformCitations(text) : text)
+    .replace(/[ \t]+$/gmu, "")
+    .replace(/\n{3,}/gu, "\n\n")
+    .replace(/^\n+|\s+$/gu, "");
 }
 
 export function sameSourceText(previous: ConversationMessage, current: ConversationMessage) {

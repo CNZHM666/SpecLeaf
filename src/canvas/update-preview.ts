@@ -192,7 +192,7 @@ function selectiveLedger(previous: FocusSession, proposal: FocusSession, choices
 /** Build a publishable candidate from the selected pages, keeping each page's
  * own source version. Unaccepted source changes remain pending. */
 export function applySelectiveUpdatePreview(previous: FocusSession, proposal: FocusSession, acceptedSectionIds: ReadonlySet<string>): FocusSession {
-  const { changed, removed, previousBySection } = updatePreview(previous, proposal);
+  const { changed, removed, previousBySection, changeSummaryBySection } = updatePreview(previous, proposal);
   const selected = changed.filter(section => acceptedSectionIds.has(section.id));
   const removedIds = new Set(removed.filter(section => acceptedSectionIds.has(section.id)).map(section => section.id));
   if (selected.length === changed.length && removedIds.size === removed.length) return proposal;
@@ -223,6 +223,20 @@ export function applySelectiveUpdatePreview(previous: FocusSession, proposal: Fo
   const evidence = new Map(oldEvidence.map(ref => [ref.id, ref]));
   const byBinding = new Map(oldEvidence.map(ref => [evidenceIdentity(ref), ref.id]));
   const candidateRefs = new Map(proposal.evidence.map(ref => [ref.id, ref]));
+  const pendingSources = new Map<string, Set<string>>();
+  const keepSourcePending = (section: FocusSection) => {
+    for (const id of [...section.evidenceIds, ...section.claims?.flatMap(claim => claim.evidenceIds) ?? []]) {
+      const ref = candidateRefs.get(id);
+      if (!ref) continue;
+      const messages = pendingSources.get(ref.conversationId) ?? new Set<string>();
+      messages.add(ref.messageId);
+      pendingSources.set(ref.conversationId, messages);
+    }
+    section.understandingPath?.forEach(keepSourcePending);
+  };
+  for (const section of changed) {
+    if (!acceptedSectionIds.has(section.id) && changeSummaryBySection.get(section.id)?.kind !== "polish") keepSourcePending(section);
+  }
   const refs = new Map<string, string>();
   const changedSources = new Map<string, Set<string>>();
   const resolveRef = (id: string) => {
@@ -283,7 +297,9 @@ export function applySelectiveUpdatePreview(previous: FocusSession, proposal: Fo
   const sourceConversationIds = [...new Set([...previous.sourceConversationIds, ...changedSources.keys()])];
   const sourceSignatures = { ...previous.sourceSignatures }, sourceRoles = { ...previous.sourceRoles },
     sourceMessageOrder = { ...previous.sourceMessageOrder }, sourceVersionIds = { ...previous.sourceVersionIds };
-  for (const [conversationId, messageIds] of changedSources) {
+  for (const [conversationId, adoptedMessages] of changedSources) {
+    const pending = pendingSources.get(conversationId);
+    const messageIds = pending ? new Set([...adoptedMessages].filter(id => !pending.has(id))) : adoptedMessages;
     const accepted = (table: FocusSession["sourceSignatures"]) => Object.fromEntries([...messageIds].flatMap(id =>
       table?.[conversationId]?.[id] === undefined ? [] : [[id, table[conversationId][id]]]));
     const signatures = accepted(proposal.sourceSignatures);

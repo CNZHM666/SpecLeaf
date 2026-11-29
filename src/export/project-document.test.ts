@@ -1525,7 +1525,7 @@ it("drops a table's redundant caption and presents a simple source flow as ordin
  const file=projectDocument(session,selection,"md").text;
  expect(file).not.toContain("对照表");expect(file).toContain("记录 → 提醒");expect(file).not.toContain("```text");
  const html=projectDocument(session,selection,"html").text;
- expect(html).toContain("<p>以下对照「现在」和「扩展后」。</p>");expect(html).not.toContain("<b>对照表</b>");expect(html).toContain("记录 → 提醒");
+ expect(html).toContain("<p>以下对照「现在」和「扩展后」</p>");expect(html).not.toContain("<b>对照表</b>");expect(html).toContain("记录 → 提醒");
 });
 
 it("keeps only the figures of a reported figures row",()=>{

@@ -11,12 +11,18 @@ import {wikiLocalAnswer,wikiRepairIntegrationChoice,wikiScopedIntegration} from 
 import {wikiRepairClosedListCell} from "../shared/wiki-closed-list";
 import {confirmedRoadmaps,wikiRejectedReadingOfConfirmedOrder} from "../shared/wiki-confirmed-roadmap";
 import {wikiDesignContrast,wikiIntegrationProposal,wikiWithoutImplementationAside,wikiWithoutUnsupportedExample} from "./wiki-prose-grounding";
-import {aboutNameKey,statesCore,wikiLedgerUnits,type WikiDraftChapter,type WikiKnowledgeLedger,type WikiKnowledgeUnit} from "../shared/wiki-knowledge";
+import {aboutNameKey,restatedWithin,statesCore,wikiLedgerUnits,type WikiDraftChapter,type WikiKnowledgeLedger,type WikiKnowledgeUnit} from "../shared/wiki-knowledge";
 import {knowledgeTerms} from "../shared/knowledge-subject";
 import {separateUnconfirmedWikiPlans} from "./wiki-draft-checks";
 
 const DECISION_SUPPLEMENT=/^(?:已确认的决定补记|Confirmed decisions retained)$/u;
 const LEGACY_DECISION_HEADINGS=/^(?:已确[认定]的取舍|已确认的决定补记|其他已定决定|Confirmed choices|Confirmed decisions retained|Other confirmed decisions)$/u;
+
+const CUT_LEAD = /(^|[。！？；][ \t]*)中(?:引用|提到|提及|指出)的?[，,：:][ \t]*/gu;
+
+export function withoutWikiCutLead(text: string) {
+  return text.replace(CUT_LEAD, "$1");
+}
 
 const INTERNAL_DRAFT_LABEL = /^(?:用户补记|用户补注|用户补充记录|写作补记|整理补记|写作校对记录|User (?:addendum|supplement(?:ary note)?)|Writer(?:’s|'s)? note|Editorial (?:note|addendum))$/iu;
 
@@ -25,9 +31,9 @@ export function wikiInternalDraftLabel(title: string) {
 }
 
 /** Hide generation labels while keeping the supported text and its existing bindings. */
-export function cleanWikiDraftDisplay(body: string) {
-  const original = compactWikiDecisionHeadings(body);
-  if (!/补记|补注|补充记录|校对记录|addendum|supplement|writer|editorial/iu.test(original)) return original;
+export function cleanWikiDraftDisplay(body: string, claims: readonly DecisionPoint[] = []) {
+  const original = compactWikiDecisionHeadings(body, claims);
+  if (!/补记|补注|补充记录|校对记录|addendum|supplement|writer|editorial|中(?:引用|提到|提及|指出)/iu.test(original)) return original;
   const attachments = wikiSupplementRanges(original);
   let result = original;
   for (const block of wikiDocumentBlocks(original).reverse()) {
@@ -39,6 +45,9 @@ export function cleanWikiDraftDisplay(body: string) {
       result = result.slice(0, block.start) + result.slice(block.end + blank);
     } else if (prefix && wikiInternalDraftLabel(prefix[1])) {
       result = result.slice(0, block.start) + result.slice(block.start + prefix[0].length);
+    } else if (block.kind === "paragraph") {
+      const cleaned = withoutWikiCutLead(text);
+      if (cleaned !== text) result = result.slice(0, block.start) + cleaned + result.slice(block.end);
     }
   }
   return result.trim();
@@ -52,12 +61,59 @@ export function cleanWikiDraftClaims(body: string, claims: WikiClaim[]) {
   });
 }
 
-/** Project older recovery headings as one section without changing the
- * retained statements, their order, or source blocks. */
-export function compactWikiDecisionHeadings(body:string):string{
- if(!/(?:已确[认定]的取舍|已确认的决定补记|Confirmed choices|Confirmed decisions retained)/u.test(body))return body;
+type DecisionPoint = { text: string; unitIds?: readonly string[]; checked?: unknown; markOnly?: boolean };
+const decisionText = (text: string) => text.normalize("NFKC")
+  .replace(/\*\*|__|\x60/gu, "").replace(/(?<=\d),(?=\d{3}\b)/gu, "").replace(/\s+/gu, "");
+const decisionClauses = (text: string) => decisionText(text)
+  .split(/[。！？!?；;]|[，,](?=(?:当)?(?:超过|达到|低于|高于)[^，,。]{1,24}时)/u)
+  .map(clause => clause.replace(/^(?:历史)?记录(?:保留|上限(?:确认为|为))(?=最近\d)/u, "记录上限")
+    .replace(/^当(?=(?:超过|达到|低于|高于))/u, "").replace(/(?<=时)[，,](?:系统|应用)?(?=自动)/u, "").replace(/\.$/u, ""))
+  .filter(Boolean);
+
+function repeatedDecisionParagraphs(body: string, points: readonly DecisionPoint[]) {
+  if (!/其他已定决定|已确[认定]的取舍|已确认的决定补记|Other confirmed decisions|Confirmed choices|Confirmed decisions retained/u.test(body)) return new Set<number>();
+  const attachments = wikiSupplementRanges(body);
+  const blocks = wikiDocumentBlocks(body);
+  const substantive: string[] = [];
+  const supplements: typeof blocks = [];
+  let supplementDepth = 0, historicalDepth = 0;
+  for (const block of blocks) {
+    if (attachments.some(([start, end]) => block.start >= start && block.end <= end)) continue;
+    if (block.kind === "heading") {
+      const depth = block.text.match(/^#+/u)?.[0].length ?? 1;
+      if (supplementDepth >= depth) supplementDepth = 0;
+      if (historicalDepth >= depth) historicalDepth = 0;
+      if (wikiHistoricalHeading(block.text)) historicalDepth = depth;
+      if (LEGACY_DECISION_HEADINGS.test(block.text.replace(/^#+\s+/u, "").trim())) supplementDepth = depth;
+    }
+    if (historicalDepth) continue;
+    if (supplementDepth && block.kind === "paragraph") supplements.push(block);
+    if (!supplementDepth && ["paragraph", "list", "table"].includes(block.kind)) substantive.push(decisionText(block.text));
+  }
+  const normalizedPoints = points.filter(point => !point.markOnly && point.text.trim())
+    .map(point => ({ ...point, normalized: decisionText(point.text) }));
+  const visible = normalizedPoints.filter(point => substantive.some(text => text.includes(point.normalized)));
+  return new Set(supplements.flatMap(block => {
+    const text = decisionText(block.text);
+    const bound = normalizedPoints.filter(point => text.includes(point.normalized));
+    if (bound.some(point => point.checked)) return [];
+    if (substantive.some(paragraph => paragraph === text)) return [block.start];
+    const ids = new Set(bound.flatMap(point => point.unitIds ?? []));
+    if (!ids.size || [...ids].some(id => !visible.some(point => point.unitIds?.includes(id)))) return [];
+    const sourceClauses = visible.filter(point => point.unitIds?.some(id => ids.has(id))).flatMap(point => decisionClauses(point.text));
+    const clauses = decisionClauses(block.text);
+    return clauses.length && clauses.every(clause => sourceClauses.some(source =>
+      source === clause || wikiDecisionRestatement(source, clause)
+      || restatedWithin(source, clause) && (source.startsWith(clause + ",") || source.startsWith(clause + "，"))))
+      ? [block.start] : [];
+  }));
+}
+
+/** Combine recovery headings and keep only decisions missing from the chapter. */
+export function compactWikiDecisionHeadings(body:string,points:readonly DecisionPoint[]=[]):string{
+ if(!/(?:其他已定决定|已确[认定]的取舍|已确认的决定补记|Other confirmed decisions|Confirmed choices|Confirmed decisions retained)/u.test(body))return body;
  const blocks=wikiDocumentBlocks(body),attachments=wikiSupplementRanges(body);
- const groups:Array<{start:number;end:number;text:string;depth:number;title:string}>=[];
+ const groups:Array<{start:number;end:number;depth:number;title:string}>=[];
  for(const [index,block] of blocks.entries()){
   if(block.kind!=="heading"||attachments.some(([start,end])=>block.start>=start&&block.end<=end))continue;
   const depth=block.text.match(/^#+/u)?.[0].length??0;
@@ -66,12 +122,19 @@ export function compactWikiDecisionHeadings(body:string):string{
   const next=blocks.slice(index+1).find(item=>item.kind==="thematicBreak"||item.kind==="heading"&&(item.text.match(/^#+/u)?.[0].length??0)<=depth
     ||attachments.some(([start])=>item.start>=start&&start>=block.end));
   const end=next?.start??body.length;
-  groups.push({start:block.start,end,text:body.slice(block.end,end).trim(),depth,title});
+  groups.push({start:block.start,end,depth,title});
  }
  if(!groups.length||groups.some((group,index)=>index>0&&group.start<groups[index-1].end))return body;
  const [first]=groups;
  const title=/\p{Script=Han}/u.test(first.title)?"其他已定决定":"Other confirmed decisions";
- const retained=groups.map(group=>group.text).filter(Boolean).join("\n\n");
+ const repeated=repeatedDecisionParagraphs(body,points);
+ const retained=groups.map(group=>{
+  let text=body.slice(group.start,group.end);
+  for(const block of blocks.filter(block=>repeated.has(block.start)&&block.start>group.start&&block.end<=group.end).reverse()){
+   text=text.slice(0,block.start-group.start)+text.slice(block.end-group.start).replace(/^\r?\n(?:\r?\n)?/u,"");
+  }
+  return text.slice(text.indexOf("\n")+1).trim();
+ }).filter(text=>text&&!LEGACY_DECISION_HEADINGS.test(text.replace(/^#{1,6}\s+/u,""))).join("\n\n");
  for(const group of groups.slice().reverse()){
   const replacement=group===first&&retained?`${"#".repeat(first.depth)} ${title}\n\n${retained}${group.end<body.length?"\n\n":""}`:"";
   body=body.slice(0,group.start)+replacement+body.slice(group.end);
@@ -92,7 +155,8 @@ function compactDecisionSupplement(chapter:WikiDraftChapter,confirmed:ReadonlySe
   const kept=rows.find(row=>row.claims?.some(claim=>claim.text===text&&claim.unitIds.includes(id)));
   return kept&&confirmed.has(id)&&rows.every(row=>row.unitIds.length===1&&row.unitIds[0]===id)?[[text,kept] as const]:[];
  }));
- const attachments=wikiSupplementRanges(chapter.body), seen=new Set<string>(), duplicated=new Set<string>();
+ const covered=repeatedDecisionParagraphs(chapter.body,chapter.paragraphs.flatMap(row=>row.claims??[]));
+ const attachments=wikiSupplementRanges(chapter.body), seen=new Set<string>(), duplicated=new Set<string>(), substantivelyCovered=new Set<string>();
  const blocks=wikiDocumentBlocks(chapter.body);
  const insideAttachment=(block:typeof blocks[number])=>attachments.some(([start,end])=>block.start>=start&&block.end<=end);
  const supplementHeading=(block:typeof blocks[number])=>block.kind==="heading"&&DECISION_SUPPLEMENT.test(block.text.replace(/^#{1,6}\s+/u,""));
@@ -100,7 +164,9 @@ function compactDecisionSupplement(chapter:WikiDraftChapter,confirmed:ReadonlySe
  const repeats=blocks.filter(block=>{
   if(insideAttachment(block))return false;
   if(block.kind==="heading")inside=supplementHeading(block);
-  if(!inside||block.kind!=="paragraph"||!bindings.has(block.text))return false;
+  if(!inside||block.kind!=="paragraph")return false;
+  if(covered.has(block.start)){substantivelyCovered.add(decisionText(block.text));return true;}
+  if(!bindings.has(block.text))return false;
   if(!seen.has(block.text)){seen.add(block.text);return false;}
   duplicated.add(block.text);
   return true;
@@ -119,7 +185,9 @@ function compactDecisionSupplement(chapter:WikiDraftChapter,confirmed:ReadonlySe
  }
  const kept=new Set<string>();
  return {...chapter,body:body.trimEnd(),paragraphs:chapter.paragraphs.filter(row=>{
-  if(!DECISION_SUPPLEMENT.test(row.subtopic)||!duplicated.has(row.text))return true;
+  if(!DECISION_SUPPLEMENT.test(row.subtopic))return true;
+  if(substantivelyCovered.has(decisionText(row.text)))return false;
+  if(!duplicated.has(row.text))return true;
   if(row!==bindings.get(row.text)||kept.has(row.text))return false;
   kept.add(row.text);
   return true;

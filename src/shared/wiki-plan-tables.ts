@@ -30,6 +30,51 @@ type ReadingTable = {
 const renderTable = (header: string[], rows: string[][]) =>
   [header, header.map(() => "---"), ...rows].map(row => `| ${row.map(tableValue).join(" | ")} |`).join("\n");
 
+const SCOPE_ROW = [
+  [/^(?:平台支持|平台|支持平台)$/u, "platform"],
+  [/^(?:数据存储|数据边界)$/u, "storage"],
+  [/^(?:点击即粘贴|自动粘贴)$/u, "paste"],
+] as const;
+const scopeRowKey = (value: string) => SCOPE_ROW.find(([pattern]) => pattern.test(cellKey(value)))?.[1];
+const scopeRowText = (value: string) => plain(value).normalize("NFKC").toLowerCase()
+  .replace(/\s|[*_`]/gu, "").replace(/^(?:仅支持|仅做)/u, "仅")
+  .replace(/(?:第一版)?不做(?:macos|linux|移动端|手机端)(?:适配)?/gu, tail => tail.replace(/^第一版|适配$/gu, ""))
+  .replace(/手机端/gu, "移动端").replace(/适配[。.]?$/u, "").replace(/(?:或|、|\/)/gu, ",").replace(/[。.]$/u, "");
+
+/** Keep the fuller source table intact. Turn a short generated recap of the
+ * same release scope into prose for its independent constraints and caveats. */
+function scopeTableRecaps(tables: ReadingTable[], keepOriginal: ReadonlySet<ReadingTable>, blocks: ReturnType<typeof wikiDocumentBlocks>, zh: boolean) {
+  const edits = new Map<ReadingTable, string>();
+  if (!zh) return edits;
+  for (let index = 0; index + 1 < tables.length; index++) {
+    const first = tables[index], second = tables[index + 1];
+    const adjacent = first.lastBlock + 1 === second.firstBlock || first.lastBlock + 2 === second.firstBlock
+      && isWikiTableIntroduction(blocks[first.lastBlock + 1].text);
+    if (keepOriginal.has(first) || first.topicId !== second.topicId || !adjacent
+      || first.header.length !== 2 || second.header.length !== 2 || first.rows.length >= second.rows.length
+      || !/^(?:事项|项)$/u.test(cellKey(first.header[0])) || !/^(?:事项|项)$/u.test(cellKey(second.header[0]))
+      || !/^(?:首版|第一版)$/u.test(cellKey(first.header[1])) || !/^(?:首版|第一版|结论)$/u.test(cellKey(second.header[1]))
+      || !(/^(?:首版|第一版)$/u.test(second.scope ?? "") || second.rows.some(row => /首版|第一版/u.test(row[1])))) continue;
+    const later = new Map(second.rows.flatMap(([label, value]) => {
+      const key = scopeRowKey(label);
+      return key ? [[key, value] as const] : [];
+    }));
+    const shared = first.rows.filter(([label]) => {
+      const key = scopeRowKey(label);
+      return key && later.has(key);
+    });
+    if (shared.length < 2) continue;
+    const unique = first.rows.filter(([label, value]) => {
+      const key = scopeRowKey(label), source = key && later.get(key);
+      return !source || /〔|\[[A-Za-z]+-\d/u.test(value) || scopeRowText(value) !== scopeRowText(source);
+    });
+    const text = unique.map(([label, value]) => `- **${plain(label)}**：${value}`).join("\n");
+    const source = first.origin ? `原文来源 ${first.origin}` : "";
+    edits.set(first, [text, source].filter(Boolean).join("\n\n"));
+  }
+  return edits;
+}
+
 const PACK_HEADERS = [/^(?:用途)?场景$/u, /^打包(?:范围|内容)$/u, /^(?:是否调用 LLM|需要 LLM 吗[？?]?)$/u];
 const isPackingTable = (table: ReadingTable) => table.header.length === PACK_HEADERS.length
   && PACK_HEADERS.every((pattern, index) => pattern.test(cellKey(table.header[index])));
@@ -121,9 +166,13 @@ function mergeComparisons(tables: ReadingTable[], zh: boolean) {
 
 type TableOptions = {units?: WikiKnowledgeUnit[]; citeTable?: (unit: WikiKnowledgeUnit) => string;
   tableSources?: readonly { text: string; link: string }[] };
-export const isWikiTableIntroduction = (text:string) => /^(?:下表(?:按|说明|记录|列出|对照两份检索方案)|以下对照「|以下是(?:「[^」]+」|本节)讨论过的规划。|这里记录了「[^」]+」讨论中的范围取舍。|The table compares |This table lists |This records the proposed scope for |These proposals cover different priorities and delivery sequences\.)/u.test(text.trim());
+export const isWikiTableIntroduction = (text:string) => /^(?:下表(?:按|说明|记录|列出|对照两份检索方案)|以下对照「|以下是(?:「[^」]+」|本节)讨论过的规划。|这里记录了「[^」]+」讨论中的范围取舍[。.]?|The table compares |This table lists |This records the proposed scope for |These proposals cover different priorities and delivery sequences\.)/u.test(text.trim());
 
 function tableIntroduction(header: string[], caption: string | undefined, zh: boolean) {
+  return tableDescription(header, caption, zh).trim().replace(/[。.]+$/u, "").replace(/[ \t]+(?=（)/gu, "");
+}
+
+function tableDescription(header: string[], caption: string | undefined, zh: boolean) {
   const [first, ...attributes] = header.map(value => value.replace(/\*\*|__|\x60/gu, "").trim()).filter(Boolean);
   if (!first || !attributes.length) return caption ? (zh ? `讨论范围为「${caption}」。` : `Discussion scope: ${caption}.`) : "";
   const fields = attributes.join(zh ? "、" : ", ");
@@ -138,7 +187,10 @@ function tableIntroduction(header: string[], caption: string | undefined, zh: bo
   if (/^(?:模块|part|module)$/iu.test(first) && /负责|职责|responsib/i.test(fields)) return zh
     ? "沿着模块分工，可以看出每一步由谁处理，以及结果在哪里交给下一个模块。"
     : "The responsibilities show who handles each step and where the result is handed off.";
-  if (zh && /^(?:维度|对比|对比维度)$/u.test(first)) return `下表按相同维度比较${attributes.join("和")}${context}。`;
+  if (zh && /^(?:维度|对比|对比维度)$/u.test(first)) {
+    const alternatives = attributes.length === 1 ? attributes[0] : `${attributes.slice(0, -1).join("、")} 与 ${attributes.at(-1)}`;
+    return `下表按相同维度比较 ${alternatives}${context}。`;
+  }
   if (/^(?:事项|item)$/iu.test(first)) {
     const release = caption || attributes.find(attribute => LOCAL_SCOPE.test(attribute));
     return release ? zh ? `这里记录了「${release}」讨论中的范围取舍。` : `This records the proposed scope for ${release}.` : "";
@@ -209,6 +261,7 @@ export function consolidateWikiPlanTables(body: string, zh: boolean, {units, cit
   const blocks = wikiDocumentBlocks(body);
   const edits: Array<{start:number;end:number;text:string}> = [];
   const tables: ReadingTable[] = [];
+  const keepOriginal = new Set<ReadingTable>();
   const seen = new Map<string, ReadingTable>();
   const sourceTables = new Map<string, WikiKnowledgeUnit[]>();
   const candidates = tableSources?.map(source => ({ ...source, ...wikiTableRows(source.text) })) ?? [];
@@ -258,7 +311,10 @@ export function consolidateWikiPlanTables(body: string, zh: boolean, {units, cit
     const useLocated=locatedOrigin.includes(WIKI_EVIDENCE_LINK)&&(legacyLocator||savedOrigin?.includes(WIKI_EVIDENCE_LINK));
     const origin = useLocated ? locatedOrigin : savedOrigin ?? locatedOrigin;
     const subject = new Set(matched.map(unit=>unit.subject)).size===1 ? matched[0].subject : "";
-    const ownIntro = previous?.kind === "paragraph" && (previous.text === tableIntroduction(header, scope, zh) ||
+    const intro = tableIntroduction(header, scope, zh);
+    const legacyIntro = intro.startsWith("下表按相同维度比较 ") ? `下表按相同维度比较${header.slice(1).map(value => value.replace(/\*\*|__|\x60/gu, "").trim()).filter(Boolean).join("和")}${scope ? `（${scope}）` : ""}` : undefined;
+    const priorIntro = previous?.text.replace(/[。.]+$/u, "").replace(/[ \t]+(?=（)/gu, "");
+    const ownIntro = previous?.kind === "paragraph" && (priorIntro === intro || priorIntro === legacyIntro ||
       /^(?:以下对照「事项」和「[^」]+」(?:（[^）]+）)?。|The table compares item and [^.]+\.)$/iu.test(previous.text) ||
       /^(?:下表按「[^」]+」列出[^。\n]+。|The table compares [^\n]+ by [^.\n]+\.)$/u.test(previous.text));
     const hasLead = Boolean(caption || ownIntro);
@@ -269,6 +325,7 @@ export function consolidateWikiPlanTables(body: string, zh: boolean, {units, cit
       || header.slice(1).some(value=>plain(value).length>=4&&previous.text.includes(plain(value))));
     const needsIntro = hasLead || !described;
     const table = {start,end,firstBlock:index-Number(hasLead),lastBlock:index+Number(Boolean(reference)),source:body.slice(start,block.end),table:block.text,topic,topicId,scope,origin,subject,header,divider,rows,changed:rows.length!==bodyRows.length,needsIntro,stage,priority};
+    if (matched.length || reference || candidates.some(candidate => tableKey(candidate.text) === tableKey(block.text))) keepOriginal.add(table);
     const key = JSON.stringify([topicId,scope,tableKey([header.join("|"),divider.join("|"),...rows.map(row=>row.join("|"))].join("\n"))]);
     const duplicate = seen.get(key);
     if (duplicate) {
@@ -279,7 +336,8 @@ export function consolidateWikiPlanTables(body: string, zh: boolean, {units, cit
     seen.set(key,table);
     tables.push(table);
   }
-  const comparisons = mergeComparisons(tables, zh);
+  const scopeRecaps = scopeTableRecaps(tables, keepOriginal, blocks, zh);
+  const comparisons = new Map([...mergeComparisons(tables.filter(table => !scopeRecaps.has(table)), zh), ...scopeRecaps]);
   const grouped = new Map<number, ReadingTable[]>(), assessments = new Map<number, ReadingTable[]>();
   for (const table of tables) {
     if (comparisons.has(table)) continue;

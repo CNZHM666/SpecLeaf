@@ -11,6 +11,7 @@ import { currentWikiEvidence, wikiEvidenceKey } from "../shared/wiki-evidence-li
 import { wikiIsDocumentReviewTable } from "../shared/wiki-editorial-cleanup";
 import { wikiSourceLabel } from "../shared/source-quote-text";
 import { wikiTableCells, wikiTableKey } from "../shared/wiki-table-source";
+import { projectWikiStorageComparisons } from "./wiki-storage-comparison";
 
 export function recordedWikiOrderUnits(reading:Pick<ReturnType<typeof resolveWikiReading>,"organization"|"units"|"statuses">) {
   const homes=wikiUnitChapterHomes(reading.organization);
@@ -370,8 +371,10 @@ export function projectRequiredWikiSourceBlocks(session: FocusSession, chapterId
     const section: FocusSection = { ...original, body: chapter.body, evidenceIds: [...new Set([...original.evidenceIds, ...bound.map(item => item.evidence.id)])] };
     byId.set(chapter.id, section);
   }
-  if (!bindings.size) return { session, bindings, issues: projection.issues };
-  const projected = { ...session, evidence: [...evidence.values()], sections: [...byId.values()] };
+  const chapters = bindings.size ? [...byId.values()] : session.sections;
+  const sections = projectWikiStorageComparisons(chapters, selected, zh);
+  if (!bindings.size && sections === chapters) return { session, bindings, issues: projection.issues };
+  const projected = { ...session, evidence: [...evidence.values()], sections };
   if (session.wikiOverview?.signature === wikiOverviewSignature(session)) projected.wikiOverview = { ...session.wikiOverview, signature: wikiOverviewSignature(projected) };
   return { session: projected, bindings, issues: projection.issues };
 }

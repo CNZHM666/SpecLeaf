@@ -40,7 +40,12 @@ export function wikiUnitDecisionOrigin(unit: WikiKnowledgeUnit): "user_message" 
       || !approval.quote?.trim() || asksForDiscussionArtifact(approval.quote) || /[？?]\s*$/u.test(approval.quote)) return;
     if (SHORT_CONFIRMATION.test(approval.quote) || wikiUserChooses(approval.quote) || isWikiOptionReply(approval.quote) || isWikiDeicticChoice(approval.quote)) return "user_confirmed";
   }
-  if (status === "user_decision" && unit.evidence.role === "user" && !quotesMaterial(unit) && wikiUserChooses(unit.evidence.quote)) return "user_message";
+  if (status === "user_decision" && unit.evidence.role === "user" && !quotesMaterial(unit) && wikiUserChooses(unit.evidence.quote)) {
+    const preliminary = /初步(?:想|打算|考虑|选|采用)|暂定|\b(?:tentatively|preliminary choice)\b/iu;
+    if (preliminary.test(unit.statement) && unit.evidence.quote.split(/[\n。！？]/u).some(clause => preliminary.test(clause)
+      && !/(?:已|正式)(?:确认|决定|确定)|\b(?:confirmed|decided)\b/iu.test(clause))) return;
+    return "user_message";
+  }
 }
 const decides = (unit: WikiKnowledgeUnit) => Boolean(wikiUnitDecisionOrigin(unit));
 

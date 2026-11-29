@@ -7,15 +7,16 @@ import { messageSection } from "../shared/wiki-sections";
 import { messageCode } from "../shared/wiki-source-code";
 import { wikiFlowSteps } from "../shared/wiki-flow-steps";
 import { wikiSourceWithoutCitations } from "../shared/source-quote-text";
+import { wikiSidecarProofText } from "./wiki-sidecar-proof";
 
 /** Bumped when these checks change: a batch checked under the same rules is not asked to repair again. */
-export const FIDELITY_RULES = 9;
+export const FIDELITY_RULES = 10;
 
 /** Words that make a point a hard rule, and words that tell it as already chosen. A statement may use one only when its
  * source does: 「不要通过外部链接……绕开」 was extracted as 「严禁通过外部链接……绕开」 and listed among the project's limits,
  * 「我更推荐左边作为正式首页」 as 「最终选择左侧结构作为正式首页」. */
 const HARD = /必须|严禁|禁止|(?<!不)不得(?!不)|不准|一律|务必|绝不|决不|\b(?:must|never|forbidden|prohibited|shall not|is not allowed)\b/iu;
-const DECIDED = /最终(?:选择|确定|决定|采用)|已(?:经)?(?:决定|确定|选定)|(?<![不未没难])(?:决定|确定)(?:采用|使用|选择|了)?|定为|\b(?:decided|chose|chosen|final(?:ly)? (?:chose|decided|picked))\b/iu;
+const DECIDED = /最终(?:选择|确定|决定|采用)|已(?:经)?(?:决定|确定|选定)|(?<![不未没难])(?:决定|确定)(?:采用|使用|选择|了)?|(?<![判认])定为|\b(?:decided|chose|chosen|final(?:ly)? (?:chose|decided|picked))\b/iu;
 /** The source around its quote that may carry a word the 350-character quote cut off. */
 const NEAR = 80;
 const REFERENCE_LICENSE = /(?:[，,；;]\s*|^)(?:(?:采用|使用|遵循|基于)\s*(?<zh>[A-Za-z][\w.+-]*)\s*(?:许可证|许可协议|许可|协议)|licensed under\s+(?:the\s+)?(?<en>[A-Za-z][\w.+-]*)(?:\s+license)?|uses the\s+(?<enUses>[A-Za-z][\w.+-]*)\s+license)[。.]?$/iu;
@@ -67,6 +68,9 @@ const placed = (text: string, figure: string) => new RegExp(`第\\s*(?:\\d+\\s*[
 const assertions = (text: string) => text.split(/[，；;。！？\n]|,(?!\d{3}\b)|\b(?:and then|but)\b/iu).map(part => part.trim()).filter(Boolean);
 const COLOR = /红色|蓝色|绿色|黄色|紫色|橙色|灰色|白色|黑色|\b(?:red|blue|green|yellow|purple|orange|grey|gray|white|black)\b/giu;
 const FORBIDS = /不要|禁止|严禁|不得|不应|不允许|勿|\b(?:never|do not|must not|not allowed|avoid)\b/iu;
+const assertionNegated = (text: string) => NEGATION.test(text) || /而非|并不是/u.test(text);
+const EXCLUSIVE_IMPLEMENTATION = /(?:全部|一律|均|仅)(?:只)?\s*(?:通过|走|由|使用)|\ball\b[^.!?\n]{0,25}\b(?:go through|use)\b/iu;
+const TECHNICAL_LITERAL = /(?<![\w-])--[a-z][\w-]*/giu;
 const GRANTS = /允许|必须|统一启用|\b(?:is allowed|must enable|always use)\b/iu;
 const PRECISE = /\b(?:[a-z]+[A-Z][A-Za-z]+|[A-Z][\dA-Z]*(?:_[A-Z0-9]+)+)\b/gu;
 const compare = (text: string) => text.toLowerCase().replace(/\bnode\b/gu, "节点").replace(/\s|[*`_]/gu, "");
@@ -78,10 +82,13 @@ function wrongSection(unit: UnitAssertion, quote: string) {
   const subject = knowledgeTerms(unit.subject), claims = knowledgeTerms(unit.statement);
   if (!subject.size || [...subject].some(term => claims.has(term))) return false;
   const section = knowledgeTerms(unit.evidence.section);
+  const facet = knowledgeTerms(unit.facet ?? "");
+  const headingMatches = (words: ReadonlySet<string>) => [...words].some(term => subject.has(term) || section.has(term) || facet.has(term));
   const firstHeading = quote.match(/^ {0,3}#{1,6}\s+(?:\d+[.)、]\s*)?(.+)$/mu);
   const namedSubject = unit.subject.match(/^[A-Z][a-zA-Z\d_-]{2,}\b/u)?.[0]?.toLowerCase();
   if (namedSubject && firstHeading?.index === 0 && !knowledgeTerms(quote).has(namedSubject)
-    && !section.has(namedSubject) && [...section].some(term => /^[a-z][a-z\d_-]{3,}$/u.test(term) && claims.has(term))) return true;
+    && !section.has(namedSubject) && ![...knowledgeTerms(firstHeading[1])].some(term => facet.has(term))
+    && [...section].some(term => /^[a-z][a-z\d_-]{3,}$/u.test(term) && claims.has(term))) return true;
   if (firstHeading && quote.indexOf(firstHeading[0]) === 0 && [...knowledgeTerms(firstHeading[1])].some(term => subject.has(term) && section.has(term))
     && /^(?:按|按照|严格\s*按|遵循|follow)\s*(?:Phase|Milestone|Stage)\b/iu.test(unit.statement)) {
     const headings = wikiDocumentBlocks(quote).filter(block => block.kind === "heading").slice(1);
@@ -92,7 +99,7 @@ function wrongSection(unit: UnitAssertion, quote: string) {
   const displaced = [...quote.matchAll(/^ {0,3}#{1,6}\s+(?:\d+[.)、]\s*)?(.+)$/gmu)].some(([, heading]) => {
     const terms = knowledgeTerms(heading);
     return terms.size >= 2 && [...terms].some(term => claims.has(term))
-      && ![...terms].some(term => subject.has(term) || section.has(term));
+      && !headingMatches(terms);
   });
   if (displaced) return true;
   if (!/^(?:待确认事项|待决事项|open questions?)$/iu.test(unit.facet ?? "")) return false;
@@ -119,10 +126,10 @@ export function wikiUnitAssertionIssues(unit: UnitAssertion, nearby = unit.evide
     const sameColor = [...clause.matchAll(COLOR)].map(match => match[0].toLowerCase());
     const own = knowledgeTerms(compare(clause));
     const polarity = assertions(nearby).some(source => {
-      if (NEGATION.test(clause) === NEGATION.test(source) || !(FORBIDS.test(source) || FORBIDS.test(clause) && GRANTS.test(source))
+      if (assertionNegated(clause) === assertionNegated(source) || !(FORBIDS.test(source) || FORBIDS.test(clause) && GRANTS.test(source))
         || !sources.includes(source) && !sameColor.some(color => source.toLowerCase().includes(color))) return false;
       const words = knowledgeTerms(compare(source)), common = [...own].filter(word => words.has(word)).length;
-      if (!NEGATION.test(clause) && FORBIDS.test(source) && compare(source).includes(compare(clause))) return true;
+      if (!assertionNegated(clause) && FORBIDS.test(source) && compare(source).includes(compare(clause))) return true;
       return common >= 2 && common / Math.min(own.size, words.size) >= .6 && statementsConflict(compare(clause), compare(source));
     });
     if (polarity) return [`assertion polarity: "${clause}" conflicts with the source`];
@@ -149,7 +156,7 @@ export function statementDrift(unit: UnitAssertion, body: string): string[] {
   const reasons: string[] = [];
   const own = unit.evidence.role === "user" && !unit.evidence.pasted;
   const hard = statement.match(HARD)?.[0];
-  if (hard && !HARD.test(near)) reasons.push(`strength: the statement says "${hard}", the source does not say it this strongly`);
+  if (hard && !HARD.test(near) && !(EXCLUSIVE_IMPLEMENTATION.test(quote) && /不得|不直接|仅|\bonly\b/iu.test(quote))) reasons.push(`strength: the statement says "${hard}", the source does not say it this strongly`);
   const decided = !own && statement.match(DECIDED)?.[0];
   if (decided && !DECIDED.test(near)) reasons.push(`decided: the statement says "${decided}", the source only proposes or recommends`);
   // A named technology may occur just outside the quote. Match the full identifier in
@@ -157,7 +164,14 @@ export function statementDrift(unit: UnitAssertion, body: string): string[] {
   const namedVersion = /\b(?:[A-Z][A-Z-]{1,15}\s+\d+(?:\.\d+)*|[A-Za-z][A-Za-z_-]*\d+(?:\.\d+)*[A-Za-z\d_-]*)(?![A-Za-z\d])/gu;
   const identifierKey = (text: string) => text.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
   const sourceNames = new Set([...body.matchAll(namedVersion)].map(match => identifierKey(match[0])));
-  const measuredStatement = statement.replace(namedVersion, name => sourceNames.has(identifierKey(name)) ? " " : name);
+  const firstRelease = /首版|第一版|第\s*1\s*版/gu;
+  const scopedStatement = /第[二三四五2-9]版/u.test(quote) && !/首版|第一版|第\s*1\s*版/u.test(quote) ? statement : statement.replace(firstRelease, " ");
+  const measuredStatement = scopedStatement.replace(namedVersion, name => sourceNames.has(identifierKey(name)) ? " " : name);
+  const unbound = [...statement.matchAll(TECHNICAL_LITERAL)].map(match => match[0]).filter(flag => !quote.includes(flag));
+  if (unbound.length) reasons.push("assertion evidence: missing command flags " + unbound.join(", "));
+  if (/先(?:比较|检查)(?:字符串|文本)?长度|长度(?:不同|相同)再?/u.test(statement) && !/长度|\blength\b/iu.test(quote)) {
+    reasons.push("assertion evidence: the length-based check is not in the bound excerpt");
+  }
   const given = figures(near), extra = [...figures(measuredStatement)].filter(figure => !given.has(figure));
   if (extra.length) reasons.push(`figures: ${extra.join(", ")} not in the source`);
   const license = unit.about?.role === "reference" && licenseCode(statement).license;
@@ -347,6 +361,12 @@ export function withWikiLocalFidelity(ledger: WikiKnowledgeLedger): WikiKnowledg
   const batches = ledger.batches.map(batch => {
     const recovered=new Map<string,WikiKnowledgeUnit>();
     const blocked = batch.units.flatMap(unit => {
+      const scoped = wikiSidecarProofText(unit, ledger.decisions?.[unit.id]);
+      if (scoped !== unit.statement) {
+        const retained = { ...unit, statement: scoped };
+        recovered.set(unit.id, retained);
+        return [[unit.id, { version: FIDELITY_RULES, signature: fidelitySignature(retained) }] as const];
+      }
       const prior = batch.fidelityResults?.[unit.id];
       if (prior?.version === FIDELITY_RULES && prior.signature === fidelitySignature(unit)) return [];
       const issues = wikiUnitAssertionIssues(unit);
@@ -357,7 +377,13 @@ export function withWikiLocalFidelity(ledger: WikiKnowledgeLedger): WikiKnowledg
           return [[unit.id,{version:FIDELITY_RULES,signature:fidelitySignature(restored)}] as const];
         }
       }
-      if (prior?.blocked && prior.version < FIDELITY_RULES) return [[unit.id, { ...prior, version: FIDELITY_RULES, signature: fidelitySignature(unit) }] as const];
+      if (prior?.blocked && prior.version < FIDELITY_RULES) {
+        const recheckable = prior.reasons?.length && prior.reasons.every(reason =>
+          /^(?:figures|strength|decided|assertion topic|assertion polarity):/u.test(reason));
+        const checked = recheckable ? statementDrift(unit, unit.evidence.quote) : prior.reasons;
+        const status = recheckable && !checked?.length ? {} : { ...prior, ...(checked?.length ? { remaining: checked.length, reasons: checked } : {}) };
+        return [[unit.id, { ...status, version: FIDELITY_RULES, signature: fidelitySignature(unit) }] as const];
+      }
       return issues.length ? [[unit.id, { version: FIDELITY_RULES, signature: fidelitySignature(unit), remaining: issues.length, blocked: true as const }] as const] : [];
     });
     if (!blocked.length) return batch;
@@ -365,5 +391,24 @@ export function withWikiLocalFidelity(ledger: WikiKnowledgeLedger): WikiKnowledg
     return { ...batch, units:recovered.size?batch.units.map(unit=>recovered.get(unit.id)??unit):batch.units,
       fidelityResults: { ...batch.fidelityResults, ...Object.fromEntries(blocked) } };
   });
-  return changed ? { ...ledger, batches } : ledger;
+  if (!changed) return ledger;
+  const scoped = new Map(batches.flatMap(batch => batch.units).filter(unit => unit.id.startsWith("sidecar:")).map(unit => [unit.id, unit]));
+  const chapters = scoped.size && ledger.draft?.chapters.map(chapter => {
+    let body = chapter.body;
+    const paragraphs = chapter.paragraphs.map(paragraph => {
+      let text = paragraph.text;
+      const claims = paragraph.claims?.map(claim => {
+        const unit = claim.unitIds.length === 1 ? scoped.get(claim.unitIds[0]) : undefined;
+        const revised = unit && wikiSidecarProofText(unit, ledger.decisions?.[unit.id], claim.text);
+        if (!revised || revised === claim.text || !text.includes(claim.text)) return claim;
+        text = text.replace(claim.text, () => revised);
+        return { ...claim, text: revised };
+      });
+      if (text === paragraph.text || !body.includes(paragraph.text)) return paragraph;
+      body = body.replace(paragraph.text, () => text);
+      return { ...paragraph, text, claims };
+    });
+    return body === chapter.body ? chapter : { ...chapter, body, paragraphs };
+  });
+  return { ...ledger, batches, ...(chapters && ledger.draft ? { draft: { ...ledger.draft, chapters } } : {}) };
 }

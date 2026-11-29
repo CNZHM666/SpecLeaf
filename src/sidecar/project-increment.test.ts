@@ -146,6 +146,25 @@ it("keeps previous export ratings and career asides out of a mixed update", asyn
   expect(preview.version.messages.at(-1)?.content).toContain(table);
 });
 
+it("does not acknowledge the entire source version when only one proposed addition was selected", async () => {
+  const project = await createLivingProject("ClipVault", "", "en");
+  const first = "Keep backups locally.", second = "Open settings with Alt+Space.";
+  const { source, message } = await capture("deepseek", first + " " + second);
+  model.generateStructured.mockImplementationOnce(async request => request.validate({ changes: [
+    { title: "Backups", text: first, kind: "finding", messageId: message.id, quote: first },
+    { title: "Shortcut", text: second, kind: "finding", messageId: message.id, quote: second },
+  ] }));
+  const preview = (await previewProjectIncrement(project, source.id, false, signal))!;
+  const saved = await applyProjectIncrement(preview, [{ item: preview.changes[0], decide: false }], false);
+  expect(saved.sections.map(section => section.body).join("\n")).toContain(first);
+  expect(saved.sections.map(section => section.body).join("\n")).not.toContain(second);
+  expect(saved.sourceVersionIds?.[source.id]).toBeUndefined();
+  model.generateStructured.mockImplementationOnce(async request => request.validate({ changes: [
+    { title: "Shortcut", text: second, kind: "finding", messageId: message.id, quote: second },
+  ] }));
+  expect((await previewProjectIncrement(saved, source.id, false, signal))?.changes.map(change => change.text)).toEqual([second]);
+});
+
 it("commits only one candidate when the sidebar and workbench publish against the same head", async () => {
   const project=await createLivingProject("Circuit Studio","","en","handoff");
   const {source,message}=await capture("gemini","Review the selected pins.");
@@ -453,4 +472,124 @@ it("uses manual chapter titles and text as context and only appends the grounded
   const exported = projectDocument(saved, { overview: false, wikiIds: [chapter.id], matters: false, history: false, sources: false }, "md", false);
   expect(exported.text).toContain(table);
   expect(exported.text).not.toContain("#atlas-original-");
+});
+
+it("normalizes common model synonyms for kind and operation while still rejecting unknown kinds", async () => {
+  const initial = await createLivingProject("ClipVault", "", "zh-CN");
+  const { source, message } = await capture("deepseek", "正式改用 Tauri 2 框架。建议支持托盘图标。开机自启动默认行为先待定。");
+  model.generateStructured.mockImplementationOnce(async request => request.validate({ changes: [
+    { title: "架构切换", text: "桌面外壳改用 Tauri 2。", kind: "decision", operation: "new", messageId: message.id, quote: "正式改用 Tauri 2 框架。" },
+    { title: "托盘交互", text: "建议支持系统托盘图标。", kind: "suggestion", messageId: message.id, quote: "建议支持托盘图标。" },
+    { title: "开机自启", text: "开机自启动默认行为待确认。", kind: "待定", messageId: message.id, quote: "开机自启动默认行为先待定。" },
+  ] }));
+  const preview = (await previewProjectIncrement(initial, source.id, true, signal))!;
+  expect(preview.changes.map(item => item.kind)).toEqual(["finding", "proposal", "open_question"]);
+
+  model.generateStructured.mockImplementationOnce(async request => request.validate({ changes: [
+    { title: "非法类型", text: "测试非法类型。", kind: "completely_unknown_kind", messageId: message.id, quote: "正式改用 Tauri 2 框架。" },
+  ] }));
+  await expect(previewProjectIncrement(initial, source.id, true, signal)).rejects.toMatchObject({
+    fieldPaths: ["changes[0].kind"],
+  });
+});
+
+it("downgrades unmatched replace edits instead of dropping them, recovers missed user messages, and adds subject to bare chapter answers", async () => {
+  const initial = await createLivingProject("ClipVault", "", "zh-CN");
+  const chapter = {
+    id: "ch-arch",
+    title: "技术架构",
+    body: "桌面端前端采用 Electron + React，历史记录上限 1,000 条。",
+    kind: "finding" as const,
+    transition: "",
+    evidenceIds: [],
+  };
+  const project = { ...initial, sections: [chapter] };
+  const db = await getDatabase();
+  await db.put("focusSessions", project);
+
+  const id = "deepseek:clipvault-2";
+  const now = Date.now();
+  await db.put("conversations", { id, title: "ClipVault", platform: "deepseek", url: "", updatedAt: now, messageCount: 3, hydrationState: "hydrated", importState: "complete" });
+  const m1: ConversationMessage = { id: `${id}:1`, conversationId: id, role: "user", content: "新增一键导出 Markdown 功能，同时历史记录上限提高到 5,000 条。", contentHash: "h1", preview: "新增导出", messageIndex: 0, createdAt: now, updatedAt: now };
+  const m2: ConversationMessage = { id: `${id}:2`, conversationId: id, role: "user", content: "我决定放弃 Electron，桌面外壳正式改用 Tauri 2，安装包控制在 15 MB 以内。", contentHash: "h2", preview: "改用 Tauri 2", messageIndex: 1, createdAt: now + 1, updatedAt: now + 1 };
+  const m3: ConversationMessage = { id: `${id}:3`, conversationId: id, role: "user", content: "开机自启动默认行为先待定。", contentHash: "h3", preview: "开机自启", messageIndex: 2, createdAt: now + 2, updatedAt: now + 2 };
+  for (const message of [m1, m2, m3]) await db.put("messages", message);
+
+  // First pass returns an unmatched replace targetText (would previously be silently dropped!) + misses m2 completely.
+  model.generateStructured.mockImplementationOnce(async request => request.validate({ changes: [
+    { title: "历史上限调整", text: "历史记录上限提高到 5,000 条。", kind: "decision", operation: "replace", target: chapter.id, targetText: "完全不匹配的旧句子", messageId: m1.id, quote: "历史记录上限提高到 5,000 条" },
+    { title: "开机自启动默认策略待定", text: "开机自启动默认行为待确认。", kind: "open_question", appendTo: chapter.id, messageId: m3.id, quote: "开机自启动默认行为先待定" },
+  ] })).mockImplementationOnce(async request => {
+    expect(JSON.parse(request.prompt).presentation).toBe("sidecar_project_update_recover");
+    return request.validate({ changes: [
+      { title: "架构改为 Tauri 2", text: "放弃 Electron，桌面外壳正式改用 Tauri 2，安装包控制在 15 MB 以内。", kind: "decision", appendTo: chapter.id, messageId: m2.id, quote: "桌面外壳正式改用 Tauri 2" },
+    ] });
+  });
+
+  const preview = (await previewProjectIncrement(project, id, true, signal))!;
+  expect(preview.changes.map(item => item.title)).toEqual(["历史上限调整", "开机自启动默认策略待定", "架构改为 Tauri 2"]);
+  // Unmatched replace was fuzzy-matched or downgraded rather than dropped.
+  expect(preview.changes[0].text).toContain("5,000 条");
+
+  const saved = await applyProjectIncrement(preview, [
+    { item: preview.changes[0], decide: true, editConfirmed: Boolean(preview.changes[0].operation) },
+    { item: preview.changes[1], decide: true, answer: { text: "默认关闭" } },
+    { item: preview.changes[2], decide: true },
+  ], true);
+  expect(saved.sections[0].body).toContain("开机自启动默认策略：默认关闭。");
+  expect(saved.sections[0].body).toContain("Tauri 2");
+});
+
+it("retires cross-chapter stale open questions, avoids burying additions under catch-all headings, and creates new chapters on demand", async () => {
+  const initial = await createLivingProject("ClipVault", "", "zh-CN");
+  const scopeChapter = {
+    id: "ch-scope",
+    title: "产品定位",
+    body: "### 核心范围\n\n第一版保留实时监听剪贴板与关键词搜索。\n\n全局唤起快捷键尚未决定，候选项为 Ctrl+Shift+V 或 Alt+Space。〔未定〕\n\n### 其他已定决定\n\n历史记录保留最近 1,000 条。",
+    kind: "finding" as const,
+    transition: "",
+    evidenceIds: [],
+  };
+  const interactionChapter = {
+    id: "ch-interaction",
+    title: "系统交互",
+    body: "### 快捷键方案\n\n支持全局唤起窗口。",
+    kind: "finding" as const,
+    transition: "",
+    evidenceIds: [],
+  };
+  const project = { ...initial, sections: [scopeChapter, interactionChapter] };
+  const db = await getDatabase();
+  await db.put("focusSessions", project);
+
+  const id = "deepseek:clipvault-3";
+  const now = Date.now();
+  await db.put("conversations", { id, title: "ClipVault", platform: "deepseek", url: "", updatedAt: now, messageCount: 2, hydrationState: "hydrated", importState: "complete" });
+  const m1: ConversationMessage = { id: `${id}:1`, conversationId: id, role: "user", content: "全局唤起快捷键正式定为 Alt+Space，放弃 Ctrl+Shift+V。", contentHash: "h1", preview: "快捷键", messageIndex: 0, createdAt: now, updatedAt: now };
+  const m2: ConversationMessage = { id: `${id}:2`, conversationId: id, role: "user", content: "新增一键导出 Markdown 功能，默认文件名包含时间戳。", contentHash: "h2", preview: "导出", messageIndex: 1, createdAt: now + 1, updatedAt: now + 1 };
+  for (const message of [m1, m2]) await db.put("messages", message);
+
+  model.generateStructured.mockImplementationOnce(async request => request.validate({ changes: [
+    { title: "全局快捷键定为 Alt+Space", text: "全局唤起快捷键正式定为 Alt+Space，放弃 Ctrl+Shift+V。", kind: "finding", appendTo: interactionChapter.id, messageId: m1.id, quote: "全局唤起快捷键正式定为 Alt+Space" },
+    { title: "新增 Markdown 导出", text: "新增一键导出 Markdown 功能，支持单片段导出。", kind: "finding", appendTo: scopeChapter.id, messageId: m2.id, quote: "新增一键导出 Markdown 功能" },
+    { title: "导出命名规范", text: "导出默认文件名包含时间戳。", kind: "finding", messageId: m2.id, quote: "默认文件名包含时间戳" },
+  ] }));
+
+  const preview = (await previewProjectIncrement(project, id, true, signal))!;
+  const saved = await applyProjectIncrement(preview, [
+    { item: preview.changes[0], decide: true },
+    { item: preview.changes[1], decide: true },
+    { item: preview.changes[2], decide: true, appendTo: "__new_chapter__:导出规范" },
+  ], true);
+
+  const updatedScope = saved.sections.find(section => section.id === scopeChapter.id)!;
+  // Stale open-question paragraph in 产品定位 was automatically retired after Alt+Space was confirmed in 系统交互.
+  expect(updatedScope.body).not.toContain("全局唤起快捷键尚未决定");
+  // New addition was placed under 核心范围 rather than buried under 其他已定决定.
+  expect(updatedScope.body.indexOf("新增一键导出 Markdown 功能")).toBeLessThan(updatedScope.body.indexOf("### 其他已定决定"));
+  // Direct new-chapter destination created a real non-loose chapter titled 导出规范.
+  const created = saved.sections.find(section => section.title === "导出规范");
+  expect(created).toBeDefined();
+  expect(created?.continuationLoose).toBeUndefined();
+  expect(created?.body).toContain("默认文件名包含时间戳");
 });

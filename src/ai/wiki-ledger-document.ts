@@ -1,6 +1,6 @@
 import { confirmedRoadmapText, confirmedRoadmaps, withPinnedRoadmapChapters } from "../shared/wiki-confirmed-roadmap";
 import { LEAVES_OUT } from "../shared/negation";
-import {cleanWikiDraftClaims,cleanWikiDraftDisplay,retainWikiDecisions,reviewWikiEditorial,wikiInternalDraftLabel} from "./wiki-editorial-review";
+import {cleanWikiDraftClaims,cleanWikiDraftDisplay,retainWikiDecisions,reviewWikiEditorial,wikiInternalDraftLabel,withoutWikiCutLead} from "./wiki-editorial-review";
 import { refineWikiResearchChapters } from "./wiki-research-organization";
 import {wikiDocumentBlocks} from "../shared/wiki-document-blocks";
 import {placeWikiChoices} from "./wiki-choice-placement";
@@ -10,6 +10,7 @@ import { wikiDecisionRestatement } from "./wiki-confirmation-scope";
 import { mergeWikiRelatedParagraphs, wikiParagraphScope } from "./wiki-paragraph-repeats";
 import { wikiReadingClaimText, wikiReferenceOnlyUnits } from "./wiki-reading-voice";
 import { rehomedStrayParagraphs, trimRehomedStandardsFromReferenceOpenings } from "./wiki-stray-paragraphs";
+import { rehomeWikiDraftStorageComparisons } from "./wiki-storage-comparison";
 import {wikiProjectVoice} from "../shared/wiki-project-voice";
 import {restoreWikiChapterLiterals} from "../shared/wiki-block-presentation";
 import { wikiDecidedTopics } from "../shared/wiki-decided-topics";
@@ -2787,11 +2788,10 @@ export function ledgerDocument(ledger: WikiKnowledgeLedger, conversationTitles: 
   const LABEL_OVER_LIST = /((?:AI 对具体细节的建议|以下细节待核对|AI proposal for the details|Details requiring review)[：:])[ \t]*(?=(?:[-*+]|\d+[.)])\s)/gu;
   // A sentence opening on the stub of a cut lead-in, 「……小程序环境。中引用，2025年媒体报道称……」: the lead named only where
   // the figures came from, which the note after such figures says.
-  const CUT_LEAD = /(^|[。！？；]\s*)中(?:引用|提到|提及|指出)(?:的)?[，,：:]\s*/gu;
   const labelOverList = (chapter: Chapter): Chapter => {
     let body = chapter.body;
     const paragraphs = chapter.paragraphs.map(paragraph => {
-      const text = paragraph.text.replace(LABEL_OVER_LIST, "$1\n").replace(CUT_LEAD, "$1");
+      const text = withoutWikiCutLead(paragraph.text.replace(LABEL_OVER_LIST, "$1\n"));
       if (text === paragraph.text) return paragraph;
       body = replaceParagraph(body, paragraph.text, () => text);
       return { ...paragraph, text };
@@ -2873,6 +2873,7 @@ export function ledgerDocument(ledger: WikiKnowledgeLedger, conversationTitles: 
     retainCapabilityReports(reviewed, all, statuses);
     trimRehomedStandardsFromReferenceOpenings(reviewed, units);
     refineWikiResearchChapters(reviewed, reading, units, zhDraft);
+    rehomeWikiDraftStorageComparisons(reviewed, zhDraft);
   }
   if (ledger.documentType !== "learning") for (const chapter of reviewed) {
     chapter.body = wikiProjectVoice(chapter.body);
@@ -2954,13 +2955,13 @@ export function ledgerDocument(ledger: WikiKnowledgeLedger, conversationTitles: 
       }
       return [source, id];
     });
-    const body = ledger.documentType === "learning" ? chapter.body : cleanWikiDraftDisplay(openingOnly(chapter) ? opening.trim() : chapter.body);
+    const body = ledger.documentType === "learning" ? chapter.body : cleanWikiDraftDisplay(openingOnly(chapter) ? opening.trim() : chapter.body, claims);
     const subtopics = [...new Set(body === chapter.body ? chapter.paragraphs.map(paragraph => paragraph.subtopic)
       : wikiDocumentBlocks(body).flatMap(block => block.kind === "heading" && /^### /u.test(block.text) ? block.text.slice(4) : []))];
     const title = wikiInternalDraftLabel(chapter.title)
       ? subtopics.find(topic => !wikiInternalDraftLabel(topic)) ?? (zhDraft ? "项目说明" : "Project notes")
       : chapter.title;
-    const displayClaims = body === chapter.body ? claims : cleanWikiDraftClaims(body, claims);
+    const displayClaims = body === chapter.body ? claims : cleanWikiDraftClaims(body, claims).filter(claim => claim.checked || body.includes(claim.text) || !chapter.body.includes(claim.text));
     return { id: chapter.id, title, body: body.replace(FOLDED_NOTE, "").replace(/\n{3,}/gu, "\n\n").trim(), transition: "", evidenceIds: [...new Set(cited)], kind: "finding",
       ...(chapter.group ? { wikiGroup: chapter.group } : {}), wikiQuestion: chapter.question, wikiOwnerId: chapter.id, wikiSubtopics: subtopics.filter(title => !wikiInternalDraftLabel(title)).map(title => ({ title, question: "" })), claims: displayClaims };
   });

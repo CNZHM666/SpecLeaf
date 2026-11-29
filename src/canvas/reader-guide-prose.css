@@ -37,11 +37,13 @@
 }
 .reader-guide-prose .reader-table-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .reader-guide-prose .wiki-table-heading {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 18px 0 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 24px; margin: 22px 0 6px;
 }
-.reader-guide-prose .wiki-table-heading-title { min-width: 0; font-size: 13.5px; color: var(--muted); }
-.reader-guide-prose .wiki-table-heading-title > p { margin: 0; }
-.reader-guide-prose .wiki-table-heading-title strong { font-size: 14px; font-weight: 600; color: var(--text); }
+.reader-guide-prose .reader-table-scroll + .wiki-table-heading { margin-top: 26px; }
+.reader-guide-prose .wiki-table-heading-title { min-width: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.reader-guide-prose .wiki-table-heading-title > p { margin: 0 !important; line-height: 1.5; }
+.reader-guide-prose .wiki-table-heading-title strong { font-size: 13.5px; font-weight: 600; color: var(--text); }
 .reader-guide-prose .wiki-table-heading > :is(a,details) { flex: none; margin-inline-start: auto; font-size: 12px; }
 .conversation-answer-markdown.reader-guide-prose a[href^="#atlas-original-"] {
   display: inline-flex; align-items: center; justify-content: center; gap: 3px;

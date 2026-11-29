@@ -21,6 +21,7 @@ import webCaptureScript from "../content/multi-ai-content.ts?script&iife";
 import { createWebCaptureManager } from "./web-capture";
 import {webCaptureSite} from "../shared/web-capture";
 import { createNativeImportRunner } from "../sync/native-import-runner";
+import { NativeHistoryAdapter } from "../sync/native-history-adapter";
 import { nativeHistoryRequest } from "./native-history-transport";
 import { nativeImportSources } from "../shared/native-import-sources";
 import { firstWikiCommand } from "./first-wiki-host";
@@ -132,8 +133,8 @@ async function openReview(sessionId: string, sectionId?: string, query = false):
   } else await chrome.tabs.create({ url, active: true });
 }
 
-async function persistCapture(capture: ConversationCapture): Promise<CaptureCommandResponse> {
-  const { change, messageCount } = await saveConversationCapture(capture, { replace: false });
+async function persistCapture(capture: ConversationCapture, replace = false): Promise<CaptureCommandResponse> {
+  const { change, messageCount } = await saveConversationCapture(capture, { replace });
   const summary: CaptureSummary = {
     conversationId: capture.conversation.id,
     title: capture.conversation.title,
@@ -407,8 +408,35 @@ chrome.runtime.onMessage.addListener((message: AtlasMessage, sender, sendRespons
       getMessages: getMessagesForConversation,
       getConversation,
       sync: async (tabId, conversationId) => {
-        const tab=await chrome.tabs.get(tabId),site=tab.url?webCaptureSite(tab.url):undefined;
-        if(site)return webCapture.captureTab(site.id,tabId,conversationId);
+        const tab = await chrome.tabs.get(tabId), site = tab.url ? webCaptureSite(tab.url) : undefined;
+        if (site) {
+          // Prefer the authoritative native history API (same source as Workbench) so Sidecar never misses
+          // virtualized/scrolled-out turns or duplicates messages on refresh; fall back to DOM capture if unavailable.
+          const nativeSource = nativeImportSources([tab])[0];
+          if (nativeSource) {
+            try {
+              const existing = await getConversation(conversationId);
+              const seed = existing
+                ? { ...existing, source: existing.source?.endsWith("_dom") ? `${site.id}_history` : (existing.source ?? `${site.id}_history`) }
+                : {
+                  id: conversationId,
+                  platform: site.id,
+                  title: (tab.title ?? "").replace(/\s*[-–—|]\s*(?:Claude|Gemini|Google Gemini|DeepSeek|豆包|Doubao|Kimi|Kimi AI|通义千问|千问|Qwen)\s*$/iu, "").trim() || "Untitled conversation",
+                  url: tab.url!,
+                  source: `${site.id}_history`,
+                  updatedAt: Date.now(),
+                  messageCount: null,
+                };
+              const capture = await new NativeHistoryAdapter(nativeSource, nativeHistoryRequest).detail(seed);
+              if (capture.conversation.id === conversationId && capture.messages.length > 0) {
+                return persistCapture(capture, true);
+              }
+            } catch (error) {
+              if (error instanceof Error && /仍在回复|still replying/iu.test(error.message)) throw error;
+            }
+          }
+          return webCapture.captureTab(site.id, tabId, conversationId);
+        }
         const capture = await (await createTabAdapter(tabId)).getConversation(conversationId);
         if (capture.conversation.id !== conversationId) throw new Error("同步的对话不一致，请重试。");
         return persistCapture(capture);

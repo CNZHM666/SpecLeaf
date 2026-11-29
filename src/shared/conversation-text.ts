@@ -19,14 +19,14 @@ function widgetJsonEnd(value: string, start: number): number | undefined {
   return undefined;
 }
 
-const PLATFORM_CITATION = /\uE002REF[A-Za-z\d_-]{1,256}\uE003|\uE200(?:filecite|cite|memcite|url)|(?:<|&lt;)Cite\b/u;
+const PLATFORM_CITATION = /\[reference:\d+\](?![([:])|\uE002REF[A-Za-z\d_-]{1,256}\uE003|\uE200(?:filecite|cite|memcite|url)|(?:<|&lt;)Cite\b/u;
 
 /** Platform citation IDs are not URLs. Preserve code and only link a verified target. */
 export function withoutPlatformCitations(value: string, exportReference?: (token: string, offset: number) => string | undefined, preserveOffsets = false): string {
   if (!PLATFORM_CITATION.test(value)) return value;
   const protectedRanges = codeRanges(value);
   const protectedAt = (offset: number) => protectedRanges.some(([from, to]) => offset >= from && offset < to);
-  const pattern = /\uE002REF[A-Za-z\d_-]{1,256}\uE003|\uE200url\uE202([^\uE200\uE201]*)\uE201|\uE200(?:filecite|cite|memcite)(?:(?:\uE202[^\uE200\uE201]*)?\uE201|(?:\uE202[\w:.-]*)*(?=\s|$|[^\w:.\-\uE202\uE201]))|\\?(?:<|&lt;)Cite\s+refs=\{\[(?:\s*"turn[\w:.-]+"\s*,?)+\]\}\s*\/(?:>|&gt;)/gu;
+  const pattern = /\[reference:\d+\](?![([:])|\uE002REF[A-Za-z\d_-]{1,256}\uE003|\uE200url\uE202([^\uE200\uE201]*)\uE201|\uE200(?:filecite|cite|memcite)(?:(?:\uE202[^\uE200\uE201]*)?\uE201|(?:\uE202[\w:.-]*)*(?=\s|$|[^\w:.\-\uE202\uE201]))|\\?(?:<|&lt;)Cite\s+refs=\{\[(?:\s*"turn[\w:.-]+"\s*,?)+\]\}\s*\/(?:>|&gt;)/gu;
   return value.replace(pattern, (token: string, urlPayload: string | undefined, offset: number) => {
     if (protectedAt(offset)) return token;
     const parts = urlPayload?.split("\uE202").filter(part => !/^turn[\w:.-]+$/u.test(part)) ?? [];

@@ -131,7 +131,7 @@ export function projectCurrentPlan(session: FocusSession, reading?: ReturnType<t
       if (pinned.has(unit.id) || reviewed.shadows(unit.id, unit.statement)) continue;
       if (unit.about || unit.evidence.pasted || !["plan","decision","constraint"].includes(unit.kind)
         || resolved.statuses.get(unit.id) !== "confirmed" || conflicts.has(unit.id)
-        || !RELEASE.test(unit.statement) && (unit.kind !== "plan" && unit.kind !== "decision" || !NEXT_STEP.test(unit.statement))) continue;
+        || !NEXT_STEP.test(unit.statement) && !(RELEASE.test(unit.statement) && (unit.delivery === "planned" || /纳入|排期|\b(?:scheduled|included)\b/iu.test(unit.statement)))) continue;
       const source = sources.get(wikiEvidenceKey({...unit.evidence, excerpt:unit.evidence.quote}));
       const text = wikiStatementWithConditions(unit, session.locale !== "en");
       const key = factTextKey(text);

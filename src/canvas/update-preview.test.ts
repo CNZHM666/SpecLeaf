@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import type { FocusSession } from "../shared/focus-session";
 import { applySelectiveUpdatePreview, updatePreview } from "./update-preview";
+import { sourceMessageSignature } from "../shared/source-signature";
+import { sourceChangeDetails } from "./source-freshness";
 const previous: FocusSession = { id: "s", title: "Review", goal: "Review", mode: "review", sourceConversationIds: [], evidence: [], sections: [{ id: "a", title: "A", body: "Old explanation", transition: "", evidenceIds: [], kind: "review" }, { id: "b", title: "My understanding", body: "Personal text", origin: "user", transition: "", evidenceIds: [], kind: "review" }], activeSectionId: "a", completedSectionIds: [], notes: "Shared text", sectionNotes: { a: { text: "Personal note", evidenceIds: [], updatedAt: 1 } }, detachedNotes: [{ title: "Deleted", text: "Removed note", deletedAt: 1 }], createdAt: 1, updatedAt: 1 };
 it("compares actual text changes while retaining authored sections and active notes, ignoring trash counts", () => {
   const next = { ...previous, id: "new", sections: [{ ...previous.sections[0], body: "Updated explanation", evidenceIds: ["remapped"] }, previous.sections[1]] };
@@ -77,4 +79,34 @@ it("keeps old evidence, notes and relevant decision units when only one chapter 
   expect(applySelectiveUpdatePreview(old, proposal, new Set())).toBe(old);
   expect(old).toEqual(before);
   expect(proposal).toEqual(proposed);
+});
+
+it("keeps a message pending when only one of the chapters it changed is adopted", () => {
+  const conversationId = "clipvault";
+  const before = "History keeps 1,000 items and uses Electron.";
+  const after = "History keeps 5,000 items and uses Tauri 2.";
+  const snapshot = (id: string, text: string, bodies: string[]): FocusSession => {
+    const sourceSignature = sourceMessageSignature(text);
+    return { ...previous, id, sourceConversationIds: [conversationId],
+      sourceSignatures: { [conversationId]: { shared: sourceSignature } },
+      sourceVersionIds: { [conversationId]: id }, sourceMessageOrder: { [conversationId]: ["shared"] },
+      evidence: bodies.map((excerpt, index) => ({ id: `ref-${index}`, conversationId, messageId: "shared", title: "ClipVault",
+        excerpt, sourceSignature, sourceVersionId: id })),
+      sections: previous.sections.map((section, index) => ({ ...section, origin: undefined, body: bodies[index], evidenceIds: [`ref-${index}`],
+        claims: [{ text: bodies[index], quote: bodies[index], evidenceIds: [`ref-${index}`] }] })),
+    };
+  };
+  const old = snapshot("old", before, ["History keeps 1,000 items", "Runtime is Electron"]);
+  const proposal = snapshot("new", after, ["History keeps 5,000 items", "Runtime is Tauri 2"]);
+  const accepted = applySelectiveUpdatePreview(old, proposal, new Set(["a"]));
+
+  expect(accepted.sourceSignatures).toEqual(old.sourceSignatures);
+  expect(accepted.sections.map(section => section.body)).toEqual(["History keeps 5,000 items", "Runtime is Electron"]);
+  const evidence = new Map(accepted.evidence.map(ref => [ref.id, ref]));
+  expect(accepted.sections.map(section => evidence.get(section.evidenceIds[0])?.sourceVersionId)).toEqual(["new", "old"]);
+  expect(sourceChangeDetails(accepted, conversationId, [
+    { id: "shared", conversationId, messageIndex: 0, role: "user", content: after, preview: after,
+      contentHash: sourceMessageSignature(after), createdAt: 1, updatedAt: 2 },
+  ]).changedIds).toEqual(["shared"]);
+  expect(applySelectiveUpdatePreview(old, proposal, new Set(["a", "b"])).sourceSignatures).toEqual(proposal.sourceSignatures);
 });

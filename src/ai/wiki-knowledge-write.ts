@@ -59,6 +59,7 @@ import { chapterInvariants, draftInvariants, invariantCounts, type InvariantCont
 export { currentBaseline, laterTakenUp, pastStageWords, scopedWishes, wikiUnitStatuses } from "./wiki-knowledge-state";
 import { wikiHolderOf } from "../shared/wiki-holder";
 import { droppedEmptyHeadings, rehomedStrayParagraphs } from "./wiki-stray-paragraphs";
+import { rehomeWikiDraftStorageComparisons } from "./wiki-storage-comparison";
 import { droppedRepeatedOpeningLimits, droppedUnsourcedLimits } from "./wiki-repeated-limits";
 import { componentExceptions, componentParts, droppedOrphanPartNotes, notePartExceptions } from "./wiki-component-values";
 import { answerLiftedLimits } from "./wiki-writing-questions";
@@ -3948,6 +3949,10 @@ export async function writeWikiDraft(input: WriteInput): Promise<WikiUnitDraft> 
     if (headingOnly && !planChapters.has(chapter.id) && needed) chapter.problems.push("A selected chapter could not be written");
   }
   refineWikiResearchChapters(chapters, input.ledger, units, zh);
+  if (!learningDocument) {
+    const rehomed = rehomeWikiDraftStorageComparisons(chapters, zh);
+    if (rehomed) report.storage_comparisons_rehomed = rehomed;
+  }
   const coveredResearch = new Set<string>(), visibleClaims = new Map<string, string[]>();
   if (view.requiredResearch?.size) for (const chapter of chapters) {
     for (const row of sourceCoverage.bindings.get(chapter.id) ?? []) {

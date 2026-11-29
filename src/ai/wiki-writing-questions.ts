@@ -13,6 +13,7 @@ import { wikiScopeConditions } from "./wiki-scope-conditions";
 import { stageWord } from "./wiki-draft-checks";
 import { withDecision } from "./wiki-key-decisions";
 import { discussedProjects } from "./wiki-knowledge-units";
+import { wikiSeparateScopeName } from "./wiki-scope-names";
 import { aboutNameKey, withoutOwnProjectAnswers, WIKI_EXCEPTION, wikiLedgerUnits, wikiExternalResearch, wikiUnitDetails, type WikiUnitAboutRole, type WikiKnowledgeLedger, type WikiKnowledgeUnit, type WikiUnitStatus, type WikiUserAnswer, type WikiWritingQuestion } from "../shared/wiki-knowledge";
 
 /** Questions before writing, asked by a reading of the material rather than by templates: where the writer cannot tell
@@ -376,7 +377,15 @@ export function wikiNamedProjects(source: WikiKnowledgeLedger | undefined): Wiki
     if (ROLE_ORDER.indexOf(role) < ROLE_ORDER.indexOf(entry.role)) entry.role = role;
     found.set(key, entry);
   };
-  for (const unit of units) if (unit.about) add(unit.about.name, unit.about.role);
+  const byName = new Map<string, WikiKnowledgeUnit[]>();
+  for (const unit of units) if (unit.about) {
+    const key = aboutNameKey(unit.about.name);
+    byName.set(key, [...byName.get(key) ?? [], unit]);
+  }
+  for (const matching of byName.values()) {
+    const name = matching[0].about!.name;
+    if (wikiSeparateScopeName(name, matching)) for (const unit of matching) add(unit.about!.name, unit.about!.role);
+  }
   // Each name tagged anywhere is also looked for as a product the discussion talks about: its untagged points count, and
   // such a name reads as another project (ChatAtlas, tagged once as a reference, with 30 more points of its own).
   const looked = discussedProjects(units, ledger.organization?.projectName, new Map(), { projects: new Set([...found.keys()]) });
