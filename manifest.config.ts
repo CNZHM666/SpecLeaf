@@ -5,10 +5,10 @@ export function createManifest(_apiBaseUrl = "") {
   void _apiBaseUrl; // A previous build URL must not restore hosted access.
   return defineManifest({
   manifest_version: 3,
-  name: "ChatAtlas",
-  short_name: "ChatAtlas",
+  name: "SpecLeaf",
+  short_name: "SpecLeaf",
   version: "0.1.8",
-  description: "Review past AI conversations in context and build a personal knowledge reading path.",
+  description: "Turn multi-platform AI chats into a living, source-cited Markdown spec & project wiki right beside your chat.",
   icons: {
     16: "src/assets/brand/icon-16.png",
     32: "src/assets/brand/icon-32.png",
@@ -24,7 +24,7 @@ export function createManifest(_apiBaseUrl = "") {
   optional_host_permissions: ["https://*/*", "http://*/*"],
   side_panel: { default_path: "sidecar.html?native=1" },
   action: {
-    default_title: "Open ChatAtlas",
+    default_title: "Open SpecLeaf",
     default_icon: {
       16: "src/assets/brand/icon-16.png",
       32: "src/assets/brand/icon-32.png",
@@ -32,7 +32,7 @@ export function createManifest(_apiBaseUrl = "") {
     },
   },
   commands: {
-    _execute_action: { suggested_key: { default: "Ctrl+Shift+Y", mac: "Command+Shift+Y" }, description: "Open ChatAtlas sidebar on a supported AI page" },
+    _execute_action: { suggested_key: { default: "Ctrl+Shift+Y", mac: "Command+Shift+Y" }, description: "Open SpecLeaf sidebar on a supported AI page" },
   },
   background: {
     service_worker: "src/background/service-worker.ts",

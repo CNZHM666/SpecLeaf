@@ -21,7 +21,7 @@ it("leads with source-checkable Markdown and states the key-free search option",
  }
 });
 it("links directly to the current preview ZIP and explains loading it in both browsers",()=>{
- const download=`https://github.com/CNZHM666/ChatAtlas/releases/download/v${version}/ChatAtlas-extension-v${version}.zip`;
+ const download=`https://github.com/CNZHM666/SpecLeaf/releases/download/v${version}/SpecLeaf-extension-v${version}.zip`;
  for(const [text,heading,load] of [[zh,"## 安装到","加载已解压的扩展程序"],[en,"## Install on","Load unpacked"]]){
   const install=text.slice(text.indexOf(heading)).split("\n## ")[0];
   expect(text.split("</p>").slice(0,5).join("</p>")).toContain(download);

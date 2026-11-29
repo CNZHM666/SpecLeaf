@@ -1,4 +1,4 @@
-# ChatAtlas
+# SpecLeaf
 
 简体中文已设为仓库首页，请直接查看 [README.md](README.md)。
 

@@ -13,7 +13,7 @@ const entries = JSON.parse(await readFile(inventory, "utf8"));
 assert.deepEqual(Object.keys(entries).filter(key => entries[key].isEntry), ["index.html"]);
 assert.ok(!Object.keys(entries).some(key => /(?:background|content|sidecar)[/\\]|demo-api/iu.test(key)));
 const html = await readFile(new URL("index.html", root), "utf8");
-const expectedBase = "/" + (process.env.DEMO_BASE_PATH || "/ChatAtlas/").split("/").filter(Boolean).join("/");
+const expectedBase = "/" + (process.env.DEMO_BASE_PATH || "/SpecLeaf/").split("/").filter(Boolean).join("/");
 const prefix = expectedBase.endsWith("/") ? expectedBase : expectedBase + "/";
 const assets = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/gu)].map(match => match[1]);
 assert.ok(assets.length >= 2, "The entry and stylesheet should be present");

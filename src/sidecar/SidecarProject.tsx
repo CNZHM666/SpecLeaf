@@ -101,7 +101,7 @@ export function SidecarProject({conversationId,conversationTitle="",zh,platformL
   }, [refresh, conversationId, zh]);
   const open = async (source?: Conversation) => {
     setError("");
-    try { const result = await sendSidecarMessage(source ? { type: "ATLAS_OPEN_CONVERSATION", conversationId: source.id } : { type: "ATLAS_OPEN" }) as NavigationResponse; if (!result?.ok) throw new Error(label("无法打开 ChatAtlas，请重试。", "Unable to open ChatAtlas. Try again.")); }
+    try { const result = await sendSidecarMessage(source ? { type: "ATLAS_OPEN_CONVERSATION", conversationId: source.id } : { type: "ATLAS_OPEN" }) as NavigationResponse; if (!result?.ok) throw new Error(label("无法打开 SpecLeaf，请重试。", "Unable to open SpecLeaf. Try again.")); }
     catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
   };
   const updateConversation = async () => {

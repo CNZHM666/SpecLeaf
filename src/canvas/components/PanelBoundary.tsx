@@ -26,7 +26,7 @@ export class PanelBoundary extends Component<{ zh: boolean; onClose?: () => void
     const stale = staleChunk(error);
     const detail = error instanceof Error ? error.message : String(error);
     return <div role="alert" className={this.props.inline?"preview-render-error":"panel-boundary"}>
-      <strong>{stale ? zh ? "ChatAtlas 已更新，请重新加载页面" : "ChatAtlas was updated. Reload the page." : zh ? "这部分界面出错了" : "This part of the page failed"}</strong>
+      <strong>{stale ? zh ? "SpecLeaf 已更新，请重新加载页面" : "SpecLeaf was updated. Reload the page." : zh ? "这部分界面出错了" : "This part of the page failed"}</strong>
       {stale ? null : <small>{detail}</small>}
       <div>
         <button type="button" onClick={()=>this.setState({error:undefined})}>{zh?"重试显示":"Retry view"}</button>

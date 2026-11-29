@@ -3,7 +3,7 @@ import { defaultClientConditions, defineConfig, loadEnv } from "vite";
 
 export default defineConfig(({ mode }) => ({
   root: "demo",
-  base: loadEnv(mode, ".", "DEMO_").DEMO_BASE_PATH || "/ChatAtlas/",
+  base: loadEnv(mode, ".", "DEMO_").DEMO_BASE_PATH || "/SpecLeaf/",
   plugins: [react(), {
     name: "static-demo-boundary",
     apply: "build",

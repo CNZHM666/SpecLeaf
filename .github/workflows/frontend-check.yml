@@ -1,4 +1,4 @@
-name: ChatAtlas frontend checks
+name: SpecLeaf frontend checks
 
 on:
   push:

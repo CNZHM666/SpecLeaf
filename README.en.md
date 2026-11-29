@@ -1,5 +1,15 @@
 <p align="center">
-  <img src="docs/images/social-preview.png" alt="ChatAtlas turns AI conversations into a project wiki" width="720">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo2.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/images/logo1.png">
+    <img src="docs/images/logo1.png" alt="SpecLeaf" width="88">
+  </picture>
+</p>
+
+<h1 align="center">SpecLeaf</h1>
+
+<p align="center">
+  <strong>Turn multi-turn AI chats into a living, source-cited <code>SPEC.md</code> for Vibe Coding</strong>
 </p>
 
 <p align="center">
@@ -7,17 +17,17 @@
 </p>
 
 <p align="center">
-  <a href="https://cnzhm666.github.io/ChatAtlas/?lang=en#/overview"><b>🚀 Live Demo (No Install)</b></a>
-  · <a href="https://github.com/CNZHM666/ChatAtlas/releases/download/v0.1.8/ChatAtlas-extension-v0.1.8.zip"><b>⬇️ Download v0.1.8 ZIP</b></a>
+  <a href="https://cnzhm666.github.io/SpecLeaf/?lang=en#/overview"><b>🚀 Live Demo (No Install)</b></a>
+  · <a href="https://github.com/CNZHM666/SpecLeaf/releases/download/v0.1.8/SpecLeaf-extension-v0.1.8.zip"><b>⬇️ Download v0.1.8 ZIP</b></a>
   · <a href="#preview">Preview</a>
   · <a href="#install-on-chrome-or-edge">Install</a>
   · <a href="docs/en/CHANGELOG.md">Changelog</a>
-  · <a href="https://github.com/CNZHM666/ChatAtlas/issues">Feedback</a>
+  · <a href="https://github.com/CNZHM666/SpecLeaf/issues">Feedback</a>
 </p>
 
 <p align="center">
-  <strong>Turn multi-turn AI chats into a living <code>SPEC.md</code> for Vibe Coding — before your decisions sink.</strong><br>
-  <strong>ChatAtlas</strong> is a local-first Chrome / Edge extension beside ChatGPT, DeepSeek, Claude, Gemini, Doubao, Kimi, and Qwen. As your architecture pivots across 30+ turns, it builds one <strong>project wiki with verifiable citations</strong> so you can export Markdown straight to <strong>Cursor</strong>, <strong>Codex</strong>, <strong>Claude Code</strong>, or teammates.
+  30 turns in, 3 architecture pivots later — where did your real decisions go?<br>
+  <strong>SpecLeaf</strong> is a local-first Chrome / Edge extension beside ChatGPT, DeepSeek, Claude, Gemini, Doubao, Kimi, and Qwen. As your discussion evolves, it builds one <strong>project wiki with verifiable citations</strong> so you can export Markdown straight to <strong>Cursor</strong>, <strong>Codex</strong>, <strong>Claude Code</strong>, or teammates.
 </p>
 
 > [!NOTE]
@@ -25,14 +35,14 @@
 
 ## What problem does it solve?
 
-| Pain point in long AI chats | How ChatAtlas handles it |
+| Pain point in long AI chats | How SpecLeaf handles it |
 | :--- | :--- |
 | You pivot architecture (e.g. Electron → Tauri) or change limits at turn 25, leaving stale specs buried across screens | **Incremental diff & review**: extracts new/changed points as Markdown review cards (replace, merge, add, or create a new chapter) and cleans up superseded open questions |
 | Handing a discussed spec to Cursor / Codex / Claude Code means copy-pasting fragments from chat history | **3-mode Markdown export**: switch between **Brief**, **Handoff**, and **Audit** Markdown in one click (copy or download `.md`) without regenerating |
 | Hard to trust an AI summary without knowing whether a line was your decision or an AI suggestion | **Verifiable source citations**: separates **Your Decisions** vs **AI Suggestions** vs **Open Questions**; click any citation to inspect the original quote and surrounding context |
 | Switching AI platforms breaks your working notes and reference files | **Sidebar Files & bidirectional Sticky Notes**: drop/paste files once, drag selected chat text into Sticky Notes, and drag notes or files back into any AI composer |
 
-## Why use ChatAtlas?
+## Why use SpecLeaf?
 
 - **Native sidebar workspace beside your AI chats.** Create projects, generate a first wiki in the background, review incremental updates (replace old paragraphs, target subsections, or create a new chapter inline), read chapters with an in-chapter outline and source markers, and keep **Files** and **Sticky Notes** right next to the chat—separate from formal wiki prose.
 - **Full Workbench for deep review and traceability.** Browse the one-page project **Overview**, filter **Your Decisions** vs **AI Suggestions** in the **Knowledge Ledger**, and inspect every claim side by side with the original conversation message and surrounding context.
@@ -41,7 +51,7 @@
 
 ## Preview
 
-**[🚀 Try the English live demo (No install / No API key)](https://cnzhm666.github.io/ChatAtlas/?lang=en#/overview)** · Explore the project overview, Knowledge Ledger, side-by-side citations, and 3-mode Markdown export.
+**[🚀 Try the English live demo (No install / No API key)](https://cnzhm666.github.io/SpecLeaf/?lang=en#/overview)** · Explore the project overview, Knowledge Ledger, side-by-side citations, and 3-mode Markdown export.
 
 <p align="center">
   <img src="docs/images/project-overview.png" alt="Project overview with one-page chapter cards, confirmed decisions, and open review items" width="920">
@@ -54,7 +64,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/sidecar-project.png" alt="ChatAtlas native sidebar beside ChatGPT with Document, Files, and Sticky Notes tabs" width="920">
+  <img src="docs/images/sidecar-project.png" alt="SpecLeaf native sidebar beside ChatGPT with Document, Files, and Sticky Notes tabs" width="920">
   <br><sub>Native sidebar: Document, Files, and Sticky Notes tabs, writing mode selector, incremental update, and Markdown export</sub>
 </p>
 
@@ -71,7 +81,7 @@
 
 ## Quick start (3 steps)
 
-1. **Start a project.** Open the ChatAtlas side panel on any supported AI site and click **New** (or organize existing conversations from the **Project Workbench**). Configure your own model API in **Settings → AI settings** when ready to generate or update.
+1. **Start a project.** Open the SpecLeaf side panel on any supported AI site and click **New** (or organize existing conversations from the **Project Workbench**). Configure your own model API in **Settings → AI settings** when ready to generate or update.
 2. **Evolve the doc as you chat.** Generate a first wiki in the background; as the conversation grows, review extracted additions and replacements with verbatim quotes before saving (or route items straight into a new chapter).
 3. **Hand off or reuse.** Export **Brief**, **Handoff**, or **Audit** Markdown to **Cursor / Codex / Claude Code** in one click, and drag files or sticky notes directly into any AI composer.
 
@@ -108,13 +118,13 @@ flowchart LR
 
 ## Install on Chrome or Edge
 
-**[⬇️ Download v0.1.8 Alpha (ZIP)](https://github.com/CNZHM666/ChatAtlas/releases/download/v0.1.8/ChatAtlas-extension-v0.1.8.zip)** · [Release notes](https://github.com/CNZHM666/ChatAtlas/releases/tag/v0.1.8)
+**[⬇️ Download v0.1.8 Alpha (ZIP)](https://github.com/CNZHM666/SpecLeaf/releases/download/v0.1.8/SpecLeaf-extension-v0.1.8.zip)** · [Release notes](https://github.com/CNZHM666/SpecLeaf/releases/tag/v0.1.8)
 
 Chrome and Edge share the same ZIP (Edge Add-ons store listing coming soon). Manual install:
 
 1. Download the ZIP and extract it to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. You can open or pin **ChatAtlas** from the browser's Extensions menu.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. You can open or pin **SpecLeaf** from the browser's Extensions menu.
 
 <details>
 <summary>Download & unpack with Claude Code / Codex</summary>
@@ -122,8 +132,8 @@ Chrome and Edge share the same ZIP (Edge Add-ons store listing coming soon). Man
 Paste this prompt into an AI coding agent with terminal access, then load the folder it returns in your browser.
 
 ```text
-Download the ChatAtlas v0.1.8 Alpha extension ZIP from this URL.
-https://github.com/CNZHM666/ChatAtlas/releases/download/v0.1.8/ChatAtlas-extension-v0.1.8.zip
+Download the SpecLeaf v0.1.8 Alpha extension ZIP from this URL.
+https://github.com/CNZHM666/SpecLeaf/releases/download/v0.1.8/SpecLeaf-extension-v0.1.8.zip
 Extract it to a folder I can keep. Verify that the folder directly contains manifest.json, then give me its absolute path and the steps to load it in Chrome or Edge.
 ```
 
@@ -145,4 +155,4 @@ npm run dev     # Start dev mode and load dist-dev/
 
 ## Community & Contributing
 
-Share your workflow, generated wikis, and feedback on [LINUX DO](https://linux.do) or in [GitHub Discussions](https://github.com/CNZHM666/ChatAtlas/discussions). Bug reports, feature ideas, and PRs are all welcome—see [Contributing](docs/en/CONTRIBUTING.md) to get started. If ChatAtlas helps your workflow, consider leaving a ⭐ Star!
+Share your workflow, generated wikis, and feedback on [LINUX DO](https://linux.do) or in [GitHub Discussions](https://github.com/CNZHM666/SpecLeaf/discussions). Bug reports, feature ideas, and PRs are all welcome—see [Contributing](docs/en/CONTRIBUTING.md) to get started. If SpecLeaf helps your workflow, consider leaving a ⭐ Star!

@@ -1,4 +1,4 @@
-name: Deploy ChatAtlas demo
+name: Deploy SpecLeaf demo
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'CNZHM666/ChatAtlas' && github.ref == 'refs/heads/main'
+    if: github.repository == 'CNZHM666/SpecLeaf' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

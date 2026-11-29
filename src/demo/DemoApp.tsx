@@ -25,7 +25,7 @@ import { createProjectReadingCache } from "../shared/project-reading-cache";
 import { architectureChapter, demoProject, type DemoLocale } from "./project";
 
 const SettingsPanel = lazy(() => import("../canvas/components/SettingsPanel").then(module => ({ default: module.SettingsPanel })));
-const repository = "https://github.com/CNZHM666/ChatAtlas";
+const repository = "https://github.com/CNZHM666/SpecLeaf";
 const installUrl = repository + "/releases/tag/v0.1.8";
 
 function readPreference(key: string) {
@@ -163,7 +163,7 @@ function DemoWorkspace() {
     return () => { window.removeEventListener("hashchange", onHash); };
   }, []);
   useEffect(() => {
-    document.title = zh ? "ChatAtlas · 在线演示" : "ChatAtlas · Live demo";
+    document.title = zh ? "SpecLeaf · 在线演示" : "SpecLeaf · Live demo";
   }, [zh]);
   useEffect(() => {
     const base = readingBase.current;
@@ -178,7 +178,7 @@ function DemoWorkspace() {
 
   return <div className={`app-shell demo-shell${isHome ? " is-canvas-view" : ""}`}>
     <header className="topbar">
-      <button type="button" className="brand brand-home" onClick={readHome} aria-label={tr("ChatAtlas 工作台", "ChatAtlas Workbench")}><BrandMark className="brand-mark" /><span>ChatAtlas</span></button>
+      <button type="button" className="brand brand-home" onClick={readHome} aria-label={tr("SpecLeaf 工作台", "SpecLeaf Workbench")}><BrandMark className="brand-mark" /><span>SpecLeaf</span></button>
       <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("只读演示", "Read-only demo")}</span><small>v0.1.8</small></span>
       <div className="topbar-actions demo-actions">
         <a className="demo-link demo-github" href={repository} target="_blank" rel="noreferrer"><Github size={15} aria-hidden="true" /><span>GitHub</span></a>

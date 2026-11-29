@@ -63,7 +63,7 @@ export function MapSidebar({ canvases, activeId, onSelect, onRename, onDelete, d
 
   return (
     <aside className="map-sidebar" aria-label={locale === "zh-CN" ? "工作区导航" : "Workspace navigation"} style={{ "--map-sidebar-width": `${width}px` } as CSSProperties}>
-      <div className="map-sidebar-brand" aria-label="ChatAtlas"><BrandMark className="map-sidebar-brand-mark" /><strong>ChatAtlas</strong></div>
+      <div className="map-sidebar-brand" aria-label="SpecLeaf"><BrandMark className="map-sidebar-brand-mark" /><strong>SpecLeaf</strong></div>
       {canvases.filter((canvas) => canvas.type === "overview").map((canvas) => {
         const active = canvas.id === activeId && !workbenchHistoryActive;
         return <div key={canvas.id} className={`map-item sidebar-home${active ? " active" : ""}`}><button className="map-select" aria-current={active ? "page" : undefined} onClick={() => onSelect(canvas.id)}><House size={15} aria-hidden="true"/><span>{t("workbenchHome")}</span></button></div>;
