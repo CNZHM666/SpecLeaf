@@ -11,6 +11,7 @@
 
 ### November 30, 2026 refresh
 
+- **Gemini conversation reading.** Hide duplicate prompt text and stray speaker headings from older records while retaining the original messages and source locations.
 - **Reviewable Markdown exports.** Choose reference numbers, key quotes and confirmations, or cited conversation excerpts in both the sidebar and Workbench. Handoff defaults to key quotes and confirmations. Repeated statements of the same user decision share one entry with its quote and source.
 - **More complete project summaries.** Preserve confirmed decisions, unresolved choices, original roadmap tables, and reference projects. Source review shows relevant quotes and distinguishes user decisions, AI suggestions, and pasted material.
 - **Sidebar saving and files.** Saving a first document reuses its captured conversation and reads less project history. The sidebar shows saving status immediately. Long filenames are truncated on one line, with the full name available on hover and file actions kept visible.

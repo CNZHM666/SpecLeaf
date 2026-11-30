@@ -20,6 +20,7 @@ import { RelatedProjects } from "./RelatedProjects";
 import { sourceReadingPosition, saveSourceReadingPosition } from "../source-reading-position";
 import { ReaderToolbarProvider, ReaderToolbarSlot } from "./ReaderToolbar";
 import { readerCitations, type ReaderCitation } from "../reader-citations";
+import { readerMessageBodyStart } from "../reader-message-body";
 import { ArrowUp, ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 
 /** Stepping through a chapter's originals without leaving the full Reader. */
@@ -133,7 +134,8 @@ export function OriginalReader({ conversation, conversations, messages, loading,
   }, [rememberQuestion]);
   const selectedQuestion = currentQuestionId ?? (focusId ? questionByMessage.get(focusId) : undefined) ?? readable.find((message) => message.role === "user")?.id;
   const stickyQuestion = stickyQuestionId ? messageById.get(stickyQuestionId) : undefined;
-  const stickyQuestionText = stickyQuestion ? (questionTitles.get(stickyQuestion.id) || stickyQuestion.content.replace(/\s+/gu, " ").trim()) : "";
+  const stickyBodyStart = stickyQuestion ? readerMessageBodyStart(stickyQuestion, conversation.platform) : 0;
+  const stickyQuestionText = stickyQuestion ? ((!stickyBodyStart && questionTitles.get(stickyQuestion.id)) || stickyQuestion.content.slice(stickyBodyStart).replace(/\s+/gu, " ").trim()) : "";
   const activeHit = hits.find(hit => hit.messageId === focusId);
   const toggleSidebar = () => setCollapsed(value => { localStorage.setItem("atlas-conversation-sidebar-collapsed", value ? "0" : "1"); return !value; });
   const returnOutline = () => { setMatchOutline(false); setCollapsed(false); };
@@ -165,7 +167,7 @@ export function OriginalReader({ conversation, conversations, messages, loading,
       {conversation.source===`${conversation.platform}_dom`?<p className="muted">{zh?"网页采集：这里保留的是网页已加载过的消息，可能不包含整段历史。可在原平台加载更早消息后补充。":"Page capture: these are messages loaded on the website; earlier history may be missing. Load earlier messages on the original platform to add them."}</p>:null}
       {nativeNotice ? <p role="status" className="muted">{nativeNotice}</p> : null}
       {loading ? <p role="status">{zh ? "读取正文…" : "Loading discussion…"}</p> : error ? <div role="alert"><p>{zh ? "读取本地正文时出错。" : "Could not load the local discussion."} {error}</p>{onRetry ? <button type="button" onClick={onRetry}>{zh ? "重试" : "Retry"}</button> : null}</div> : readable.length ? <>
-        {targetMessageId && !messageById.has(targetMessageId) ? <p role="status" className="muted">{zh ? "引用位置已变化，可在原文中继续查阅。" : "The cited message has changed. You can continue reading the original discussion."}</p> : null}<QuestionReader key={conversation.id} messages={messages} zh={zh} initialFocused={Boolean(targetMessageId && questionByMessage.has(targetMessageId))} focusMessageId={focusId} searchQuery={searchContext?.query} focusPlacement={searchContext ? "evidence" : "question"} highlightTurn={false} focusExcerpt={activeHit?.excerpt ?? (focusId === targetMessageId ? targetExcerpt : undefined)} focusRange={activeHit?.sourceRange ?? (focusId === targetMessageId ? targetRange : undefined)} focusNonce={focusVersion} selectedQuestionId={selectedQuestion} onQuestionChange={rememberQuestion} citations={citations} onCitation={onOpenChapter ? openCitation : undefined} />
+        {targetMessageId && !messageById.has(targetMessageId) ? <p role="status" className="muted">{zh ? "引用位置已变化，可在原文中继续查阅。" : "The cited message has changed. You can continue reading the original discussion."}</p> : null}<QuestionReader key={conversation.id} messages={messages} platform={conversation.platform} zh={zh} initialFocused={Boolean(targetMessageId && questionByMessage.has(targetMessageId))} focusMessageId={focusId} searchQuery={searchContext?.query} focusPlacement={searchContext ? "evidence" : "question"} highlightTurn={false} focusExcerpt={activeHit?.excerpt ?? (focusId === targetMessageId ? targetExcerpt : undefined)} focusRange={activeHit?.sourceRange ?? (focusId === targetMessageId ? targetRange : undefined)} focusNonce={focusVersion} selectedQuestionId={selectedQuestion} onQuestionChange={rememberQuestion} citations={citations} onCitation={onOpenChapter ? openCitation : undefined} />
       </> : <div><p>{zh ? "本地正文尚未就绪，请同步后重试。" : "Local text is not ready. Sync and retry."}</p>{emptyContent}{onOrganize ? <button type="button" onClick={onOrganize}>{zh ? "去工作台同步" : "Sync on Workbench"}</button> : onRetry ? <button type="button" onClick={onRetry}>{zh ? "重新读取" : "Reload"}</button> : null}</div>}
     </main>
     {evidenceSteps ? <nav className="reader-evidence-steps" aria-label={zh ? "依据导航" : "Evidence navigation"}>

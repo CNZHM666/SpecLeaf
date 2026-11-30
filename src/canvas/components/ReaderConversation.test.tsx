@@ -7,6 +7,37 @@ const message = (index: number, content: string): ConversationMessage => ({
   id: `message-${index}`, conversationId: "conversation", messageIndex: index, role: "assistant", content, preview: content.slice(0, 20), contentHash: String(index), createdAt: 1, updatedAt: 1,
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it("omits Gemini's duplicated speaker headings and keeps the remaining original source offsets", async () => {
+  const question = "能导入桌面版对话吗？";
+  const questionContent = `###### **你说** ${question}\n\n${question}`;
+  const answerContent = "###### Gemini 说\n\n可以导入本地对话。";
+  const start = questionContent.lastIndexOf(question);
+  const user = { ...message(0, questionContent), role: "user" as const };
+  const onCopy = vi.fn();
+  const { container } = render(<ReaderConversation messages={[user, message(1, answerContent)]} platform="gemini" zh
+    focusMessageId={user.id} focusRange={{ start, end: start + question.length, part: "content", excerpt: question }} onCopy={onCopy}/>);
+  expect(screen.getAllByText(question)).toHaveLength(1);
+  expect(screen.queryByText(/你说|Gemini 说/u)).not.toBeInTheDocument();
+  expect(screen.getByText("可以导入本地对话。")).toBeVisible();
+  const shownQuestion = screen.getByText(question);
+  expect(shownQuestion).toHaveAttribute("data-reader-source-start", String(start));
+  await waitFor(() => expect(container.querySelector(".reader-evidence-target")).toBe(shownQuestion));
+  fireEvent.click(screen.getAllByRole("button", { name: "复制并附来源" })[0]);
+  expect(onCopy).toHaveBeenCalledWith(user);
+});
+
+it("preserves distinct Gemini text, fenced examples, and the same markup in other platforms", () => {
+  const question = { ...message(0, "###### 你说 第一部分\n\n第二部分"), role: "user" as const, conversationId: "gemini:fixture" };
+  const reply = { ...message(1, "###### Gemini 说了什么？\n\n```text\nGemini 说\n```"), conversationId: question.conversationId };
+  const other = { ...message(2, "###### Gemini 说\n\n引用 Gemini 的说明。"), conversationId: "claude:fixture" };
+  render(<ReaderConversation messages={[question, reply, other]} zh />);
+  expect(screen.getByText("你说 第一部分")).toBeVisible();
+  expect(screen.getByText("第二部分")).toBeVisible();
+  expect(screen.getByText("Gemini 说了什么？")).toBeVisible();
+  expect(screen.getAllByText("Gemini 说")).toHaveLength(2);
+});
+
 it("keeps tool processes out of the reading body without removing user code or final explanations", () => {
   const command = { ...message(1, 'bash -lc python internal-command'), contentKind: "tool" as const };
   const { container } = render(<ReaderConversation messages={[{ ...message(0, "```bash\nbash -lc ls\n```"), role: "user" }, command, message(2, '说明\n\n{"path":"/files/read","args":{}}\n\n结论')]} zh />);
