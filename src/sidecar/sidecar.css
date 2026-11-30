@@ -1424,14 +1424,6 @@ html,body,#root { height:100%; margin:0; }
   font-weight: 640;
   color: var(--text);
 }
-.native-export-tray-head small {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 11%, var(--surface-solid));
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 560;
-}
 .native-projects .native-export-close {
   margin-inline-start: auto;
   width: 24px;
@@ -1474,8 +1466,26 @@ html,body,#root { height:100%; margin:0; }
   line-height: 1.5;
   color: var(--muted);
 }
+.native-export-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.native-export-source > label {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 560;
+}
+.native-export-source .native-select select {
+  width: 100%;
+  min-height: 30px;
+  padding-inline: 8px 26px;
+  border-color: var(--border);
+  background: var(--surface-solid);
+}
 .native-export-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;

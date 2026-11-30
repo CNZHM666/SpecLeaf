@@ -6,7 +6,7 @@ import { knowledgeScopesAgree, knowledgeTerms } from "../shared/knowledge-subjec
 import { replaceParagraph } from "../shared/wiki-body-text";
 import { stageWord } from "./wiki-draft-checks";
 import { wikiUserChooses } from "../shared/wiki-user-choice";
-import { assistantRequest, DECIDING_KINDS, personalDirection, STATE_KINDS, wikiExploratoryIntent, type WikiKnowledgeUnit, type WikiKnowledgeOrganization, type WikiKnowledgeLedger, type WikiUnitStatus, type WikiDraftChapter, type WikiBaselineItem } from "../shared/wiki-knowledge";
+import { assistantRequest, DECIDING_KINDS, personalDirection, STATE_KINDS, wikiExploratoryIntent, type WikiKnowledgeUnit, type WikiKnowledgeOrganization, type WikiTopicChain, type WikiKnowledgeLedger, type WikiUnitStatus, type WikiDraftChapter, type WikiBaselineItem } from "../shared/wiki-knowledge";
 import { wikiDiscussionOrder, wikiSaidLater } from "../shared/wiki-sources";
 import { UNDECIDED, wikiMeasure } from "../shared/wiki-section-status";
 import { wikiSaidInQuote } from "../shared/wiki-said-in-quote";
@@ -48,6 +48,22 @@ export function wikiUnitDecisionOrigin(unit: WikiKnowledgeUnit): "user_message" 
   }
 }
 const decides = (unit: WikiKnowledgeUnit) => Boolean(wikiUnitDecisionOrigin(unit));
+
+/** A confirmed choice and compatible restatements do not make a new choice. */
+export function wikiTopicChoiceSettled(
+  topic: Pick<WikiTopicChain, "current" | "earlier">, byId: ReadonlyMap<string, WikiKnowledgeUnit>, decisions: WikiKnowledgeLedger["decisions"],
+): boolean {
+  const ids = [...new Set([...topic.current, ...topic.earlier])];
+  if (ids.some(id => decisions?.[id]?.verdict === "open")) return false;
+  const current = topic.current.flatMap(id => decisions?.[id]?.verdict === "rejected" ? [] : byId.get(id) ?? []);
+  const settled = ids.flatMap(id => {
+    const unit = byId.get(id);
+    return unit && !unit.about && !unit.evidence.pasted && decisions?.[id]?.verdict !== "rejected"
+      && (decisions?.[id]?.verdict === "confirmed" || decides(unit)) ? [unit] : [];
+  });
+  return settled.length > 0 && !current.some(unit => settled.some(confirmed => confirmed !== unit
+    && (exclusiveWikiVersions(confirmed, unit) || exclusiveWikiVersions(unit, confirmed))));
+}
 
 /** A unit's status from its own adoption and the checked relations. */
 export function wikiUnitStatuses(units: WikiKnowledgeUnit[], organization: Pick<WikiKnowledgeOrganization, "relations"> & Partial<Pick<WikiKnowledgeOrganization, "topics">>, decisions: WikiKnowledgeLedger["decisions"] = {}) {

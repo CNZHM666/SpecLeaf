@@ -17,6 +17,7 @@ import { wikiSaidLater } from "../shared/wiki-sources";
 import { answeredTogether, explicitExclusions, withUserQuestionsAsked } from "./wiki-user-questions";
 import { knowledgeOwner, knowledgeScopesAgree } from "../shared/knowledge-subject";
 import { wikiDecidedTopics } from "../shared/wiki-decided-topics";
+import { wikiTopicChoiceSettled } from "./wiki-knowledge-state";
 import { withReferenceOwnership } from "./wiki-reference-ownership";
 import { wikiArbitrationStatuses, wikiDecisionConflicts } from "./wiki-decision-arbitration";
 
@@ -148,7 +149,7 @@ export function resolveWikiReading(stored: WikiKnowledgeLedger) {
     const topics=wikiDecidedTopics(organization.topics,source.decisions).flatMap(topic=>{
       const earlier=topic.earlier.filter(id=>statuses.get(id)==="history");
       const current=topic.current.filter(id=>statuses.get(id)!=="history");
-      return current.length&&current.length+earlier.length>=2?[{...topic,earlier,current,open:topic.open&&current.length>1}]:[];
+      return current.length&&current.length+earlier.length>=2?[{...topic,earlier,current,open:topic.open&&current.length>1&&!wikiTopicChoiceSettled(topic,known,source.decisions)}]:[];
     });
     organization={...organization,topics};
   }

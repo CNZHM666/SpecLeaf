@@ -193,6 +193,7 @@ it("uses the workbench writer for an empty project and keeps the first document 
   expect(within(review).queryByText(/^出处\s*\d*$/u)).not.toBeInTheDocument();
   expect((await db.get("focusSessions", project.id))?.sections).toEqual([]);
   fireEvent.click(saveFirst);
+  expect(screen.getByRole("button", { name: "正在保存…" })).toBeDisabled();
   const savedNotice = await screen.findByText("已保存首版文档。", undefined, { timeout: 8000 });
   expect(savedNotice).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "关闭提示" }));
@@ -529,6 +530,44 @@ it("keeps files and sticky notes beside the document without writing them into t
   expect((await (await getDatabase()).get("focusSessions", project.id))?.sections).toEqual([]);
 });
 
+it("applies conversation source choices to both sidebar download and copy", async () => {
+  vi.stubGlobal("chrome", { runtime: { sendMessage: vi.fn() } });
+  const project = projectSession();
+  const source = project.evidence[0], quote = "扩展先不做我们就做desktop", decision = "项目将开发桌面端应用，不开发浏览器扩展。";
+  source.excerpt = quote;
+  project.sourceRoles = { [source.conversationId]: { [source.messageId]: "user" } };
+  project.sidecarWritingMode = "handoff";
+  project.sections[0] = { ...project.sections[0], body: decision, claims: [{ text: decision, quote, evidenceIds: [source.id], holder: "decided", verification: "supported" }] };
+  await (await getDatabase()).put("focusSessions", project);
+  render(<NativeProjects zh onToggleLanguage={vi.fn()} conversationId="" conversationTitle="" canInsert={false} platformLabel=""/>);
+  fireEvent.click(await screen.findByRole("button", { name: project.title }));
+  const open = () => {
+    fireEvent.click(screen.getByRole("button", { name: "导出 Markdown" }));
+    return screen.getByRole("region", { name: "导出 Markdown" });
+  };
+  const tray = open();
+  const sources = within(tray).getByRole("combobox", { name: "对话来源" });
+  expect(sources).toHaveValue("key");
+  fireEvent.click(within(tray).getByRole("button", { name: "下载 .md" }));
+  await waitFor(() => expect(downloadFile).toHaveBeenCalledWith(expect.stringContaining(`> ${quote}`), `${project.title}.md`, "text/markdown;charset=utf-8"));
+
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  try {
+    const reopened = open();
+    fireEvent.change(within(reopened).getByRole("combobox", { name: "对话来源" }), { target: { value: "locators" } });
+    fireEvent.click(within(reopened).getByRole("button", { name: "复制 Markdown" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+    expect(writeText.mock.calls[0][0]).toContain(decision);
+    expect(writeText.mock.calls[0][0]).not.toContain("## 关键证据");
+    expect(writeText.mock.calls[0][0]).not.toContain(quote);
+  } finally {
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else Reflect.deleteProperty(navigator, "clipboard");
+  }
+});
+
 it("switches three export presets, copies Markdown, renders chapter outline, and shows live delta notice", async () => {
   vi.stubGlobal("chrome", { runtime: { sendMessage: vi.fn() } });
   const db = await getDatabase();
@@ -555,8 +594,10 @@ it("switches three export presets, copies Markdown, renders chapter outline, and
   fireEvent.click(screen.getByRole("button", { name: "导出 Markdown" }));
   const tray = screen.getByRole("region", { name: "导出 Markdown" });
   expect(within(tray).getByRole("button", { name: "开发" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(tray).getByRole("combobox", { name: "对话来源" })).toHaveValue("key");
   fireEvent.click(within(tray).getByRole("button", { name: "精简" }));
   expect(within(tray).getByRole("button", { name: "精简" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(tray).queryByRole("combobox", { name: "对话来源" })).not.toBeInTheDocument();
 
   const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
   const writeText = vi.fn().mockResolvedValue(undefined);

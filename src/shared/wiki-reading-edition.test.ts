@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { FocusSection } from "./focus-session";
 import type { WikiClaim } from "./wiki-claims";
 import { wikiChapterEdition } from "./wiki-reading-edition";
-import { wikiEditorialCleanup, withoutSettledOpeningQuestions, withoutWikiAuditWarnings } from "./wiki-editorial-cleanup";
+import { wikiEditorialCleanup, wikiProposalWording, withoutSettledOpeningQuestions, withoutWikiAuditWarnings } from "./wiki-editorial-cleanup";
 import { wikiStateGraphs, wikiStateGraphMarkdown } from "./wiki-state-graph";
 
 const claim=(text:string,holder:WikiClaim["holder"]="decided"):WikiClaim=>({
@@ -27,6 +27,16 @@ it("removes an empty heading and old warnings while preserving source code",()=>
   expect(withoutWikiAuditWarnings(body,false,true)).not.toContain("未独立核验");
   expect(withoutWikiAuditWarnings(body,false,true)).not.toContain("版本未定");
   expect(withoutWikiAuditWarnings(body,true,true)).toContain("未独立核验");
+});
+
+it("preserves negated adoption and repairs a previously exported wording error",()=>{
+  const text="Local-first 尚未被确认为项目最终采用的决策。另一处已确认使用缓存。";
+  const proposal=claim(text,"ai");
+  expect(wikiEditorialCleanup(chapter(text,[proposal]),new Map(),new Map(),true).body)
+    .toContain("Local-first 尚未被确认为项目最终采用的决策。");
+  const legacy="关于底层存储，Local-first 仍是讨论建议，尚未被讨论建议采用项目最终采用的决策。";
+  expect(wikiProposalWording(legacy)).toBe("关于底层存储，Local-first 仍是讨论建议，尚未确定采用。");
+  expect(wikiProposalWording("```text\n"+legacy+"\n```")).toContain(legacy);
 });
 
 it("reconciles an opening only when all of its named decisions were answered", () => {

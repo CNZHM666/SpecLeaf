@@ -1,7 +1,7 @@
 import { valuesDifferSaid } from "../shared/wiki-values-differ";
 import { wikiQuantityConflicts } from "../shared/wiki-quantities";
-import { knowledgeTerms } from "../shared/knowledge-subject";
-import { wikiUnitDetails, type WikiKnowledgeUnit } from "../shared/wiki-knowledge";
+import { knowledgeScopesAgree, knowledgeTerms } from "../shared/knowledge-subject";
+import { aboutNameKey, droppedWikiConditions, statementsConflict, wikiUnitDetails, type WikiKnowledgeUnit } from "../shared/wiki-knowledge";
 import { sourceScopeConflict } from "./wiki-source-scope";
 
 const digits = (text: string) => text.replace(/^[ \t]*(?:[-*+]\s+)?\d{1,2}[.)、]\s*/gmu, "");
@@ -123,6 +123,25 @@ export function claimSupported(said: string, units: WikiKnowledgeUnit[]): boolea
   return !wikiQuantityConflicts(text, known).length && numbers(text).every(number => knownNumbers.has(number) || lent(number, false)
     || number === "1" && !/(?<!\d)1(?!\d)/u.test(text) && sourcedSingularOutput(text, relevant))
     && ranges(text).every(range => known.some(source => ranges(source).includes(range)) || lent(range, true));
+}
+
+/** Prefer an original for a copied assertion only when it independently supports that assertion. */
+export function originalWikiClaimUnit(text: string, cited: readonly WikiKnowledgeUnit[], candidates: readonly WikiKnowledgeUnit[]) {
+  if (!cited.length || cited.some(unit => !unit.evidence.pasted || unit.relation)) return;
+  const terms = bareTerms(text);
+  if (terms.size < 3) return;
+  const owner = (unit: WikiKnowledgeUnit) => unit.about ? aboutNameKey(unit.about.name) : "";
+  if (new Set(cited.map(owner)).size !== 1) return;
+  const matches = candidates.flatMap(unit => {
+    if (unit.evidence.pasted || owner(unit) !== owner(cited[0]) || !knowledgeScopesAgree(unit.statement, text)
+      || statementsConflict(unit.statement, text) || !claimSupported(text, [unit]) || droppedWikiConditions(unit, text).length) return [];
+    const supported = bareTerms(unit.evidence.quote);
+    const common = [...terms].filter(term => supported.has(term)).length;
+    return common >= 3 && common / terms.size >= .76 ? [{ unit, common }] : [];
+  }).sort((a, b) => b.common - a.common);
+  const [first, second] = matches;
+  if (!first || second && first.common === second.common && first.unit.evidence.messageId !== second.unit.evidence.messageId) return;
+  return first.unit;
 }
 
 /** A table row: supported whole, or cell by cell where every cell giving a value is: a row joining two points

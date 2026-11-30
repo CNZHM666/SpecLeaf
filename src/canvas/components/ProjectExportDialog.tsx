@@ -11,7 +11,7 @@ import {wikiReadingFormat} from "../../shared/wiki-reading-format";
 import {wikiQualityCsvMetrics} from "../../shared/wiki-quality-metrics";
 import {downloadFile as save} from "../../export/download-file";
 
-import { defaultProjectExportPreset, PROJECT_EXPORT_PRESETS, projectExportSelection } from "../../export/project-export-presets";
+import { defaultProjectExportPreset, PROJECT_EXPORT_PRESETS, PROJECT_EXPORT_SOURCE_OPTIONS, projectExportSelection } from "../../export/project-export-presets";
 import { wikiExportEdition, type WikiEdition } from "../../shared/wiki-reading-edition";
 
 export function ProjectExportDialog({session,zh,onClose}:{session:FocusSession;zh:boolean;onClose:()=>void}){
@@ -26,15 +26,12 @@ export function ProjectExportDialog({session,zh,onClose}:{session:FocusSession;z
  const activePreset=wikiExportEdition(selection.preset);
  const briefMarkdown = format === "md" && activePreset === "brief";
  const activePresetMeta = PROJECT_EXPORT_PRESETS.find(item => item.id === activePreset);
+ const sourceOption=PROJECT_EXPORT_SOURCE_OPTIONS.find(option=>option.id===selection.sourceMode)??PROJECT_EXPORT_SOURCE_OPTIONS[0];
  const sourceDescription=briefMarkdown
   ? l("精简 Markdown 不附带引用编号与原文片段，导出最干净的正文。","Brief Markdown omits citations and source excerpts for the cleanest copy.")
-  : {
-   locators:l("保留引用编号，方便回到原对话查找。","Keep reference numbers for looking up the original conversation."),
-   key:evidenceCount
+  : sourceOption.id!=="key"?sourceOption.summary[zh?"zh":"en"]:evidenceCount
     ?l(`附上 ${evidenceCount} 条重点记录，包括相关原话、确认结果或引用编号。`,`Includes ${evidenceCount} key records with quotes, confirmations, or reference numbers.`)
-    :l("所选章节暂无可附的重点记录。","No key records are available for the selected chapters."),
-   excerpts:l("附上所选章节引用的对话片段，方便逐条核对。","Include the conversation excerpts cited in the selected chapters."),
-  }[selection.sourceMode??"locators"];
+    :l("所选章节暂无可附的重点记录。","No key records are available for the selected chapters.");
  const applyPreset=(preset:WikiEdition)=>setSelection(previous=>projectExportSelection(session,preset,{previous,wikiIds:pages.map(page=>page.id),hasReferences}));
  const legacyMatters=projectMatters(session).length,legacyHistory=evolutionRecords(session).filter(record=>!record.hidden).length;
  const [chaptersOpen,setChaptersOpen]=useState(false);
@@ -131,9 +128,7 @@ export function ProjectExportDialog({session,zh,onClose}:{session:FocusSession;z
     <div className="project-export-source">
      <label className="project-export-format">{l("对话来源","Conversation sources")}<span className="project-export-select">
       <select value={selection.sourceMode} disabled={!parts||briefMarkdown} aria-describedby="project-export-source-description" onChange={event=>setSelection({...selection,sourceMode:event.target.value as ProjectSourceMode})}>
-       <option value="locators">{l("只保留引用编号","Reference numbers only")}</option>
-       <option value="key">{l("附重点原话和确认","Key quotes & decisions")}</option>
-       <option value="excerpts">{l("附章节引用的原话","Cited chapter excerpts")}</option>
+       {PROJECT_EXPORT_SOURCE_OPTIONS.map(option=><option key={option.id} value={option.id}>{option.label[zh?"zh":"en"]}</option>)}
       </select>
       <ChevronDown size={14} aria-hidden="true"/>
      </span></label>

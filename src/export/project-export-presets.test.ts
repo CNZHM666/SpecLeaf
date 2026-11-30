@@ -21,6 +21,7 @@ it("shares preset defaults while preserving selected chapters and explicit archi
   const previous = {...archive,matters:true,history:true};
   expect(projectExportSelection(session,"archive",{previous,hasReferences:false})).toMatchObject({matters:true,history:true,referenceAppendix:"omit"});
   for(const preset of ["brief","handoff"] as const) expect(projectExportSelection(session,preset,{previous})).toMatchObject({
-    preset,wikiIds:["database"],sourceMode:"locators",referenceAppendix:"omit",matters:false,history:false,
+    preset,wikiIds:["database"],sourceMode:preset==="handoff"?"key":"locators",referenceAppendix:"omit",matters:false,history:false,
   });
+  expect(projectExportSelection(session,"handoff",{sourceMode:"locators"}).sourceMode).toBe("locators");
 });

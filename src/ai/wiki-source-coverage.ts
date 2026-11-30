@@ -3,7 +3,7 @@ import { aboutNameKey, statesCore, statementsConflict, wikiBlockedUnitIds, wikiR
 import { wikiDocumentBlocks } from "../shared/wiki-document-blocks";
 import { wikiExampleDisplayKey, wikiExampleKey, wikiExampleStage, wikiExampleStanding } from "../shared/wiki-example-identity";
 import { wikiOverviewSignature } from "../shared/wiki-overview";
-import { isRequiredWikiSourceBlock, sourceBlockSupportsRows, wikiSourceBlockCaption, wikiSourceBlockMarkdown, wikiSourceExampleScope, wikiSourceTableRole } from "../shared/wiki-source-code";
+import { isRequiredWikiSourceBlock, sourceBlockSupportsRows, wikiSourceBlockCaption, wikiSourceBlockMarkdown, wikiSourceExampleScope, wikiSourceTableRole, wikiRoadmapTableStages } from "../shared/wiki-source-code";
 import type { resolveWikiReading } from "./wiki-knowledge-reading";
 import { wikiUnitChapterHomes } from "../shared/wiki-chapter-links";
 import { wikiSourceBackedStageOrder } from "./wiki-unit-fidelity";
@@ -12,6 +12,7 @@ import { wikiIsDocumentReviewTable } from "../shared/wiki-editorial-cleanup";
 import { wikiSourceLabel } from "../shared/source-quote-text";
 import { wikiTableCells, wikiTableKey } from "../shared/wiki-table-source";
 import { projectWikiStorageComparisons } from "./wiki-storage-comparison";
+import { wikiStageLabels } from "../shared/wiki-roadmap-scope";
 
 export function recordedWikiOrderUnits(reading:Pick<ReturnType<typeof resolveWikiReading>,"organization"|"units"|"statuses">) {
   const homes=wikiUnitChapterHomes(reading.organization);
@@ -70,8 +71,31 @@ export function planRequiredWikiSourceBlocks(ledger: WikiKnowledgeLedger, units:
     if (!list.some(home => home.chapterId === chapter.id && home.subtopic === topic.title)) list.push({ chapterId: chapter.id, subtopic: topic.title });
     homes.set(id, list);
   }
-  const requirements = new Map<string, RequiredBlock>();
+  // The captured table and its carrying sentence have separate evidence.
+  // A rejected paraphrase of an unrelated rule must not erase the roadmap table.
+  const messageKey = (unit: WikiKnowledgeUnit) => JSON.stringify([unit.evidence.conversationId, unit.evidence.messageId]);
+  const tables = new Map<string, Map<string, { code: NonNullable<WikiKnowledgeUnit["evidence"]["code"]>; labels: string[] }>>();
+  const stageKey = (label: string) => label.toLowerCase().replace(/\s+/gu, "");
   for (const unit of units) {
+    const code = unit.evidence.code;
+    if (!code || unit.about || unit.evidence.pasted || unit.adoption.status === "rejected" || ledger.decisions?.[unit.id]?.verdict === "rejected") continue;
+    const labels = wikiRoadmapTableStages(code).map(stageKey);
+    if (!labels.length) continue;
+    const key = messageKey(unit), byText = tables.get(key) ?? new Map();
+    byText.set(code.text.trim(), { code, labels });
+    tables.set(key, byText);
+  }
+  const adapted = units.map(unit => {
+    if (ledger.writingMode !== "handoff" || unit.about || unit.evidence.pasted || blocked.has(unit.id) || !homes.has(unit.id)
+      || !/(?:路线图|里程碑|开发计划|开发阶段)|\b(?:roadmap|milestone|development plan)\b/iu.test(unit.subject)) return unit;
+    const stages = wikiStageLabels(unit.statement).map(stageKey);
+    const matches = [...tables.get(messageKey(unit))?.values() ?? []].filter(table => stages.some(stage => table.labels.includes(stage)));
+    if (matches.length !== 1 || unit.evidence.code) return unit;
+    const code = matches[0].code;
+    return { ...unit, evidence: { ...unit.evidence, quote: code.text.trim(), code } };
+  });
+  const requirements = new Map<string, RequiredBlock>();
+  for (const unit of adapted) {
     const code = unit.evidence.code, locations = homes.get(unit.id), status = statuses.get(unit.id);
     if (!code || code.language === "table" && wikiIsDocumentReviewTable(code.text) || !locations?.length || !status || status === "history" || unit.adoption.status === "rejected" || blocked.has(unit.id)
       || ledger.decisions?.[unit.id]?.verdict === "rejected" || unit.about && excluded.has(aboutNameKey(unit.about.name))) continue;

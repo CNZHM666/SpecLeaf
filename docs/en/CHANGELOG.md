@@ -9,6 +9,12 @@
 
 ## 0.1.8 — Alpha
 
+### November 30, 2026 refresh
+
+- **Reviewable Markdown exports.** Choose reference numbers, key quotes and confirmations, or cited conversation excerpts in both the sidebar and Workbench. Handoff defaults to key quotes and confirmations. Repeated statements of the same user decision share one entry with its quote and source.
+- **More complete project summaries.** Preserve confirmed decisions, unresolved choices, original roadmap tables, and reference projects. Source review shows relevant quotes and distinguishes user decisions, AI suggestions, and pasted material.
+- **Sidebar saving and files.** Saving a first document reuses its captured conversation and reads less project history. The sidebar shows saving status immediately. Long filenames are truncated on one line, with the full name available on hover and file actions kept visible.
+
 - **Three Markdown export modes across Workbench and Sidebar**: Shared **Brief**, **Handoff**, and **Audit** presets with one-click copy or `.md` download; automatically prunes orphan locators, merges split ordered lists, deduplicates overlapping tables, and hoists uniform decided badges.
 - **Upgraded native sidebar workspace**: Every project now provides **Document / Files / Sticky Notes** tabs; supports dropping, pasting, and auto-saving chat file uploads (including Office docs, archives, and code files); adds in-chapter outline navigation, reading progress, refined narrow-column typography, and real-time version sync with the Workbench.
 - **Platform-adaptive launchers and sync resilience**: Adapted sidebar trigger styling per AI platform (ChatGPT, Claude, Gemini, DeepSeek, Doubao, Kimi, Qwen), redesigned background sync status feedback, and fixed long-conversation sync timeouts (`signal timed out`).

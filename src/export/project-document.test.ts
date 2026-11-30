@@ -1,4 +1,7 @@
 import {markdownHeadingSlug} from "./portable-markdown";
+import {wikiIsDocumentReviewTable,wikiIsProjectAside} from "../shared/wiki-editorial-cleanup";
+import {withoutBorrowedReferenceSubject} from "../ai/wiki-fragments";
+import {originalWikiClaimUnit} from "../ai/wiki-claim-support";
 import {expect,it} from "vitest";
 import {figureClauses,numberedLearningChapter,projectDocument,projectLedgerFile,withoutLeadRepeats,type ProjectExportSelection} from "./project-document";
 import {contextKnowledge} from "../test/context-fixture";
@@ -7,6 +10,7 @@ import {withDecision} from "../ai/wiki-key-decisions";
 import type {WikiKnowledgeLedger,WikiKnowledgeUnit} from "../shared/wiki-knowledge";
 import {wikiOverviewSignature} from "../shared/wiki-overview";
 import {numberedWikiReferences} from "./wiki-numbered-references";
+import {projectKeyEvidence} from "./project-key-evidence";
 import {formatProjectMarkdown,projectQuickBrief} from "./project-quick-brief";
 
 const selection:ProjectExportSelection={overview:false,wikiIds:["database"],matters:false,history:false,sources:false};
@@ -174,6 +178,77 @@ it("identifies a matching ledger and reports source-read failures separately fro
  expect(md).toMatch(/读取批次失败\*\* · #4/u);
 });
 
+it("names coverage gaps in development-spec Markdown without publishing blocked assertions",()=>{
+ const session=contextKnowledge().session, page=session.sections[0], source=session.evidence[0];
+ const reference=(name:string):WikiKnowledgeUnit=>({id:name,subject:name,statement:`${name} 的内部细节。`,kind:"fact",details:[],
+  about:{name,role:"reference"},delivery:"unknown",adoption:{status:"unknown"},evidence:{
+   evidenceId:source.id,conversationId:source.conversationId,messageId:source.messageId,messageIndex:0,role:"assistant",pasted:false,quote:"来源片段",
+  }});
+ const [studyDash,omitted,unwritten,excluded]=["StudyDash","StudyHub","Nūs Desktop","ExcludedTool"].map(reference);
+ const fidelityResults=Object.fromEntries([studyDash,excluded].map(unit=>[unit.id,{version:10,signature:"old",blocked:true as const}]));
+ session.wikiKnowledge={version:1,status:"partial",generatedAt:1,materials:1,documentType:"project",writingMode:"handoff",
+  scopeAnswers:{excludedtool:"exclude"},
+  batches:[{sourceIds:[source.id],units:[studyDash,omitted,unwritten,excluded],status:"ok",rejected:{},fidelityResults}],
+  draft:{version:1,generatedAt:1,status:"complete",report:{},chapters:[],coverageGaps:[
+   {unitId:omitted.id,chapterId:page.id,reason:"not_selected"},
+   {unitId:unwritten.id,chapterId:page.id,reason:"unwritten"},
+  ]},
+ };
+ const whole=projectDocument(session,{...selection,wikiIds:session.sections.map(section=>section.id)},"md").text;
+ expect(whole).toContain("证据待核对 · StudyDash");
+ expect(whole).toContain("[查看条目](#wiki-pending-evidence)");
+ expect(whole).toContain('<a id="wiki-pending-evidence"></a>');
+ expect(whole).toContain("保存的摘录未通过来源核对。 · AI · 第 1 条消息");
+ expect(whole).toContain("本版未选入 · StudyHub");
+ expect(whole).toContain("已选入，正文待补 · Nūs Desktop");
+ expect(whole).not.toMatch(/内部细节|ExcludedTool/u);
+ const chapter=projectDocument(session,{...selection,wikiIds:[page.id]},"md").text;
+ expect(chapter).toContain("本版未选入 · StudyHub");
+ expect(chapter).not.toContain("StudyDash");
+});
+
+it("keeps decimal ratings for a previous export out while preserving project comparisons",()=>{
+ const rating="| 评价维度 | 得分 | 评价 |\n|---|---:|---|\n| 信息完整度 | 8.5 | 核心内容保留 |\n| 结构组织 | 9.0 | 清晰 |\n| 决策识别 | 8.0 | 有区分 |\n| 来源追溯 | 8.5 | 保留消息定位 |";
+ const comparison="| 评价维度 | 得分 | 评价 |\n|---|---:|---|\n| 功耗 | 8.5 | 低 |\n| 内存 | 9.0 | 足够 |\n| 启动速度 | 8.0 | 稳定 |";
+ expect(wikiIsDocumentReviewTable(rating)).toBe(true);
+ expect(wikiIsDocumentReviewTable(comparison)).toBe(false);
+ const session=contextKnowledge().session,page=session.sections[0], source=session.evidence[0];
+ const statement="AI 对总结文档的评价得分为 8.3/10。";
+ const unit:WikiKnowledgeUnit={id:"rating",subject:"文档质量评估",kind:"report",delivery:"unknown",adoption:{status:"unknown"},details:[],
+  statement,evidence:{evidenceId:source.id,conversationId:source.conversationId,messageId:source.messageId,messageIndex:9,
+    role:"assistant",pasted:false,quote:"这份 MD 的质量相当不错，给它 8.3/10。"}};
+ expect(wikiIsProjectAside(unit)).toBe(true);
+ expect(wikiIsProjectAside({...unit,subject:"待决问题",statement:"首个接入的平台仍待确认。"})).toBe(false);
+ page.body=["### 文档质量评估",statement,rating,"### 设备实测",comparison].join("\n\n");
+ page.claims=[{text:statement,quote:unit.evidence.quote,evidenceIds:[source.id],unitIds:[unit.id],holder:"ai"}];
+ session.wikiKnowledge={version:1,generatedAt:1,status:"complete",documentType:"project",writingMode:"handoff",materials:1,
+  batches:[{sourceIds:[source.id],status:"ok",units:[unit],rejected:{}}]};
+ const markdown=projectDocument(session,{...selection,wikiIds:[page.id]},"md").text;
+ expect(markdown).not.toMatch(/8\.3\/10|信息完整度|文档质量评估/u);
+ expect(markdown).toContain("启动速度");
+});
+
+it("prefers truly supporting originals over copied wording and rejects header-only receipts",()=>{
+ const quote="建议 Electron。使用统一的 Chromium 环境对接多个网页平台。";
+ const original:WikiKnowledgeUnit={id:"orig",subject:"技术选型",kind:"plan",adoption:{status:"proposal"},delivery:"unknown",details:[],
+  statement:"建议用 Electron，通过统一的 Chromium 环境对接多个网页平台。",
+  evidence:{evidenceId:"e",conversationId:"c",messageId:"source",messageIndex:4,role:"assistant",pasted:false,quote}};
+ const copied:WikiKnowledgeUnit={...original,id:"copy",evidence:{...original.evidence,messageId:"old-export",role:"user",pasted:true}};
+ expect(originalWikiClaimUnit("使用统一的 Chromium 环境对接多个网页平台。",[copied],[original])?.id).toBe("orig");
+ expect(originalWikiClaimUnit("使用统一的 Chromium 环境对接多个网页平台。",[copied],[{...original,evidence:{...original.evidence,quote:"| 技术 | 优点 | 缺点 |"}}])).toBeUndefined();
+ expect(originalWikiClaimUnit("使用统一的 Chromium 环境对接每个平台的开放 API。",[copied],[original])).toBeUndefined();
+});
+
+it("removes an unrelated reference prefix while keeping the cited project rule",()=>{
+ const unit:WikiKnowledgeUnit={id:"sports",subject:"运动世界校园接入",kind:"constraint",delivery:"unknown",adoption:{status:"unknown"},details:[],
+  statement:"只接入授权的真实运动数据，不把伪造运动记录作为产品功能。",evidence:{evidenceId:"e",conversationId:"c",
+   messageId:"m",messageIndex:7,role:"assistant",pasted:false,quote:"只接入授权的真实运动数据。",section:"Nūs Desktop —— AI 学期规划器"}};
+ const text="针对 AI 学期规划器（Nūs Desktop）的功能边界，目前提议只接入授权的真实运动数据，不把伪造运动记录作为产品功能。";
+ expect(withoutBorrowedReferenceSubject(text,[unit],["Nūs Desktop"]))
+  .toBe("目前提议只接入授权的真实运动数据，不把伪造运动记录作为产品功能。");
+ expect(withoutBorrowedReferenceSubject(text,[{...unit,about:{name:"Nūs Desktop",role:"reference"}}],["Nūs Desktop"])).toBe(text);
+});
+
 it("keeps a sourced release decision in the overview without a separate scope table",()=>{
  const session=contextKnowledge().session,source=session.evidence[0];
  const statement="第一版纳入本地全文搜索。",alternative="第一版纳入向量搜索。";
@@ -242,6 +317,38 @@ it("includes short, selected claim quotes in the key evidence mode without the f
  expect(result.sources).toBeUndefined();
  session.sourceSignatures={[source.conversationId]:{other:"new"}};
  expect(JSON.parse(projectDocument(session,options,"json").text).keyEvidence).toEqual([]);
+});
+
+it("includes the user's exact informal selection once across its table rows and combined summary",()=>{
+ const session=contextKnowledge().session,page=session.sections[0],source=session.evidence[0];
+ const quote="扩展先不做我们就做desktop";
+ const decision="项目将开发桌面端应用，不开发浏览器扩展。";
+ source.excerpt=quote;
+ session.sourceRoles={[source.conversationId]:{[source.messageId]:"user"}};
+ page.body=decision;
+ page.claims=["做：采用桌面端（Desktop）形式开发","不做：明确排除浏览器扩展方案",decision].map(text=>({
+  text,quote,evidenceIds:[source.id],holder:"decided",verification:"supported",
+ }));
+ const options={...selection,preset:"handoff" as const,sourceMode:"key" as const};
+ const appendix=projectDocument(session,options,"md").text.split("## 关键证据")[1];
+ expect(appendix).toContain(`**已确认** · ${decision}`);
+ expect(appendix.match(new RegExp(quote,"gu"))).toHaveLength(1);
+ expect(appendix.match(/\*\*已确认\*\*/gu)).toHaveLength(1);
+ expect(appendix).not.toMatch(/待核对|采用桌面端（Desktop）形式开发|明确排除浏览器扩展方案/u);
+ expect(appendix).toContain(source.messageId);
+ const other={...page,id:"repeat",title:"另一章",claims:[{
+  ...page.claims[2],text:"软件采用桌面端（Desktop）形式开发，不做浏览器扩展。",
+ }]};
+ const together=projectKeyEvidence(session,[page,other]);
+ expect(together).toHaveLength(1);
+ expect(together[0].related).toEqual([]);
+ expect(projectKeyEvidence(session,[other])[0].chapter).toBe(other.title);
+ page.claims[0].scope="V2";
+ expect(projectKeyEvidence(session,[page])).toHaveLength(2);
+ source.excerpt=`转贴 AI 建议\n> ${quote}`;
+ const pasted=projectDocument(session,options,"md").text.split("## 关键证据")[1];
+ expect(pasted).not.toContain(`> ${quote}`);
+ expect(pasted).toContain("粘贴资料");
 });
 
 it("keeps an exact release matrix in handoff and moves an explicitly selected comparison table to the appendix",()=>{

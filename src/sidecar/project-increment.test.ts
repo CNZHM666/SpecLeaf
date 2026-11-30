@@ -4,7 +4,7 @@ import type { Conversation, ConversationMessage } from "../shared/types";
 import { getDatabase } from "../storage/db";
 import { createLivingProject, listFocusSessions, saveFocusSession, wikiPublishBasis } from "../storage/focus-sessions";
 import { saveManualWikiChapter, setSidecarWritingMode } from "../storage/sidecar-projects";
-import { readSessionSource } from "../storage/source-versions";
+import { readSessionSource, sourceVersion } from "../storage/source-versions";
 import { projectReader } from "../storage/project-reader";
 import { savedFocusProjects } from "../canvas/focus-versions";
 import { projectExportSelection } from "../export/project-export-presets";
@@ -15,7 +15,10 @@ import { generateFocusUpdate } from "../ai/focus-update";
 import { wikiLedgerUnits, type WikiKnowledgeLedger } from "../shared/wiki-knowledge";
 import { continuationContext } from "../shared/project-continuation";
 import { withWikiOutline } from "../test/wiki-outline-fixture";
+import { projectSession } from "../test/project-fixture";
+import { saveSidecarDraft, sidecarDraftId } from "../storage/sidecar-update-drafts";
 import { applyProjectIncrement, previewProjectIncrement, undoProjectIncrement, type ProjectIncrementResume } from "./project-increment";
+import { applySidecarFirstDocument } from "./project-save";
 
 const model = vi.hoisted(() => ({ generateStructured: vi.fn() }));
 vi.mock("../ai/atlas-ai", () => ({ createAtlasAI: () => model }));
@@ -30,7 +33,7 @@ beforeEach(async () => {
     return request.validate(withWikiOutline({ pages: data.sections.map((section: { id: string; title: string }) => ({ title: section.title, question: section.title, group: "", sectionIds: [section.id] })) }));
   });
   const db = await getDatabase();
-  for (const key of ["conversations", "messages", "focusSessions", "canvases", "sourceVersions"] as const) await db.clear(key);
+  for (const key of ["conversations", "messages", "focusSessions", "canvases", "sourceVersions", "sidecarUpdateDrafts"] as const) await db.clear(key);
 });
 
 async function capture(platform: string, content: string, initialContext?: string) {
@@ -46,6 +49,37 @@ async function capture(platform: string, content: string, initialContext?: strin
 }
 
 const signal = new AbortController().signal;
+
+it("saves a first draft from its snapshot without reading unrelated projects or the live transcript", async () => {
+  const db = await getDatabase();
+  const project = { ...await createLivingProject("Writing", "", "en"), canvasId: undefined };
+  await db.put("focusSessions", project);
+  const { source, message } = await capture("chatgpt", "Original wording.");
+  const version = sourceVersion(source.id, [message], Date.now());
+  const document = { ...projectSession(), sourceConversationIds: [source.id], sourceVersionIds: { [source.id]: version.id } };
+  const draft = { id: sidecarDraftId(project.id, source.id), revision: "ready", projectId: project.id, conversationId: source.id,
+    title: source.title, updatedAt: Date.now(), initialDocument: { project, version, document } };
+  await saveSidecarDraft(draft);
+  await db.put("messages", { ...message, content: "A later edit to the live discussion." });
+  await expect(applySidecarFirstDocument({ ...draft, revision: "stale" }, false, signal))
+    .rejects.toMatchObject({ code: "SIDECAR_DRAFT_CHANGED" });
+
+  const storeReads = vi.spyOn(IDBObjectStore.prototype, "getAll");
+  const indexReads = vi.spyOn(IDBIndex.prototype, "getAll");
+  try {
+    const saved = await applySidecarFirstDocument(draft, false, signal);
+    expect(storeReads).not.toHaveBeenCalled();
+    expect(indexReads.mock.contexts.map(index => (index as IDBIndex).name)).toEqual(["by-canvas", "by-root-session"]);
+    expect(saved).toMatchObject({ previousSessionId: project.id, rootSessionId: project.id });
+    expect(await readSessionSource(saved, source.id)).toEqual([message]);
+    expect(await db.get("sidecarUpdateDrafts", draft.id)).toBeUndefined();
+    await expect(applySidecarFirstDocument(draft, false, signal)).rejects.toMatchObject({ code: "SIDECAR_DRAFT_CHANGED" });
+  } finally {
+    storeReads.mockRestore();
+    indexReads.mockRestore();
+  }
+});
+
 const propose = (message: ConversationMessage, title: string, text: string) =>
   model.generateStructured.mockImplementationOnce(async request => {
     expect(requestBudget(request).maxOutputTokens).toBe(3000);

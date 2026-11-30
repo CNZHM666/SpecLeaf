@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { curateWikiUnits } from "./wiki-knowledge-select";
 import { chooseGroupHomes } from "./wiki-knowledge-groups";
+import { planRequiredWikiSourceBlocks, reconcileRequiredWikiSourceBlocks } from "./wiki-source-coverage";
 import { wikiUnitStatuses, writeWikiDraft } from "./wiki-knowledge-write";
 import type { StructuredAIRequest } from "./provider";
 import type { WikiExplanationGroup, WikiKnowledgeLedger, WikiKnowledgeOrganization, WikiKnowledgeUnit, WikiSubject } from "../shared/wiki-knowledge";
@@ -17,6 +18,28 @@ function ledger(units: WikiKnowledgeUnit[], organization: Partial<WikiKnowledgeO
     organization: { version: 1, generatedAt: 0, status: "complete", subjects: [], merged: [], relations: [], report: {}, chapters: [], ...organization } };
 }
 const curate = (book: WikiKnowledgeLedger, budget?: number, length?: number) => curateWikiUnits(book, wikiUnitStatuses(book.batches.flatMap(batch => batch.units), book.organization!, book.decisions), budget, length);
+
+it("keeps a multi-stage handoff and restores its original table when the carrying paraphrase is blocked", () => {
+  const stage = unit(1, "开发路线图", "M1 先跑通手动工作流，再考虑自动同步。", { kind: "decision" });
+  const table = "| 阶段 | 开发内容 | 验收目标 |\n|---|---|---|\n| M1 | 桌面框架 | 可手动操作 |\n| M2 | 数据模型 | 可管理任务 |\n| M3 | 首个接入平台 | 可读取课程 |";
+  const carrier = unit(2, "安全配置", "必须开启隔离。", { kind: "constraint" });
+  carrier.evidence = { ...stage.evidence, quote: "注意开启隔离。", code: { language: "table", text: table } };
+  const plan = unit(3, "开发路线图", "M1 桌面框架，M2 数据模型，M3 首个平台。", { kind: "plan" });
+  plan.evidence = { ...plan.evidence, pasted: true, role: "user" };
+  const points = [stage, carrier, plan];
+  const book = ledger(points, { subjects: [subject("roadmap", "开发路线图", [stage, plan])],
+    chapters: [{ id: "a", title: "规划参考", question: "", group: "", subtopics: [{ title: "开发路线图", subjectIds: ["roadmap"] }] }] });
+  book.writingMode = "handoff";
+  book.batches[0].fidelityResults = { [carrier.id]: { version: 12, signature: "old", blocked: true } };
+  expect(curate(book, 1).selected.has(plan.id)).toBe(true);
+  const requirements = planRequiredWikiSourceBlocks(book, points, wikiUnitStatuses(points, book.organization!));
+  expect(requirements).toHaveLength(1);
+  expect(requirements[0].candidates[0].unit.evidence).toMatchObject({ messageId: stage.evidence.messageId, quote: table });
+  const result = reconcileRequiredWikiSourceBlocks([{ id: "a", body: stage.statement, paragraphs: [] }], requirements, true);
+  expect(result.chapters[0].body).toContain(table);
+  expect(result.chapters[0].body).not.toContain(carrier.statement);
+  expect(planRequiredWikiSourceBlocks(book, [stage, plan], wikiUnitStatuses(points, book.organization!))).toEqual([]);
+});
 
 it("keeps reviews of previous exports and unrelated career advice out of project writing",()=>{
   const body="| 评估维度 | 评分 | 评价 |\n| --- | --- | --- |\n| Codex 开发指导价值 | 6/10 | 导出稿待补充 |";
@@ -43,6 +66,19 @@ it("uses the same ledger for a concise Wiki, a technical spec and an audit", () 
   expect(curate({ ...book, writingMode: "handoff" }).selected).toEqual(new Set([confirmed.id, exact.id]));
   expect(curate({ ...book, writingMode: "audit" }).selected).toEqual(new Set(points.map(point => point.id)));
   expect(book.batches[0].units).toEqual(points);
+});
+
+it("retains a cited point per in-scope reference in a development spec", () => {
+  const reference = (index: number, name: string, statement: string): WikiKnowledgeUnit => ({
+    ...unit(index, name, statement), about: { name, role: "reference" },
+  });
+  const dash = reference(1, "StudyDash", "StudyDash 的平台适配器与同步机制值得优先研究。");
+  const hub = reference(2, "StudyHub", "StudyHub 可作为统一任务模型的参考。");
+  const hidden = reference(3, "HiddenTool", "HiddenTool 可作为桌面交互参考。");
+  const points = [dash, hub, hidden];
+  const book: WikiKnowledgeLedger = { ...ledger(points, { subjects: [subject("references", "参考项目", points)] }),
+    documentType: "project", writingMode: "handoff", scopeAnswers: { hiddentool: "exclude" } };
+  expect(curate(book, 1).selected).toEqual(new Set([dash.id, hub.id]));
 });
 
 it("keeps a personal study route out of a product chapter while retaining product audience constraints", () => {

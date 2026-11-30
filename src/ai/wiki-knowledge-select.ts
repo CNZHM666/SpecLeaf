@@ -10,6 +10,7 @@ import { wikiQuoteAsksOnlyForFeedback } from "../shared/wiki-said-in-quote";
 import { wikiUnitAssertionIssues } from "./wiki-unit-fidelity";
 import { wikiSaidLater } from "../shared/wiki-sources";
 import { instructionUnitBoost } from "../shared/wiki-instruction";
+import { wikiStageLabels } from "../shared/wiki-roadmap-scope";
 
 /** Characters of English that say what one character of Chinese does: the length budgets below were set on Chinese
  * runs, and counted as written they cut an English run's subtopics to a third (one run left 49 points out, among them
@@ -201,15 +202,21 @@ export function curateWikiUnits(ledger: WikiKnowledgeLedger, statuses: Map<strin
     + (handoff && technical(unit) ? 4 : 0)
     + instructionDelta(unit);
   const researchByName = new Map<string, WikiKnowledgeUnit>();
+  const handoffByName = new Map<string, WikiKnowledgeUnit>();
   const excludedNames = new Set([...(ledger.explicitProjectExclusions ?? []).map(aboutNameKey), ...Object.entries(ledger.scopeAnswers ?? {}).filter(([, answer]) => answer === "exclude").map(([name]) => name)]);
-  if (research) for (const unit of units.values()) {
+  if (research || handoff) for (const unit of units.values()) {
     if (!wikiResearchRole(unit) || blocked.has(unit.id) || ledger.decisions?.[unit.id]?.verdict === "rejected"
       || statuses.get(unit.id) === "history" || excludedNames.has(aboutNameKey(unit.about!.name))
       || !subjectOf.has(unit.id) && organization.merged.some(row => row.from.includes(unit.id))) continue;
-    const key = `${unit.about!.role}:${aboutNameKey(unit.about!.name)}`, prior = researchByName.get(key);
-    if (!prior || Number(shown(unit)) > Number(shown(prior)) || shown(unit) === shown(prior) && score(unit) > score(prior)) researchByName.set(key, unit);
+    const key = `${unit.about!.role}:${aboutNameKey(unit.about!.name)}`;
+    const byName = research ? researchByName : handoffByName;
+    if (!research && !shown(unit)) continue;
+    const prior = byName.get(key);
+    const reach = (item: WikiKnowledgeUnit) => Number(shown(item)) * 2 + Number(!item.evidence.pasted);
+    if (!prior || reach(unit) > reach(prior) || reach(unit) === reach(prior) && score(unit) > score(prior)) byName.set(key, unit);
   }
   const requiredResearch = new Set([...researchByName.values()].map(unit => unit.id));
+  const handoffReferences = new Set([...handoffByName.values()].map(unit => unit.id));
   const requiredConclusions = new Set<string>();
   if (research) for (const unit of units.values()) {
     if (wikiResearchUse(unit) !== "conclusion" || blocked.has(unit.id) || ledger.decisions?.[unit.id]?.verdict === "rejected"
@@ -231,6 +238,33 @@ export function curateWikiUnits(ledger: WikiKnowledgeLedger, statuses: Map<strin
   // What holds now of a thing the discussion settled more than once: left out, its earlier versions told the change
   // without its end (顶部大卡改为今日状态 nowhere, 必须严格区分四个指标 written as replaced).
   const holdsNow = new Set(wikiDecidedTopics(organization.topics, ledger.decisions).flatMap(topic => topic.current));
+  const namedMechanisms = new Set<string>();
+  if (handoff) {
+    const subjects = new Map(organization.subjects.map(subject => [subject.id, subject.unitIds]));
+    for (const chapter of organization.chapters) for (const topic of chapter.subtopics) {
+      const key = aboutNameKey(topic.title);
+      const named = topic.subjectIds.flatMap(id => subjects.get(id) ?? []).map(id => units.get(id))
+        .filter(shown).filter(unit => !unit.about && unit.kind === "mechanism" && !unit.evidence.pasted
+          && aboutNameKey(unit.subject) === key && statuses.get(unit.id) !== "history");
+      const primary = named.sort((first, second) => score(second) - score(first))[0];
+      if (primary) namedMechanisms.add(primary.id);
+    }
+  }
+  const handoffRoadmaps = new Set<string>();
+  if (handoff) {
+    const subjects = new Map(organization.subjects.map(subject => [subject.id, subject.unitIds]));
+    for (const chapter of organization.chapters) for (const topic of chapter.subtopics) {
+      const options = topic.subjectIds.flatMap(id => subjects.get(id) ?? []).flatMap(id => {
+        const unit = units.get(id);
+        if (!shown(unit) || unit.about || unit.kind !== "plan" || statuses.get(unit.id) === "history"
+          || !/(?:路线图|里程碑|开发计划|开发阶段)|\b(?:roadmap|milestone|development plan)\b/iu.test(unit.subject)) return [];
+        const stages = wikiStageLabels(unit.statement).length;
+        return stages >= 2 ? [{ unit, stages }] : [];
+      });
+      options.sort((a, b) => Number(a.unit.evidence.pasted) - Number(b.unit.evidence.pasted) || b.stages - a.stages || score(b.unit) - score(a.unit));
+      if (options[0]) handoffRoadmaps.add(options[0].unit.id);
+    }
+  }
   const retainedReferences=new Set((ledger.userAnswers??[]).flatMap(answer=>ledger.writingQuestions?.find(question=>question.id===answer.questionId)?.options.find(option=>option.id===answer.optionId)?.actions.flatMap(action=>action.do==="owner"&&action.answer==="reference"?action.units:[])??[]));
   const must = (unit: WikiKnowledgeUnit) => retainedReferences.has(unit.id) || carriers.has(unit.id) || baseline.has(unit.id) || holdsNow.has(unit.id) || MUST.includes(statuses.get(unit.id)!) || unit.evidence.role === "user" && !unit.evidence.pasted
     || unit.kind === "plan" && statuses.get(unit.id) === "proposal" && Boolean(unit.conditions?.length)
@@ -240,7 +274,7 @@ export function curateWikiUnits(ledger: WikiKnowledgeLedger, statuses: Map<strin
     if (!concise && !handoff) return true;
     const status = statuses.get(unit.id);
     if (status === "history") return false;
-    if (requiredResearch.has(unit.id)) return true;
+    if (requiredResearch.has(unit.id) || namedMechanisms.has(unit.id) || handoffRoadmaps.has(unit.id)) return true;
     if (status === "confirmed" || status === "contested" || status === "open") return true;
     if (unit.about) return wikiResearchRole(unit) || retainedReferences.has(unit.id);
     if (wikiSafetyRule(unit) || status === "reported" && (!handoff || technical(unit))) return true;
@@ -261,7 +295,7 @@ export function curateWikiUnits(ledger: WikiKnowledgeLedger, statuses: Map<strin
   const eligible = (unit: WikiKnowledgeUnit | undefined): unit is WikiKnowledgeUnit => Boolean(unit && (inMode(unit) || fallback.has(unit.id)));
   const tierOf = (unit: WikiKnowledgeUnit): Point["tier"] => {
     const state = statuses.get(unit.id);
-    if (audit || !mode && must(unit) || requiredResearch.has(unit.id) || MUST.includes(state!) || wikiSafetyRule(unit) || carriers.has(unit.id)
+    if (audit || !mode && must(unit) || requiredResearch.has(unit.id) || handoffReferences.has(unit.id) || namedMechanisms.has(unit.id) || handoffRoadmaps.has(unit.id) || MUST.includes(state!) || wikiSafetyRule(unit) || carriers.has(unit.id)
       || retainedReferences.has(unit.id) || baseline.has(unit.id) || holdsNow.has(unit.id)
       || RULE_KINDS.includes(unit.kind) && MEASURE.test(unit.statement)
       || unit.kind === "constraint" && unit.evidence.role === "user" && !unit.evidence.pasted) return 0;

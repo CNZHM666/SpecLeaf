@@ -4,7 +4,7 @@ import type { AISettings, AIUsageEvent, AnalysisDiagnostics, AtlasCanvas, Canvas
 export interface AtlasDB extends DBSchema {
   projectFiles: { key: string; value: import("./project-desk").ProjectFile; indexes: { "by-project": string } };
   projectDesks: { key: string; value: import("./project-desk").ProjectDesk };
-  sidecarUpdateDrafts: { key: string; value: import("./sidecar-update-drafts").SidecarUpdateDraft; indexes: { "by-project": string } };
+  sidecarUpdateDrafts: { key: string; value: import("./sidecar-update-drafts").SidecarUpdateDraft; indexes: { "by-project": string; "by-revision": [string, string] } };
   imageAssets: { key: string; value: import("../shared/conversation-images").ConversationImageAsset };
   discussionHighlights: { key: string; value: import("./discussion-highlights").DiscussionHighlightEdit; indexes: { "by-conversation": string } };
   homeResults: { key: string; value: import("./home-results").HomeResult; indexes: { "by-created": number } };
@@ -18,7 +18,7 @@ export interface AtlasDB extends DBSchema {
   knowledgeIndexes: { key: string; value: import("../shared/knowledge-index").KnowledgeIndex };
   projectQueryThreads: { key: string; value: import("./project-query-threads").ProjectQueryThread };
   focusGenerationTasks: { key: string; value: import("./focus-generation-tasks").FocusGenerationTask; indexes: { "by-updated": number } };
-  focusSessions: { key: string; value: import("../shared/focus-session").FocusSession; indexes: { "by-updated": number; "by-run": string } };
+  focusSessions: { key: string; value: import("../shared/focus-session").FocusSession; indexes: { "by-updated": number; "by-run": string; "by-canvas": string; "by-root-session": string } };
   reviewMarks: { key: string; value: { id: string; cardId: string; canvasId: string; conversationId: string; messageId: string; kind: "conclusion" | "decision"; originalText: string; updateNote: string; createdAt: number; updatedAt: number }; indexes: { "by-card": string } };
   readingProgress: { key: string; value: import("./reading-progress").ReadingProgress; indexes: { "by-updated": number } };
   transcriptIndexes: { key: string; value: { id: string; fingerprint: string; passages: import("../search/transcript-index").TranscriptPassage[] } };
@@ -60,7 +60,7 @@ export interface AtlasDB extends DBSchema {
 let database: Promise<IDBPDatabase<AtlasDB>> | undefined;
 
 export function getDatabase(): Promise<IDBPDatabase<AtlasDB>> {
-  database ??= openDB<AtlasDB>("ai-conversation-atlas", 28, {
+  database ??= openDB<AtlasDB>("ai-conversation-atlas", 29, {
     blocking(_currentVersion, _blockedVersion, event) {
       (event.target as IDBDatabase).close();
       database = undefined;
@@ -69,6 +69,8 @@ export function getDatabase(): Promise<IDBPDatabase<AtlasDB>> {
       if (!db.objectStoreNames.contains("projectFiles")) db.createObjectStore("projectFiles", { keyPath: "id" }).createIndex("by-project", "projectIds", { multiEntry: true });
       if (!db.objectStoreNames.contains("projectDesks")) db.createObjectStore("projectDesks", { keyPath: "id" });
       if (!db.objectStoreNames.contains("sidecarUpdateDrafts")) db.createObjectStore("sidecarUpdateDrafts", { keyPath: "id" }).createIndex("by-project", "projectId");
+      const drafts = transaction.objectStore("sidecarUpdateDrafts");
+      if (!drafts.indexNames.contains("by-revision")) drafts.createIndex("by-revision", ["id", "revision"]);
       if (!db.objectStoreNames.contains("imageAssets")) db.createObjectStore("imageAssets", { keyPath: "id" });
       if (!db.objectStoreNames.contains("discussionHighlights")) db.createObjectStore("discussionHighlights", { keyPath: "id" }).createIndex("by-conversation", "conversationId");
       if (!db.objectStoreNames.contains("homeResults")) db.createObjectStore("homeResults", { keyPath: "id" }).createIndex("by-created", "createdAt");
@@ -186,6 +188,9 @@ export function getDatabase(): Promise<IDBPDatabase<AtlasDB>> {
         const store = transaction.objectStore(name);
         if (!store.indexNames.contains("by-run")) store.createIndex("by-run", "runId");
       }
+      const sessions = transaction.objectStore("focusSessions");
+      if (!sessions.indexNames.contains("by-canvas")) sessions.createIndex("by-canvas", "canvasId");
+      if (!sessions.indexNames.contains("by-root-session")) sessions.createIndex("by-root-session", "rootSessionId");
       const runs = transaction.objectStore("organizationRuns");
       if (!runs.indexNames.contains("by-source")) runs.createIndex("by-source", "targetIds", { multiEntry: true });
       if (!db.objectStoreNames.contains("semanticVectors")) db.createObjectStore("semanticVectors", { keyPath: "id" });

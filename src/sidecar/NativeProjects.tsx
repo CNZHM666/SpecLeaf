@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronRight, CircleHelp, Copy, Download, FileText, House, Plus, RefreshCw, ScrollText, Paperclip, StickyNote, Trash2, Undo2, X } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { FocusEvidence, FocusSection, FocusSession } from "../shared/focus-session";
 import { sidecarWritingMode, WIKI_WRITING_MODES } from "../shared/wiki-writing-modes";
 import { prepareEditableChapterBody } from "../shared/chapter-editable-prose";
@@ -8,7 +8,8 @@ import type { WikiEdition } from "../shared/wiki-reading-edition";
 import type { AtlasMessage, CaptureCommandResponse, NavigationResponse } from "../shared/messages";
 import type { Conversation } from "../shared/types";
 import { currentSourceChange, hasSourceChange, sourceChangeLabels, type SourceChange } from "../canvas/source-freshness";
-import { defaultProjectExportPreset, PROJECT_EXPORT_PRESETS, projectExportSelection } from "../export/project-export-presets";
+import { defaultProjectExportPreset, defaultProjectExportSourceMode, PROJECT_EXPORT_PRESETS, PROJECT_EXPORT_SOURCE_OPTIONS, projectExportSelection } from "../export/project-export-presets";
+import type { ProjectSourceMode } from "../export/project-document";
 import { getDatabase } from "../storage/db";
 import { createLivingProject, listFocusSessions } from "../storage/focus-sessions";
 import { isCurrentHydrationComplete } from "../sync/import-state";
@@ -34,6 +35,7 @@ import { sourceVersion } from "../storage/source-versions";
 import { getMessagesForConversation } from "../storage/messages";
 import { FirstWikiPanel } from "./FirstWikiPanel";
 import { commandFirstWiki, useFirstWikiDraft } from "./first-wiki-client";
+import { applySidecarFirstDocument } from "./project-save";
 import { conversationDisplayTitle } from "../shared/platforms";
 import { ReaderGuide } from "../canvas/components/ReaderGuide";
 
@@ -88,6 +90,9 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
   const [createMode, setCreateMode] = useState<WikiWritingMode>("concise");
   const [exportOpen, setExportOpen] = useState(false);
   const [exportPreset, setExportPreset] = useState<WikiEdition>();
+  const [exportSource, setExportSource] = useState<ProjectSourceMode>();
+  const exportId = useId();
+  const exportButton = useRef<HTMLButtonElement>(null);
   const [loaded, setLoaded] = useState(false), [busy, setBusy] = useState<Operation>();
   const [status, setStatus] = useState(""), [error, setError] = useState("");
   const [citationNoticeDismissed, setCitationNoticeDismissed] = useState(false);
@@ -133,8 +138,10 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
   const hasChapters = Boolean(project?.sections.length);
   const defaultExportPreset = project ? defaultProjectExportPreset(project) : undefined;
   const canPickExportPreset = Boolean(project && hasChapters && project.wikiKnowledge?.documentType !== "learning");
-  const activeExportPreset: WikiEdition = exportPreset ?? defaultExportPreset ?? "handoff";
-  const activeExportMeta = PROJECT_EXPORT_PRESETS.find(item => item.id === activeExportPreset) ?? PROJECT_EXPORT_PRESETS[1];
+  const activeExportPreset = canPickExportPreset ? exportPreset ?? defaultExportPreset ?? "handoff" : undefined;
+  const activeExportMeta = PROJECT_EXPORT_PRESETS.find(item => item.id === activeExportPreset);
+  const activeExportSource = exportSource ?? defaultProjectExportSourceMode(activeExportPreset);
+  const activeExportSourceMeta = PROJECT_EXPORT_SOURCE_OPTIONS.find(option => option.id === activeExportSource) ?? PROJECT_EXPORT_SOURCE_OPTIONS[0];
   const reading = screen === "project" && !edit && Boolean(chapterId && project?.sections.some(section => section.id === chapterId));
   const showUpdateCard = screen === "project" && project && !edit && !reading && deskView === "document";
   const questions = preview ? questionIndices.map(index => ({ item: preview.changes[index], index })) : [];
@@ -233,8 +240,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
     const timer = window.setInterval(reload, 8000);
     const captured = (message: AtlasMessage) => {
       if (screen !== "create" && (message.type === "ATLAS_CAPTURE_SAVED" || message.type === "ATLAS_PROJECT_TRASHED" || message.type === "ATLAS_PROJECT_RESTORED"
-        || message.type === "ATLAS_PROJECT_VERSION_SAVED"
-        || message.type === "ATLAS_FIRST_WIKI_CHANGED" && message.savedSessionId)) reload();
+        || message.type === "ATLAS_PROJECT_VERSION_SAVED")) reload();
     };
     globalThis.chrome?.runtime?.onMessage?.addListener(captured);
     window.addEventListener("focus", reload);
@@ -344,6 +350,8 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
     setUpdateIssue(undefined);
     setLogOpen(false);
     setExportOpen(false);
+    setExportPreset(undefined);
+    setExportSource(undefined);
     setDraftError("");
     setDiscardCandidate(undefined);
     setTrashCandidate(undefined);
@@ -600,7 +608,6 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
   const applyFirstDocument = () => firstDraft?.initialDocument && !firstStale && run("applying", async signal => {
     setUpdatePhase({ stage: "saving" });
     logUpdate({ stage: "saving", state: "started" });
-    const { applySidecarFirstDocument } = await import("./project-increment");
     const saved = await applySidecarFirstDocument(firstDraft, zh, signal);
     if (signal.aborted) return;
     logUpdate({ stage: "saving", state: "finished" });
@@ -614,7 +621,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
     logFailure(failure, detail, "saving", issue.message);
     setUpdateIssue(issue);
   });
-  const exportMarkdown = (action: "download" | "copy" = "download", preset?: WikiEdition) => project && run("exporting", async signal => {
+  const exportMarkdown = (action: "download" | "copy" = "download", preset?: WikiEdition, sourceMode?: ProjectSourceMode) => project && run("exporting", async signal => {
     const [{ projectDocument, projectDocumentFilename }, sessions] = await Promise.all([
       import("../export/project-document"), listFocusSessions(),
     ]);
@@ -634,7 +641,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
       return;
     }
     const chosenPreset = preset ?? defaultProjectExportPreset(saved);
-    const file = projectDocument(saved, projectExportSelection(saved, chosenPreset), "md", zh);
+    const file = projectDocument(saved, projectExportSelection(saved, chosenPreset, { sourceMode }), "md", zh);
     const presetMeta = chosenPreset ? PROJECT_EXPORT_PRESETS.find(item => item.id === chosenPreset) : undefined;
     const modeLabel = presetMeta ? presetMeta.label[zh ? "zh" : "en"] : "";
     if (action === "copy") {
@@ -655,6 +662,10 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
     if (!project || busy) return;
     setStatus(""); setError(""); setImportNeeded(false); setUpdateIssue(undefined); setExportOpen(false);
     setEdit({ project, chapter });
+  };
+  const closeExport = () => {
+    setExportOpen(false);
+    exportButton.current?.focus();
   };
   const updateLogButton = <button type="button" className="native-tool native-chat-log"
     aria-label={t("更新日志", "Update log")} title={t("更新日志", "Update log")}
@@ -785,7 +796,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
         </div> : <div className="project-desk-document" id="project-desk-panel"
           role={showDeskTabs ? "tabpanel" : undefined} aria-labelledby={showDeskTabs ? "desk-tab-document" : undefined}>
         {!reading && !reviewing && <section className="native-update-card" onKeyDown={event => {
-          if (event.key === "Escape" && exportOpen) { event.stopPropagation(); setExportOpen(false); }
+          if (event.key === "Escape" && exportOpen) { event.stopPropagation(); closeExport(); }
         }}>
           <div className="native-chat-bar">
             <WritingModeSelect zh={zh} mode={sidecarWritingMode(project)} disabled={Boolean(busy || preview || firstRunning || firstDraft?.initialDocument)} onChange={mode => void run("mode", async signal => {
@@ -793,6 +804,7 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
               if (!signal.aborted) {
                 showSaved(saved);
                 setExportPreset(defaultProjectExportPreset(saved));
+                setExportSource(undefined);
                 setImportNeeded(false);
                 setStatus(t("下次从对话更新时使用此模式。", "This mode applies to the next chat update."));
               }
@@ -805,49 +817,57 @@ export function NativeProjects({ zh, onToggleLanguage, conversationId, conversat
                 aria-busy={busy === "staging" || firstRunning} data-changed={changed && !showChangeBanner || undefined} data-has-delta={changed || undefined} disabled={Boolean(busy || preview || firstRunning || firstDraft?.initialDocument)}>
                 <RefreshCw size={16} aria-hidden="true"/>
               </button>}
-              <button type="button" className="native-tool native-chat-export"
+              <button type="button" className="native-tool native-chat-export" ref={exportButton}
                 onClick={() => {
-                  if (!canPickExportPreset) { void exportMarkdown("download"); return; }
-                  setExportOpen(open => {
-                    const next = !open;
-                    if (next) {
-                      setExportPreset(defaultExportPreset ?? "handoff");
-                      setLogOpen(false);
-                    }
-                    return next;
-                  });
+                  if (!hasChapters) { void exportMarkdown("download"); return; }
+                  if (!exportOpen) setLogOpen(false);
+                  setExportOpen(!exportOpen);
                 }}
                 aria-label={t("导出 Markdown", "Export Markdown")} title={t("导出 Markdown", "Export Markdown")}
-                aria-expanded={canPickExportPreset ? exportOpen : undefined}
+                aria-expanded={hasChapters ? exportOpen : undefined} aria-controls={exportOpen ? `${exportId}-tray` : undefined}
                 aria-busy={busy === "exporting"} disabled={Boolean(busy)}>
                 <Download size={16} aria-hidden="true"/>
               </button>
               {!firstDraft && updateLogButton}
             </div>
           </div>
-          {exportOpen && canPickExportPreset && !reviewingDraft && <div className="native-export-tray" role="region" aria-label={t("导出 Markdown", "Export Markdown")}>
+          {exportOpen && hasChapters && !reviewingDraft && <div id={`${exportId}-tray`} className="native-export-tray" role="region" aria-label={t("导出 Markdown", "Export Markdown")}>
             <div className="native-export-tray-head">
-              <strong>{t("导出模式", "Export mode")}</strong>
-              {defaultExportPreset && activeExportPreset === defaultExportPreset && <small>{t("当前默认", "Default")}</small>}
-              <button type="button" className="native-tool native-export-close" aria-label={t("关闭导出选项", "Close export options")} onClick={() => setExportOpen(false)}>
+              <strong>{t("导出 Markdown", "Export Markdown")}</strong>
+              <button type="button" className="native-tool native-export-close" aria-label={t("关闭导出选项", "Close export options")} onClick={closeExport}>
                 <X size={14} aria-hidden="true"/>
               </button>
             </div>
-            <div className="native-export-pills" role="group" aria-label={t("Markdown 导出模式", "Markdown export mode")}>
+            {activeExportMeta && <><div className="native-export-pills" role="group" aria-label={t("Markdown 导出模式", "Markdown export mode")}>
               {PROJECT_EXPORT_PRESETS.map(option => (
                 <button key={option.id} type="button" className={activeExportPreset === option.id ? "is-active" : undefined}
                   aria-pressed={activeExportPreset === option.id} disabled={Boolean(busy)}
-                  onClick={() => setExportPreset(option.id)}>
+                  onClick={() => {
+                    if (activeExportPreset === option.id) return;
+                    setExportPreset(option.id);
+                    setExportSource(undefined);
+                  }}>
                   {option.label[zh ? "zh" : "en"]}
                 </button>
               ))}
             </div>
-            <p className="native-export-hint">{activeExportMeta.summary[zh ? "zh" : "en"]}</p>
+            <p className="native-export-hint">{activeExportMeta.summary[zh ? "zh" : "en"]}</p></>}
+            {activeExportPreset !== "brief" && <div className="native-export-source">
+              <label htmlFor={`${exportId}-source`}>{t("对话来源", "Conversation sources")}</label>
+              <span className="native-select">
+                <select id={`${exportId}-source`} value={activeExportSource} aria-describedby={`${exportId}-source-hint`}
+                  disabled={Boolean(busy)} onChange={event => setExportSource(event.currentTarget.value as ProjectSourceMode)}>
+                  {PROJECT_EXPORT_SOURCE_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.label[zh ? "zh" : "en"]}</option>)}
+                </select>
+                <ChevronDown size={14} aria-hidden="true"/>
+              </span>
+              <p id={`${exportId}-source-hint`} className="native-export-hint">{activeExportSourceMeta.summary[zh ? "zh" : "en"]}</p>
+            </div>}
             <div className="native-export-actions">
-              <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => void exportMarkdown("copy", activeExportPreset)}>
+              <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => void exportMarkdown("copy", activeExportPreset, activeExportSource)}>
                 <Copy size={14} aria-hidden="true"/>{t("复制 Markdown", "Copy Markdown")}
               </button>
-              <button type="button" className="native-primary" disabled={Boolean(busy)} onClick={() => void exportMarkdown("download", activeExportPreset)}>
+              <button type="button" className="native-primary" disabled={Boolean(busy)} onClick={() => void exportMarkdown("download", activeExportPreset, activeExportSource)}>
                 <Download size={14} aria-hidden="true"/>{t("下载 .md", "Download .md")}
               </button>
             </div>

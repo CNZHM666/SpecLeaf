@@ -4,6 +4,7 @@ import { knowledgeTerms } from "./knowledge-subject";
 import { wikiExampleDisplayKey, wikiExampleKey, wikiExampleStage, wikiExampleStanding } from "./wiki-example-identity";
 import { wikiDocumentBlocks } from "./wiki-document-blocks";
 import { plainBlockLayout } from "./wiki-plain-block";
+import { wikiStageLabels } from "./wiki-roadmap-scope";
 
 /** A block of a message shown as written: a fenced block with its language, or a Markdown table (language "table"). */
 export interface WikiSourceCode { language: string; text: string }
@@ -326,8 +327,22 @@ function numericSourceMapping(code: WikiSourceCode): boolean {
   return PLAIN_BLOCK.test(code.language) && /\d/u.test(code.text) && Boolean(literalSourceRows(code));
 }
 
+/** Stages and their deliverables explicitly laid out in one original table. */
+export function wikiRoadmapTableStages(code: WikiSourceCode): string[] {
+  if (code.language !== TABLE || !literalSourceRows(code)) return [];
+  const [head, , ...rows] = code.text.trim().split("\n");
+  const columns = cellsOf(head);
+  const stage = columns.findIndex(cell => /^(?:阶段|版本|里程碑|phase|stage|version|milestone)$/iu.test(cell.trim()));
+  if (stage < 0 || !columns.some(cell => /(?:开发内容|开发目标|验收目标|交付目标|交付物|任务内容)|\b(?:deliverables?|acceptance(?: criteria)?|development (?:work|goals?))\b/iu.test(cell))) return [];
+  const labels = rows.map(row => (cellsOf(row)[stage] ?? "").replace(/[*_\x60]/gu, "").trim());
+  if (labels.some(label => wikiStageLabels(label).length !== 1
+    || !/^(?:[mv]\d+(?:\.\d+)*|(?:phase|stage|milestone)\s*(?:\d+|[a-z])|第\s*[一二三四五六七八九十\d]+\s*阶段)$/iu.test(label))) return [];
+  return new Set(labels.map(label => label.toLowerCase().replace(/\s+/gu, ""))).size === labels.length && labels.length >= 2 ? labels : [];
+}
+
 export function wikiSourceTableRole(code: WikiSourceCode): "delivery" | "comparison" | undefined {
   if (code.language !== TABLE || !literalSourceRows(code)) return;
+  if (wikiRoadmapTableStages(code).length) return "delivery";
   const columns = cellsOf(code.text.trim().split("\n")[0]);
   if (columns.some(column => /功能|能力|模块|\b(?:features?|capabilit(?:y|ies)|modules?)\b/iu.test(column))
     && columns.some(column => /开放|可用|上线|交付|首发|纳入|\b(?:availability|release|shipping|included|enabled)\b/iu.test(column))) return "delivery";

@@ -1,0 +1,9 @@
+.wiki-evidence-review { margin-block: 0.8rem; }
+.wiki-evidence-review ul { list-style: none; padding-inline-start: 0; }
+.wiki-evidence-review li { margin-block: 0.4rem; }
+.wiki-evidence-review summary { cursor: pointer; overflow-wrap: anywhere; }
+.wiki-evidence-review-item { padding: 0.45rem 0.7rem; }
+.wiki-evidence-review-item p { margin-block: 0.4rem; }
+.wiki-evidence-review-item blockquote, .wiki-evidence-review-original div { margin: 0.6rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wiki-evidence-review-original div { max-block-size: 18rem; overflow: auto; }
+.wiki-evidence-review-item button { margin: 0.25rem 0.4rem 0.25rem 0; }

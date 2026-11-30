@@ -6,8 +6,10 @@ import {wikiSourceReading} from "../shared/wiki-source-reading";
 import {resolveWikiReading} from "../ai/wiki-knowledge-reading";
 import {wikiLocalAnswer} from "../ai/wiki-question-parse";
 import {knowledgeTerms,knowledgeVersion} from "../shared/knowledge-subject";
-import {asksForDiscussionArtifact} from "../shared/statement-evidence";
-import {wikiBlockedUnitIds} from "../shared/wiki-knowledge";
+import {asksForDiscussionArtifact,referenceEvidence} from "../shared/statement-evidence";
+import {wikiUnitDecisionOrigin} from "../ai/wiki-knowledge-state";
+import {wikiUserChooses} from "../shared/wiki-user-choice";
+import {pastedUserText,wikiBlockedUnitIds} from "../shared/wiki-knowledge";
 import {unified} from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
@@ -15,6 +17,7 @@ import type {Nodes} from "mdast";
 
 type Reading=ReturnType<typeof resolveWikiReading>;
 type EvidenceStatus="confirmed"|"open"|"scope"|"historical";
+const QUOTE_LIMIT=260;
 const MAX_ENTRIES=24;
 const MAX_PER_CHAPTER=4;
 const bounded=(value:string,limit:number)=>{
@@ -38,7 +41,7 @@ function visibleText(node:Nodes):string{
 }
 
 function relevantExcerpt(original:string,claim:string,answer?:string){
- const limit=260;
+ const limit=QUOTE_LIMIT;
  const terms=new Set(evidenceTerms(claim));
  const identifiers=[...new Set((claim.match(/\b(?:[A-Z][a-z][\w.-]+|[a-z]+[A-Z]\w*|[A-Z][A-Z0-9]*_[\w]+)\b/gu)??[])
   .filter(id=>!claim.startsWith(id)||/[\p{Script=Han}]|[._-]/u.test(claim)||/[A-Z]/u.test(id.slice(1))))].map(id=>id.toLowerCase());
@@ -101,6 +104,21 @@ function relevantExcerpt(original:string,claim:string,answer?:string){
  return {excerpt:bounded(best,limit),format:"prose" as const};
 }
 
+/** Compare each part of a decision without its table labels or generic wording. */
+function decisionClauses(text:string){
+ return text.split(/[，,；;。！？\n]+/u).map(part=>factTextKey(part.trim()
+  .replace(/^(?:做|不做)[：:]\s*/u,"")
+  .replace(/^(?:明确排除|排除|不做)(.+?)(?:方案)?$/u,"不开发$1")
+  .replace(/桌面端\s*[（(]desktop[）)]/giu,"桌面端")
+  .replace(/^(?:软件|项目)?采用(.{1,24}?)形式开发$/u,"开发$1")
+  .replace(/^(?:(?:软件|项目)(?:将|会)?)?开发(.{1,24}?)应用$/u,"开发$1"))).filter(Boolean);
+}
+
+function containsDecision(whole:string,part:string){
+ const kept=decisionClauses(whole),restated=decisionClauses(part);
+ return restated.length>0&&restated.every(clause=>kept.includes(clause));
+}
+
 /** Select bounded evidence from the selected chapters by using saved claims and their receipts. */
 export function projectKeyEvidence(session:FocusSession,pages:readonly FocusSection[],reading?:Reading){
  if(!pages.length)return [];
@@ -132,7 +150,7 @@ export function projectKeyEvidence(session:FocusSession,pages:readonly FocusSect
   &&selectedUnits.has(relation.newer)&&hasOriginal(relation.newer)&&reading?.statuses.get(relation.newer)==="confirmed").map(relation=>[relation.older,relation.newer]));
  const subjects=new Map(reading?.organization?.subjects.map(subject=>[subject.id,subject.unitIds]));
  const seen=new Set<string>();
- const chapters=pages.map(page=>{
+ const candidates=pages.map(page=>{
   if(page.userEdited||page.origin)return [];
   const owned=reading?.organization?.chapters.find(chapter=>chapter.id===page.id||chapter.id===page.wikiOwnerId);
   const routed=new Set(owned?.subtopics.flatMap(topic=>topic.subjectIds.flatMap(id=>subjects.get(id)??[])));
@@ -142,7 +160,7 @@ export function projectKeyEvidence(session:FocusSession,pages:readonly FocusSect
    const ref=originalRefs(unit.evidence.conversationId,unit.evidence.messageId).find(ref=>page.evidenceIds.includes(ref.id)&&wikiQuoteRange(ref.excerpt,unit.evidence.quote));
    return ref?[{text:unit.statement,quote:unit.evidence.quote,evidenceIds:[ref.id],unitIds:[id],holder:"decided"}]:[];
   });
-  const rows=[...savedChoices,...page.claims??[]].flatMap(claim=>{
+  return [...savedChoices,...page.claims??[]].flatMap(claim=>{
    if(claim.markOnly||claim.verification==="uncertain"||!claim.text.trim()||claim.text.length<8)return [];
    const ids=claim.unitIds??[];
    const current = ids.flatMap(id=>reading?.statuses.get(id)??[]);
@@ -176,13 +194,21 @@ export function projectKeyEvidence(session:FocusSession,pages:readonly FocusSect
     const approval=approvals.find(item=>item.unit.evidence.conversationId===ref.conversationId&&item.approval.messageId===ref.messageId)?.approval;
     const author=receipt?.role??session.sourceRoles?.[ref.conversationId]?.[ref.messageId]??unit?.evidence.role??(approval?"user":undefined);
     const confirmation=author==="user"&&(!claim.evidenceIds.includes(id)||Boolean(approval));
-    const bound=unit?.evidence.quote&&wikiQuoteRange(ref.excerpt,unit.evidence.quote)?unit.evidence.quote:undefined;
+    const bound=unit?.evidence.quote;
     const excerpt=confirmation?approval?.quote??(receipt&&session.scope?.kind!=="goal"?ref.excerpt:undefined)
      :bound??(claim.quote&&wikiQuoteRange(ref.excerpt,claim.quote)?claim.quote:undefined);
-    if(confirmation&&!excerpt)return [];
+    const range=excerpt&&wikiQuoteRange(ref.excerpt,excerpt);
+    const original=range?ref.excerpt.slice(range.start,range.end):undefined;
+    if(confirmation&&!original)return [];
+    const pasted=Boolean(unit?.evidence.pasted||author==="user"&&(pastedUserText(ref.excerpt)||original&&referenceEvidence(ref.excerpt,original)));
+    const direct=Boolean(status==="confirmed"&&!confirmation&&!answer&&author==="user"&&!pasted&&original
+     &&Array.from(original).length<=QUOTE_LIMIT&&(unit?confirmedUnits.includes(unit.id)&&wikiUnitDecisionOrigin(unit)==="user_message"
+      :claim.verification==="supported"&&wikiUserChooses(original)));
     // The approving reply can be a short “yes”, which is still a valid receipt.
-    const display=confirmation?{excerpt:bounded(excerpt!,260),format:"prose" as const}:relevantExcerpt(excerpt??"",claim.text,answer?.answer);
-    return [{messageId:ref.messageId,conversationId:ref.conversationId,refId:ref.id,author,...display,confirmation,discussedAt:timestamp(receipt?.discussedAt)}];
+    const display=(confirmation||direct)&&original?{excerpt:bounded(original,QUOTE_LIMIT),format:"prose" as const}
+     :relevantExcerpt(excerpt??"",claim.text,answer?.answer);
+    return [{messageId:ref.messageId,conversationId:ref.conversationId,refId:ref.id,author,...display,
+     pasted,direct,sourceVersion:ref.sourceSignature??ref.sourceVersionId,confirmation,discussedAt:timestamp(receipt?.discussedAt)}];
    });
    const original=sources.find(source=>!source.confirmation&&source.excerpt)||sources.find(source=>!source.confirmation);
    const approval=sources.find(source=>source.confirmation);
@@ -191,17 +217,39 @@ export function projectKeyEvidence(session:FocusSession,pages:readonly FocusSect
    const confirmation=answer?{question:bounded(answer.question,260),answer:bounded(answer.answer,260),at:timestamp(answer.at)}
     :recorded?{at:timestamp(recorded)}:undefined;
    const newer=ids.map(id=>replacements.get(id)).find(Boolean);
-   return [{chapter:page.wikiDisplayTitle??page.title,text:bounded(claim.text,360),status,sources:approval?[original,approval]:[original],confirmation,
+   return [{chapter:page.wikiDisplayTitle??page.title,text:bounded(claim.text,360),related:undefined as string[]|undefined,
+    scope:claim.scope,status,sources:approval?[original,approval]:[original],confirmation,
     replacedBy:newer?bounded(units.get(newer)?.statement??"",220):undefined}];
   });
-  const confirmed=rows.filter(row=>row.status==="confirmed").sort((a,b)=>Number(boundaryDecision.test(b.text))-Number(boundaryDecision.test(a.text)));
+ });
+ const directGroups=new Map<string,{chapterIndex:number;rows:typeof candidates[number]}>();
+ const independent=candidates.map((rows,chapterIndex)=>rows.filter(row=>{
+   const source=row.sources[0];
+   if(!source.direct||row.confirmation||row.replacedBy||row.sources.length!==1)return true;
+   const key=JSON.stringify([source.conversationId,source.messageId,source.sourceVersion,source.excerpt,row.scope]);
+   const group=directGroups.get(key);
+   if(group)group.rows.push(row);else directGroups.set(key,{chapterIndex,rows:[row]});
+   return false;
+ }));
+ const directByChapter=new Map<number,typeof candidates[number]>();
+ for(const {chapterIndex,rows} of directGroups.values()){
+   const chapter=rows[0].chapter;
+   const ordered=rows.sort((a,b)=>decisionClauses(b.text).length-decisionClauses(a.text).length||b.text.length-a.text.length);
+   const [first,...rest]=ordered, kept=[first];
+   for(const row of rest)if(!kept.some(other=>containsDecision(other.text,row.text)))kept.push(row);
+   const grouped={...first,chapter,related:kept.slice(1).map(row=>row.text)};
+   const entries=directByChapter.get(chapterIndex);
+   if(entries)entries.push(grouped);else directByChapter.set(chapterIndex,[grouped]);
+ }
+ const chapters=independent.map((rows,chapterIndex)=>{
+  const confirmed=[...rows.filter(row=>row.status==="confirmed"),...directByChapter.get(chapterIndex)??[]].sort((a,b)=>Number(boundaryDecision.test(b.text))-Number(boundaryDecision.test(a.text)));
   const unique=confirmed.filter((row,index)=>!row.confirmation?.question||!confirmed.slice(0,index).some(other=>other.confirmation?.question===row.confirmation?.question&&other.confirmation?.at===row.confirmation?.at));
   const preferred=rows.filter(row=>row.status==="open"||row.status==="scope").sort((a,b)=>Number(b.status==="open")-Number(a.status==="open"));
   const ordered=[...unique.slice(0,3),...preferred,...unique.slice(3),...rows.filter(row=>row.status==="historical")];
-  const chosen:typeof rows=[];
+  const chosen:typeof ordered=[];
   for(const row of ordered){
-   const key=factTextKey(row.text);
-   if(!key||seen.has(key))continue;
+   const textKey=factTextKey(row.text),key=JSON.stringify([textKey,row.scope]);
+   if(!textKey||seen.has(key))continue;
    seen.add(key);
    chosen.push(row);
    if(chosen.length===MAX_PER_CHAPTER)break;
@@ -218,7 +266,9 @@ export function projectKeyEvidence(session:FocusSession,pages:readonly FocusSect
   }
   if(count===selected.size)break;
  }
- return chapters.flat().filter(row=>selected.has(row)).slice(0,MAX_ENTRIES);
+ return chapters.flat().filter(row=>selected.has(row)).slice(0,MAX_ENTRIES).map(({sources,...row})=>({
+  ...row,sources:sources.map(({direct,sourceVersion,...source})=>{void direct;void sourceVersion;return source;}),
+ }));
 }
 
 export function keyEvidenceMarkdown(entries:ReturnType<typeof projectKeyEvidence>,zh:boolean,sourceLink?:(source:ReturnType<typeof projectKeyEvidence>[number]["sources"][number])=>string){
@@ -233,7 +283,7 @@ export function keyEvidenceMarkdown(entries:ReturnType<typeof projectKeyEvidence
   const heading=chapter===entry.chapter?[]:[`### ${escape(entry.chapter)}`];
   chapter=entry.chapter;
   const details=entry.sources.map(source=>{
-   const role=source.author==="user"?l("用户","User"):source.author==="assistant"?"AI":l("作者未记录","Author unrecorded");
+   const role=source.pasted?l("粘贴资料","Pasted material"):source.author==="user"?l("用户","User"):source.author==="assistant"?"AI":l("作者未记录","Author unrecorded");
    const label=source.confirmation?l("原对话确认","Confirmation in conversation"):source.excerpt?l("原始摘录","Original excerpt"):l("原始消息","Original message");
    const key=JSON.stringify([source.conversationId,source.messageId]);
    const message=messages.get(key)??{number:messages.size+1,id:source.messageId};
@@ -251,7 +301,8 @@ export function keyEvidenceMarkdown(entries:ReturnType<typeof projectKeyEvidence
    return `${meta}\n\n${note}`;
   });
   const confirmation=entry.confirmation;
-  return [...heading,`**${labels[entry.status]}** · ${readable(entry.text)}`,...details,
+  const status = [labels[entry.status],entry.scope].filter(Boolean).map(label=>escape(label!)).join(" · ");
+  return [...heading,`**${status}** · ${readable(entry.text)}`, ...(entry.related?.map(text=>`- ${readable(text)}`)??[]),...details,
    ...confirmation?[`**${l("整理确认","Confirmed during organization")}**${confirmation.at?` · ${shortDate(confirmation.at)}`:""}${confirmation.question?`\n\n- ${l("问题","Question")} ${escape(confirmation.question)}\n- **${l("选择","Selection")}** ${escape(confirmation.answer??"")}`:""}`]:[],
    ...entry.replacedBy?[`${l("后续决定","Later decision")} · ${escape(entry.replacedBy)}`]:[]];
  });

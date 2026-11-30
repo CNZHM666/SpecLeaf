@@ -87,6 +87,34 @@ it("does not ask which roadmap holds when the plans count different steps or non
   expect(wikiVersionQuestions(rival, true)).toMatchObject([{ kind: "roadmap" }]);
 });
 
+it("keeps a first milestone's delivery condition independent of a full roadmap", () => {
+  const sequence = unit(1, "M1 桌面框架，M2 数据模型，M3 首个平台，M4 多平台汇总。");
+  const release = unit(2, "M1 阶段不应等待所有平台接口完成，先跑通手动流程。");
+  const ledger = ledgerOf([sequence, release]);
+  expect(wikiVersionQuestions(ledger, true)).toEqual([]);
+  const olderQuestion = { id: "old", kind: "roadmap" as const, question: "用哪套路线？",
+    options: [{id:"a",label:sequence.statement,unitIds:[sequence.id]},{id:"b",label:release.statement,unitIds:[release.id]}] };
+  const chosen = withVersionAnswer(ledger, olderQuestion, "a");
+  expect(chosen.decisions?.[sequence.id]?.verdict).toBe("confirmed");
+  expect(chosen.decisions?.[release.id]).toBeUndefined();
+});
+
+it("does not turn a confirmed desktop choice and pasted descriptions into rival versions", () => {
+  const decided = unit(1, "软件采用桌面端形式开发，不做浏览器扩展。", { adoption: { status: "user_decision" },
+    evidence: { ...unit(1, "").evidence, role: "user", quote: "扩展先不做我们就做desktop" } });
+  const copy = unit(2, "面向大学生的桌面学习工作台，自动化管理课程与作业。", {
+    evidence: { ...unit(2, "").evidence, role: "user", pasted: true, quote: "面向大学生的桌面学习工作台" },
+  });
+  const old = unit(3, "项目采用桌面端应用，排除浏览器扩展。");
+  const ledger = ledgerOf([decided, copy, old]);
+  ledger.organization!.topics = [{ id: "form", name: "软件形态与核心定位", current: [copy.id, decided.id], earlier: [old.id], open: true }];
+  expect(wikiVersionQuestions(ledger, true)).toEqual([]);
+  const alternative = unit(4, "改为只做浏览器扩展，不开发桌面端。");
+  ledger.batches[0].units.push(alternative);
+  ledger.organization = { ...ledger.organization!, topics: [{ id: "form", name: "软件形态", current: [decided.id, alternative.id], earlier: [], open: true }] };
+  expect(wikiVersionQuestions(ledger, true)).toMatchObject([{ kind: "topic" }]);
+});
+
 it("asks whether a point spread over chapters is one only when most of what was said resembles it", () => {
   const units = [unit(1, "原始消息是唯一事实来源，索引可重建。"), unit(2, "原始消息是事实来源，搜索索引是衍生数据。"),
     unit(3, "严格区分产品演变与正式版本。"), unit(4, "区分用户报告完成与代码验证完成。"), unit(5, "区分计划指标与已验证指标。")];

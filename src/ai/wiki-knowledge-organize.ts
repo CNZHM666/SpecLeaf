@@ -19,7 +19,7 @@ import { sourceMessageSignature } from "../shared/source-signature";
 import { capWikiSubtopics, dissolveUnownedWikiPages, unownedWikiTitle, wikiChapterTarget, wikiSubtopicLimit, WIKI_CHAPTER_ACCEPT_LIMIT } from "./wiki-outline-policy";
 import type { DirectoryPage } from "../shared/wiki-directory";
 import { wikiIsProjectAside } from "../shared/wiki-editorial-cleanup";
-import { aboutNameKey, ledgerWithFailure, ledgerWithoutFailure, modalityConflict, restatedWithin, statementsConflict, wikiBlockedUnitIds, wikiLedgerUnits, wikiOrganizationIncomplete,type WikiProgressFn, type WikiChapterPlan, type WikiKnowledgeLedger, type WikiKnowledgeOrganization, type WikiKnowledgeUnit, type WikiSubject, type WikiUnitRelation } from "../shared/wiki-knowledge";
+import { aboutNameKey, wikiLedgerSourceBlock, ledgerWithFailure, ledgerWithoutFailure, modalityConflict, restatedWithin, statementsConflict, wikiBlockedUnitIds, wikiLedgerUnits, wikiOrganizationIncomplete,type WikiProgressFn, type WikiChapterPlan, type WikiKnowledgeLedger, type WikiKnowledgeOrganization, type WikiKnowledgeUnit, type WikiSubject, type WikiUnitRelation } from "../shared/wiki-knowledge";
 import { wikiQuoteAsksOnlyForFeedback } from "../shared/wiki-said-in-quote";
 import { withWikiLocalFidelity } from "./wiki-unit-fidelity";
 import { wikiByDiscussion, wikiSaidLater } from "../shared/wiki-sources";
@@ -1719,12 +1719,17 @@ export async function organizeLedger(ledger: WikiKnowledgeLedger, input: Omit<Or
       const previous = input.previous ?? ledger.organization;
       const editedLayout = previous?.layoutSignature && previous.layoutSignature !== wikiLayoutSignature(previous);
       const layoutContext = input.directory ?? (!input.fresh && (previous?.layoutContext || editedLayout) ? previous : undefined);
-      const attributed = withWikiLocalFidelity(withDiscussedProjects(ledger));
+      const verified = withWikiLocalFidelity(ledger);
+      const attributed = withDiscussedProjects(verified);
       const blocked = wikiBlockedUnitIds(attributed);
       const scoped = { ...attributed, batches: attributed.batches.map(batch => ({
-        ...batch, units: batch.units.filter(unit => !blocked.has(unit.id) && !wikiQuoteAsksOnlyForFeedback(unit.evidence.quote)
-          && (attributed.documentType === "learning" || attributed.decisions?.[unit.id]?.verdict === "confirmed" || !wikiIsProjectAside(unit))
-          && (!unit.about || attributed.scopeAnswers?.[aboutNameKey(unit.about.name)] !== "exclude")),
+        ...batch, units: batch.units.filter(unit => {
+          if (blocked.has(unit.id) || wikiQuoteAsksOnlyForFeedback(unit.evidence.quote)
+            || unit.about && attributed.scopeAnswers?.[aboutNameKey(unit.about.name)] === "exclude") return false;
+          if (attributed.documentType === "learning" || attributed.decisions?.[unit.id]?.verdict === "confirmed") return true;
+          const code = wikiLedgerSourceBlock(attributed, unit);
+          return !wikiIsProjectAside(code ? { ...unit, evidence: { ...unit.evidence, code } } : unit);
+        }),
       })) };
       const signature = wikiOrganizationSignature(scoped, { ...input, directory: layoutContext });
       const saved = !input.fresh && !editedLayout && !input.directory && previous?.status === "complete"
@@ -1741,7 +1746,7 @@ export async function organizeLedger(ledger: WikiKnowledgeLedger, input: Omit<Or
         const topics = cached.topics ?? await wikiTopicChains(cached, ledger, input, report);
         const organization = { ...cached, topics, report };
         if (wikiOrganizationIncomplete(organization)) organization.status = "partial";
-        return ledgerWithoutFailure({ ...ledger, organization }, "organize");
+        return ledgerWithoutFailure({ ...verified, organization }, "organize");
       }
       let semantic: { vectors: UnitVectors | undefined } | undefined;
       const candidates = wikiCandidateIndex();
@@ -1780,7 +1785,7 @@ export async function organizeLedger(ledger: WikiKnowledgeLedger, input: Omit<Or
       if (wikiOrganizationIncomplete(organization)) organization.status = "partial";
       else await cacheWikiOrganization(signature, organization);
       input.signal.throwIfAborted();
-      return ledgerWithoutFailure({ ...ledger, organization }, "organize");
+      return ledgerWithoutFailure({ ...verified, organization }, "organize");
     } catch { input.signal.throwIfAborted(); return ledgerWithFailure(ledger, "organize"); }
   };
   return input.runId ? measureAILocalStep(input.runId, "wiki", "wiki:knowledge-organize", work, () => ({ ...report })).catch(() => { input.signal.throwIfAborted(); return ledgerWithFailure(ledger, "organize"); }) : work();

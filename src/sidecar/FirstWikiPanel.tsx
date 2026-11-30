@@ -3,13 +3,16 @@ import { useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { DecisionSteps } from "../canvas/components/DecisionSteps";
 import { WikiChapterBody } from "../canvas/components/WikiChapterOverview";
-import type { WikiKnowledgeLedger } from "../shared/wiki-knowledge";
+import { wikiCoverageItems, wikiCoverageNotices, withWikiEvidenceOmitted } from "../shared/wiki-coverage-notices";
+import { WikiEvidenceReviewQueue } from "../canvas/components/WikiEvidenceReviewQueue";
+import type { WikiKnowledgeLedger, WikiKnowledgeUnit } from "../shared/wiki-knowledge";
 import type { FocusSession } from "../shared/focus-session";
-import { discardSidecarDraft, sidecarFirstRunActive, updateSidecarFirstRun, type SidecarUpdateDraft } from "../storage/sidecar-update-drafts";
+import { discardSidecarDraft, sidecarFirstRunActive, saveSidecarDraft, updateSidecarFirstRun, type SidecarUpdateDraft } from "../storage/sidecar-update-drafts";
 import { commandFirstWiki, wikiStageLabel } from "./first-wiki-client";
 import type { ProjectUpdateLogEntry } from "./project-update-log";
 import { ProjectUpdateLog } from "./ProjectUpdateLog";
 import { projectUpdateIssue } from "./project-update-state";
+import { applySidecarFirstDocument } from "./project-save";
 import "./first-wiki-progress.css";
 
 export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, extraLog, onSave, onSaved, onSettings }: {
@@ -28,6 +31,15 @@ export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, extraLog
   const t = (cn: string, en: string) => zh ? cn : en;
   const progress = initial?.progress;
   const document = ready?.document ?? initial?.partial;
+  const coverage = wikiCoverageNotices(ready?.document.wikiKnowledge, zh, undefined, false);
+  const evidenceQueue = wikiCoverageItems(ready?.document.wikiKnowledge).filter(item => item.reason === "evidence");
+  const omitEvidence = async (unit: WikiKnowledgeUnit, omit: boolean) => {
+    if (!ready?.document.wikiKnowledge) return;
+    const wikiKnowledge = withWikiEvidenceOmitted(ready.document.wikiKnowledge, unit, omit);
+    await saveSidecarDraft({ ...draft, revision: crypto.randomUUID(), updatedAt: Date.now(),
+      initialDocument: { ...ready, document: { ...ready.document, wikiKnowledge } } }, draft.revision);
+    void chrome.runtime.sendMessage({ type: "ATLAS_FIRST_WIKI_CHANGED", projectId: draft.projectId }).catch(() => undefined);
+  };
   const controlId = useId();
   const locked = busy || saving;
   const label = ready ? t("首版文档待保存", "First document ready to save") : initial?.state === "confirming" && active ? t("等待写作前确认", "Waiting for confirmation")
@@ -46,7 +58,6 @@ export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, extraLog
     setBusy(true); setError("");
     try {
       if (action === "save") {
-        const { applySidecarFirstDocument } = await import("./project-increment");
         const saved = await applySidecarFirstDocument(draft, zh, new AbortController().signal);
         onSaved?.(saved);
         void chrome.runtime.sendMessage({ type: "ATLAS_FIRST_WIKI_CHANGED", projectId: draft.projectId, savedSessionId: saved.id }).catch(() => undefined);
@@ -66,7 +77,7 @@ export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, extraLog
   </> : <>
     <button type="button" disabled={locked} onClick={() => setConfirmDiscard(true)}>{t("丢弃草稿", "Discard draft")}</button>
     {ready ? <button className="primary" type="button" disabled={locked || stale}
-      onClick={onSave ?? (() => void runAction("save"))}>{t("保存首版", "Save first document")}</button>
+      onClick={onSave ?? (() => void runAction("save"))}>{locked ? t("正在保存…", "Saving…") : t("保存首版", "Save first document")}</button>
       : initial?.input && <button type="button" className="primary" disabled={locked} onClick={() => void runAction("start")}>
         <Play size={14} aria-hidden="true"/>{t("继续整理", "Resume generation")}
       </button>}
@@ -89,6 +100,11 @@ export function FirstWikiPanel({ draft, zh, actionsHost, saving, stale, extraLog
       {progress && progress.total > 0 && <small>{progress.done} / {progress.total}</small>}
     </div>}
     {error || initial?.error ? <p role="alert">{error || initial?.error}</p> : null}
+    {coverage.length > 0 && <p role="status">{coverage.join(" · ")}</p>}
+    {ready && evidenceQueue.length > 0 && <details>
+      <summary>{t("核对依据", "Check evidence")} · {evidenceQueue.filter(item => !item.omitted).length}</summary>
+      <WikiEvidenceReviewQueue items={evidenceQueue} session={ready.document} originals={ready.version.messages} zh={zh} onOmit={omitEvidence}/>
+    </details>}
     {stale && <p role="status">{t("项目有新版本，首版草稿已保留。", "The project has a newer version. This draft is kept.")}</p>}
     {initial?.state === "confirming" && active && !initial.confirmed && initial.ledger && <DecisionSteps key={initial.id} ledger={initial.ledger} zh={zh} onDone={(_counts, apply) => void decide(apply)}/>}
     {logOpen && <ProjectUpdateLog entries={logEntries} zh={zh} id={controlId + "-log"}/>}

@@ -32,6 +32,7 @@ import { sidecarProjectHead } from "../storage/sidecar-projects";
 import { sidecarWritingMode } from "../shared/wiki-writing-modes";
 import type { DirectoryPage } from "../shared/wiki-directory";
 import { applyProjectDirectory, planProjectDirectory } from "./project-directory";
+import { commitSidecarWiki } from "./project-save";
 import { changeDirectoryId, NEW_CHAPTER_DESTINATION_PREFIX } from "./project-update-state";
 import type { SidecarUpdateDraft } from "../storage/sidecar-update-drafts";
 
@@ -962,64 +963,6 @@ export async function applyProjectIncrement(preview: ProjectIncrement, selected:
   return commitSidecarWiki(preview.project, preview.version, zh, (current, now) =>
     !selected.length && (preview.unmatchedCitations || preview.changes.length)
       ? current : nextProject(current, preview, selected, now, zh, useOutline), signal, draft);
-}
-
-export function applySidecarFirstDocument(draft: SidecarUpdateDraft, zh: boolean, signal: AbortSignal): Promise<FocusSession> {
-  const initial = draft.initialDocument;
-  if (!initial) throw new Error("Missing first document draft");
-  const { project, version, document } = initial;
-  return commitSidecarWiki(project, version, zh, (current, now) => ({
-    ...document, id: crypto.randomUUID(), title: current.title, goal: current.goal || document.goal, status: "ready",
-    canvasId: current.canvasId, rootSessionId: current.rootSessionId ?? current.id, previousSessionId: current.id,
-    livingProject: current.livingProject, sidecarWritingMode: current.sidecarWritingMode, sidecarConversationIds: current.sidecarConversationIds,
-    sidecarGenerationLog: draft.initialLog,
-    createdAt: now, updatedAt: now, continuationUpdate: { at: now, conversationId: version.conversationId, sectionIds: document.sections.map(section => section.id) },
-  }), signal, draft, true);
-}
-
-/** Apply a sidebar proposal against the project head and captured source atomically. */
-async function commitSidecarWiki(project: FocusSession, version: SourceVersion, zh: boolean,
-  prepare: (current: FocusSession, now: number) => FocusSession, signal?: AbortSignal, draft?: SidecarUpdateDraft, allowNewerSource = false): Promise<FocusSession> {
-  signal?.throwIfAborted();
-  const db = await getDatabase();
-  const tx = db.transaction(["focusSessions", "canvases", "conversations", "messages", "sourceVersions", "sidecarUpdateDrafts"], "readwrite");
-  const sessions = tx.objectStore("focusSessions"), canvases = tx.objectStore("canvases");
-  const [all, canvas, source, messages, storedDraft] = await Promise.all([
-    sessions.getAll(), project.canvasId ? canvases.get(project.canvasId) : undefined,
-    tx.objectStore("conversations").get(version.conversationId),
-    tx.objectStore("messages").index("by-conversation").getAll(version.conversationId),
-    draft ? tx.objectStore("sidecarUpdateDrafts").get(draft.id) : undefined,
-  ]);
-  if (draft && storedDraft?.revision !== draft.revision) {
-    await tx.done;
-    throw Object.assign(new Error("Sidecar draft changed"), { code: "SIDECAR_DRAFT_CHANGED" });
-  }
-  const current = sidecarProjectHead(all, project);
-  if (!current || current.id !== project.id || current.updatedAt !== project.updatedAt || sidecarWritingMode(current) !== sidecarWritingMode(project) || focusEditSignature(current) !== focusEditSignature(project) ||
-    (project.canvasId && (!canvas || isDeletedProject(canvas))) || !source || !isCurrentHydrationComplete(source) ||
-    (!allowNewerSource && sourceVersion(version.conversationId, messages, 0).id !== version.id)) {
-    await tx.done;
-    throw Object.assign(fail(zh, "项目或对话已有变化，请重新查看更新。", "The project or chat changed. Review the update again."),
-      { code: "SIDECAR_PREVIEW_STALE" });
-  }
-  const now = Math.max(Date.now(), current.updatedAt + 1, current.createdAt + 1);
-  let next: FocusSession;
-  try { next = prepare(current, now); }
-  catch (error) { await tx.done; throw error; }
-  const versions = tx.objectStore("sourceVersions");
-  const existing = next === current ? undefined : await versions.get(version.id);
-  if (next === current || signal?.aborted) {
-    await tx.done;
-    signal?.throwIfAborted();
-    return current;
-  }
-  if (!existing) await versions.add(version);
-  if (canvas) await canvases.put({ ...canvas, sourceConversationIds: [...new Set([...(canvas.sourceConversationIds ?? []), ...next.sourceConversationIds])], updatedAt: now });
-  await sessions.put(next.wikiKnowledge ? { ...next, wikiKnowledge: compactWikiSourceBlocks(next.wikiKnowledge) } : next);
-  if (draft) await tx.objectStore("sidecarUpdateDrafts").delete(draft.id);
-  await tx.done;
-  notifyProjectChange({type:"ATLAS_PROJECT_VERSION_SAVED"});
-  return next;
 }
 
 export async function undoProjectIncrement(project: FocusSession, zh: boolean): Promise<FocusSession> {

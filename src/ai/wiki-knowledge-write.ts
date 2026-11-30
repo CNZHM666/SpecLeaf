@@ -33,7 +33,7 @@ import { measureAILocalStep } from "./pipeline-timing";
 import { sourceMessageSignature } from "../shared/source-signature";
 import { curateWikiUnits, wikiSafetyRule, type WikiCuratedView } from "./wiki-knowledge-select";
 import { wikiArbitrationStatuses, wikiDecisionConflicts } from "./wiki-decision-arbitration";
-import type { WikiWritingEvent, WikiWritingMode } from "../shared/wiki-knowledge";
+import type { WikiDraftCoverageGap, WikiWritingEvent, WikiWritingMode } from "../shared/wiki-knowledge";
 import { wikiConfirmedQuestionTexts } from "./wiki-question-parse";
 import { mergeOverlappingRows, pendingDisagreements, scopeDisagreements, scopeTables, stageWord, staleValueNotes, statusClashes, versionDisagreements } from "./wiki-draft-checks";
 import { lostNegation, tableNegationCovered } from "./wiki-negation-review";
@@ -67,12 +67,13 @@ import { currentCapabilityState, outdatedCapabilityReports, pastCapabilityWords,
 import { bareSetting, screenSizeOf, settingsOf } from "./wiki-later-settings";
 import { droppedEchoTables, droppedOverriddenDefaults, droppedReplacedClauses, droppedStatusAsides } from "./wiki-unclaimed-asides";
 import { ordinalLabelledItems } from "./wiki-ordinal-labels";
-import { droppedCrossChapterLimits, droppedRepeatedExclusions, earlierVersionsLast, droppedEchoedReports, droppedTableEchoes, droppedEnglishAsides, droppedContainedDecisions, droppedCoveredListings, foldedValueDecisions, joinedLeadRepeats, droppedDecisionEchoes, droppedInnerRepeats, mergedLabelledLists, droppedOpeningRepeats, droppedRepeatedSentences, droppedUncitedParagraphs, droppedUnrelatedParagraphs, labelledSubjectlessItems, restoredFragments, trimmedDecidedClaims, webPlatformKept } from "./wiki-fragments";
+import { droppedCrossChapterLimits, droppedRepeatedExclusions, earlierVersionsLast, droppedEchoedReports, droppedTableEchoes, droppedEnglishAsides, droppedContainedDecisions, droppedCoveredListings, foldedValueDecisions, joinedLeadRepeats, droppedDecisionEchoes, droppedInnerRepeats, mergedLabelledLists, droppedOpeningRepeats, droppedRepeatedSentences, droppedUncitedParagraphs, droppedUnrelatedParagraphs, labelledSubjectlessItems, repairedBorrowedReferenceSubjects, restoredFragments, trimmedDecidedClaims, webPlatformKept } from "./wiki-fragments";
 import { droppedContainedRepeats, droppedRepeatedListItems, droppedRepeatedParagraphs, mergeWikiRelatedParagraphs, splitUnrelatedSentences, wikiParagraphScope as sourceScope } from "./wiki-paragraph-repeats";
 import { englishDraftPunctuation, englishText, joinSentence, withStop } from "../shared/wiki-sentences";
 import { isSourceCodeParagraph, placedSourceCode, sourceBlockResolvedProblems, sourceBlockSupportsRows, wikiSourceTableRole, withoutPlaceholderFences, withoutSourceBlockRepeats } from "../shared/wiki-source-code";
-import { aboutNameKey, conditionKept, droppedWikiConditions, wikiStatementWithConditions, wikiUnitConditions, wikiBlockedUnitIds, wikiUncoveredMessageCount, groupMemberConditions, ledgerWithFailure, ledgerWithoutFailure, statesCore, type WikiExplanationGroup, type WikiProgressFn, type WikiDraftClaim, CRITICAL_PROBLEM, DECIDING_KINDS, protectedDifference, exactDetail, keepsDetail, similarStatements, statementsConflict, modalityConflict, userAnswersByUnit, WIKI_EXCEPTION, wikiLedgerUnits, wikiUnitDetails, type WikiDraftChapter, type WikiKnowledgeLedger, type WikiKnowledgeOrganization, type WikiKnowledgeUnit, type WikiUnitRelation, type WikiUnitDraft, type WikiUnitStatus, type WikiTopicChain } from "../shared/wiki-knowledge";
+import { aboutNameKey, conditionKept, droppedWikiConditions, wikiStatementWithConditions, wikiUnitConditions, wikiBlockedUnitIds, wikiResearchRole, wikiUncoveredMessageCount, groupMemberConditions, ledgerWithFailure, ledgerWithoutFailure, statesCore, type WikiExplanationGroup, type WikiProgressFn, type WikiDraftClaim, CRITICAL_PROBLEM, DECIDING_KINDS, protectedDifference, exactDetail, keepsDetail, similarStatements, statementsConflict, modalityConflict, userAnswersByUnit, WIKI_EXCEPTION, wikiLedgerUnits, wikiUnitDetails, type WikiDraftChapter, type WikiKnowledgeLedger, type WikiKnowledgeOrganization, type WikiKnowledgeUnit, type WikiUnitRelation, type WikiUnitDraft, type WikiUnitStatus, type WikiTopicChain } from "../shared/wiki-knowledge";
 import { wikiUnitChapterHomes } from "../shared/wiki-chapter-links";
+import { withWikiLocalFidelity } from "./wiki-unit-fidelity";
 import { wikiUnitPlatform } from "../shared/wiki-sources";
 import { INCOMPLETE_WIKI_PROSE, literalWikiProse, restoredConditionalNegation, wikiChapterIntegrity, wikiIncompleteProse } from "./wiki-integrity";
 
@@ -921,7 +922,7 @@ Write one chapter from the supplied knowledge units in the requested locale. Tre
 
 Opening: ${WIKI_OPENING_INSTRUCTIONS} The first part returns opening and binds it to the units it actually states in openingUnitIds. Write other decisions in their owning topic.
 
-Evidence: use the units' status and exact details. Each important unit is covered with its named conditions and values. A confirmed unit carries only its own conclusion. userAnswer and liftedByAnswer apply only to the answered axis. Keep unsupported effects unverified, and distinguish relayed material from the author's own view. A declined alternative stays out of the effective plan. A contested decision preserves both confirmations and the unresolved choice. A unit's about or platform identifies its source subject or proposer. Keep competing platform proposals each with its platform. Preserve comparison figures under their own product, measure, date and stage. A stage label, reported count, target or estimate keeps its original role and scope. When currentState is supplied, cite the dated report and planned capability together. Keep scopeConditions, exceptions and partValues with the relevant claims. Treat verifiedChange on a resolved replaces/rejects relation as replacement evidence. plan and planScope distinguish roadmap proposals. Use a separately attributed block for each unresolved plan and preserve its order and stages. Keep known historical scope and dates with the relevant point. Avoid unsourced conclusions or guarantees.
+Evidence: use the units' status and exact details. Each important unit is covered with its named conditions and values. A confirmed unit carries only its own conclusion. userAnswer and liftedByAnswer apply only to the answered axis. Keep unsupported effects unverified, and distinguish relayed material from the author's own view. A declined alternative stays out of the effective plan. A contested decision preserves both confirmations and the unresolved choice. A unit's about or platform identifies its source subject or proposer. Keep competing platform proposals each with its platform. A nearby reference or section title does not own another project's requirement. Prefer the original discussion for each cited fact when later material only copies or reviews it; relayed material can still support details no original supplies. Preserve comparison figures under their own product, measure, date and stage. A stage label, reported count, target or estimate keeps its original role and scope. When currentState is supplied, cite the dated report and planned capability together. Keep scopeConditions, exceptions and partValues with the relevant claims. Treat verifiedChange on a resolved replaces/rejects relation as replacement evidence. plan and planScope distinguish roadmap proposals. Use a separately attributed block for each unresolved plan and preserve its order and stages. Keep known historical scope and dates with the relevant point. Avoid unsourced conclusions or guarantees.
 
 Composition: use each subtopic's readingFocus to plan one answer before writing. Start with the main claim, then explain the mechanism or reason the source supports, and keep the matching condition or failure behavior in the same passage. Combine supporting units into that passage; use a new paragraph when the question or evidence status changes. A complete one-sentence definition is fine. There is no sentence or paragraph quota. Do not invent transitions that imply an unsupported cause, sequence or approval. Combine supported restatements only within the same scope and status. Explain only the local implication of a dependency assigned elsewhere. Use prose for explanations, lists for parallel rules, stages for ordered steps, and a compact GFM table only for reference data or useful comparisons. Before a table explain what question it resolves if the preceding text has not done so; do not restate the headers. For a flow with branches, state what triggers each branch. Cite source code and tables by their actual role. Keep target requirements, user reports and implementation evidence distinct. Attribute a continuous proposal once; the application renders status markers. Use bold only for a key term on first use or a brief key conclusion, never a whole sentence or ordinary table cells. Keep raw IDs and metadata out of body text.
 
@@ -3739,6 +3740,8 @@ export async function writeWikiDraft(input: WriteInput): Promise<WikiUnitDraft> 
     && (!unit.about || input.ledger.scopeAnswers?.[aboutNameKey(unit.about.name)] !== "exclude")));
   const boundComparisonRows = bindWikiComparisonRows(chapters, comparisonCandidates, statuses);
   if (boundComparisonRows) report.comparison_rows_bound = boundComparisonRows;
+  const repairedOwners = repairedBorrowedReferenceSubjects(chapters, units);
+  if (repairedOwners) report.paragraph_reference_subjects_repaired = repairedOwners;
   validateFinalClaims(chapters, units, report, organization.relations, statuses);
   // A note on the parts' values whose list a check dropped ("这些差异……讨论中未明确" after the rule alone).
   const orphanNotes = droppedOrphanPartNotes(chapters);
@@ -4020,7 +4023,8 @@ export async function writeWikiDraft(input: WriteInput): Promise<WikiUnitDraft> 
     const chapter = chapters.find(chapter => placedIn.get(chapter.id)?.includes(id)) ?? chapters[0];
     chapter?.problems.push(`"${units.get(id)?.about?.name ?? units.get(id)?.subject ?? id}" required research point is missing`);
   }
-  const repeatedLimits = droppedCrossChapterLimits(chapters, wikiUnitChapterHomes(organization));
+  const unitHomes = wikiUnitChapterHomes(organization);
+  const repeatedLimits = droppedCrossChapterLimits(chapters, unitHomes);
   if (repeatedLimits) {
     report.cross_chapter_limits_dropped = repeatedLimits;
     for (const chapter of chapters) chapter.body = withoutEmptyWikiHeadings(chapter.body);
@@ -4063,6 +4067,19 @@ export async function writeWikiDraft(input: WriteInput): Promise<WikiUnitDraft> 
     ...(sourceCoverage.bindings.get(chapter.id) ?? []).filter(row => chapter.body.includes(row.markdown)).map(row => row.unit.id),
   ]));
   const requiredIds = [...selected].filter(id => statuses.get(id) === "confirmed" || view.requiredConclusions?.has(id) || view.requiredResearch?.has(id));
+  const writtenReferences = new Set(all.filter(unit => unit.about && writtenIds.has(unit.id)).map(unit => aboutNameKey(unit.about!.name)));
+  const missingResearch = new Set(researchMissing);
+  const coverageGaps: WikiDraftCoverageGap[] = learningDocument ? [] : all.flatMap(unit => {
+    const id = unit.id, chapterId = unitHomes.get(id), state = statuses.get(id);
+    if (state === "history" || input.ledger.decisions?.[id]?.verdict === "rejected" || blockedComparisonRows.has(id)) return [];
+    if (!missingResearch.has(id)) {
+      if (writtenIds.has(id) || !chapterId && !selected.has(id)) return [];
+      const uncoveredReference = wikiResearchRole(unit) && !writtenReferences.has(aboutNameKey(unit.about!.name));
+      if (state !== "confirmed" && !uncoveredReference) return [];
+    }
+    return [{ unitId: id, chapterId, reason: selected.has(id) ? "unwritten" : "not_selected" }];
+  });
+  if (coverageGaps.some(gap => gap.reason === "unwritten")) quality.passed = false;
   Object.assign(report, { selected_unwritten: [...selected].filter(id => !writtenIds.has(id)).length,
     required_selected: requiredIds.length, required_unwritten: requiredIds.filter(id => !writtenIds.has(id)).length, critical_coverage: criticalCoverage });
   Object.assign(report, { critical_problems: critical, problems: problems.length, research_missing: researchMissing.length,
@@ -4087,7 +4104,7 @@ export async function writeWikiDraft(input: WriteInput): Promise<WikiUnitDraft> 
     chapter.sourceBlocks=wikiBlockPresentation(chapter.body,{zh:!/^en/iu.test(input.locale),units:sourceUnits}).decisions;
     for(const decision of chapter.sourceBlocks)report[`source_blocks_${decision.mode}`]=(report[`source_blocks_${decision.mode}`]??0)+1;
   }
-  return { version: 1, writingMode: input.ledger.writingMode, generatedAt: Date.now(), status: report.write_parts_lost || critical ? "partial" : "complete", chapters: displayChapters, ...(omittedChapters.length ? { omittedChapters } : {}), report, quality, ...(baseline.length ? { baseline } : {}), ...(invariants.length ? { invariants: invariants.slice(0, MAX_INVARIANTS_KEPT) } : {}) };
+  return { version: 1, writingMode: input.ledger.writingMode, generatedAt: Date.now(), status: report.write_parts_lost || critical ? "partial" : "complete", chapters: displayChapters, ...(coverageGaps.length ? { coverageGaps } : {}), ...(omittedChapters.length ? { omittedChapters } : {}), report, quality, ...(baseline.length ? { baseline } : {}), ...(invariants.length ? { invariants: invariants.slice(0, MAX_INVARIANTS_KEPT) } : {}) };
 }
 
 /** The generation and panel hook: timed as its own step; a failure keeps the ledger without a draft. */
@@ -4103,11 +4120,12 @@ export async function writeLedgerDraft(ledger: WikiKnowledgeLedger, input: Omit<
     try {
       // Versions the user said both hold are written side by side, not as a change.
       // Units a broad subject carried into the wrong chapter are written where their kind belongs (placeUnitsByKind).
-      const { ledger: reading, report: placed } = resolveWikiReading(ledger);
+      const verified = withWikiLocalFidelity(ledger);
+      const { ledger: reading, report: placed } = resolveWikiReading(verified);
       const draft = await writeWikiDraft({ ...input, ledger: reading });
       report = { ...draft.report, ...placed };
       if (!draft.chapters.some(chapter => chapter.paragraphs.length)) { report.kept_previous = 1; return failed(); }
-      return ledgerWithoutFailure({ ...ledger, draft: { ...draft, generatedAt: Math.max(draft.generatedAt, ledger.decisionsAt ?? 0), report },
+      return ledgerWithoutFailure({ ...verified, draft: { ...draft, generatedAt: Math.max(draft.generatedAt, ledger.decisionsAt ?? 0), report },
         publishedDecisionRevisions: undefined }, "write");
     } catch { input.signal.throwIfAborted(); return failed(); }
   };

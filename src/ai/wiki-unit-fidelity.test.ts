@@ -1,11 +1,42 @@
 import { describe, expect, it } from "vitest";
-import { reanchorWikiUnit, statementDrift, trimmedQuote, wikiCompleteDetail } from "./wiki-unit-fidelity";
-import type { WikiKnowledgeUnit } from "../shared/wiki-knowledge";
+import { reanchorWikiUnit, statementDrift, trimmedQuote, wikiCompleteDetail, withWikiLocalFidelity } from "./wiki-unit-fidelity";
+import { wikiBlockedUnitIds, type WikiKnowledgeLedger, type WikiKnowledgeUnit } from "../shared/wiki-knowledge";
 
 const unit = (statement: string, quote: string, role: "user" | "assistant" = "assistant"): WikiKnowledgeUnit => ({ id: `u:${statement.length}`, subject: "订单", statement, kind: "plan", details: [], delivery: "unknown", adoption: { status: role === "assistant" ? "proposal" : "unknown" },
   evidence: { evidenceId: "e", conversationId: "c", messageId: "m", messageIndex: 1, role, pasted: false, quote } });
 
 describe("statements saying more than their source", () => {
+  it("recovers a named reference recommendation clipped into the next heading", () => {
+    const section = "StudyDash —— 最值得作为技术基础研究";
+    const supported = "**我的评价：** 如果你想做自己的 Campus Toolbox，我会优先研究它的架构、数据模型、平台适配器和同步机制。";
+    const quote = supported + "\n\n### 2. StudyHub —— 平台覆盖与你的需求非常接近";
+    const statement = "作为多平台学习进度聚合的开源项目，其架构、数据模型、平台适配器和同步机制值得优先研究。";
+    const original = unit(statement, quote);
+    const point: WikiKnowledgeUnit = { ...original, subject: "StudyDash", about: { name: "StudyDash", role: "reference" },
+      adoption: { status: "unknown" }, evidence: { ...original.evidence, section } };
+    const source = `### 1. ${section}\n\n${quote}\n\nStudyHub 是开源小程序。`;
+    expect(statementDrift(point, source)).toEqual(["assertion topic: the statement belongs to a different source heading"]);
+    const repaired = reanchorWikiUnit(point, source);
+    expect(repaired).toMatchObject({
+      id: point.id, statement: "StudyDash 的架构、数据模型、平台适配器和同步机制值得优先研究。",
+      evidence: { quote: supported, section },
+    });
+    expect(statementDrift(repaired, source)).toEqual([]);
+    expect(reanchorWikiUnit(point, source.replace(section, "OtherTool —— 技术基础"))).toBe(point);
+    const unrelated = { ...point, evidence: { ...point.evidence, quote: quote.replace("我会优先研究它的架构、数据模型、平台适配器和同步机制。", "这里是项目介绍。") } };
+    expect(reanchorWikiUnit(unrelated, unrelated.evidence.quote)).toBe(unrelated);
+    const adjacent = { ...point, evidence: { ...point.evidence, quote: quote.replace("研究它的", "研究 StudyHub 的") } };
+    expect(reanchorWikiUnit(adjacent, adjacent.evidence.quote)).toBe(adjacent);
+
+    const ledger: WikiKnowledgeLedger = { version: 1, generatedAt: 1, status: "partial", materials: 1,
+      batches: [{ sourceIds: ["e"], status: "ok", rejected: {}, units: [point], fidelityResults: {
+        [point.id]: { version: 10, signature: "prior-check", blocked: true, remaining: 1, reasons: statementDrift(point, source) },
+      } }] };
+    const rechecked = withWikiLocalFidelity(ledger);
+    expect(rechecked.batches[0].units[0]).toEqual(repaired);
+    expect(wikiBlockedUnitIds(rechecked).has(point.id)).toBe(false);
+  });
+
   it("recovers a clipped technical parameter only from the supporting section of the same message", () => {
     const quote = "校验接口先读取总线配置，然后连接 OLED 屏幕。";
     const statement = quote + "OLED 的 I2C 地址为 0x3C。";
@@ -98,6 +129,7 @@ describe("statements saying more than their source", () => {
     expect(statementDrift(unit("必须保留审批记录。", "保留审批记录"), "所有退款必须保留审批记录，方便追查。")).toEqual([]);
     // Not deciding is no decision word; the user's own choice may be told as chosen.
     expect(statementDrift(unit("退款方式暂不确定。", "退款方式还没想好"), "退款方式还没想好")).toEqual([]);
+    expect(statementDrift(unit("Local-first 是建议，尚未确认为最终采用的决策。", "Local-first 目前只是建议。"), "Local-first 目前只是建议。")).toEqual([]);
     expect(statementDrift(unit("决定使用审批单处理退款。", "就用审批单吧", "user"), "就用审批单吧")).toEqual([]);
   });
 

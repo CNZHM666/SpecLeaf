@@ -1,5 +1,7 @@
 import { DECIDING_KINDS, aboutNameKey, wikiExternalResearch, wikiLedgerUnits, wikiUnitConditions, type WikiScopeAnswer, type WikiKnowledgeLedger, type WikiKnowledgeUnit, type WikiUnitStatus, type WikiUserDecision } from "../shared/wiki-knowledge";
 import { roadmaps, wikiUnitStatuses } from "./wiki-knowledge-write";
+import { wikiTopicChoiceSettled } from "./wiki-knowledge-state";
+import { roadmapStageLabels } from "../shared/wiki-confirmed-roadmap";
 import { exclusiveWikiVersions } from "./wiki-version-conflict";
 import { wikiByDiscussion } from "../shared/wiki-sources";
 import { differingPlans } from "../shared/wiki-differing-plans";
@@ -159,6 +161,10 @@ const STEP_AXES: Array<[string, RegExp]> = [
 /** The axis most of a plan's steps are named on: a weekly plan that ends in "v0.1 Beta" still counts weeks. */
 const stepAxis = (text: string) => STEP_AXES.map(([axis, pattern]) => [axis, text.match(pattern)?.length ?? 0] as const).filter(([, count]) => count).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
 
+// A launch condition mentioning M1 is compatible with a sequence spanning M1–M6.
+const isWholeRoadmap = (units: WikiKnowledgeUnit[]) =>
+  new Set(units.flatMap(unit => roadmapStageLabels(unit.statement))).size >= 2;
+
 const ROADMAP_OPTIONS = 4, OPTION_LINE = 64;
 /** How much an answer changes the document. A topic: its base, more when left open, one per chapter it is told in and
  * more when the user's own idea is among its versions. A roadmap decides a chapter; two versions of one point a line. */
@@ -192,6 +198,7 @@ export function wikiVersionQuestions(ledger: WikiKnowledgeLedger | undefined, zh
         // say different things side by side: asking which one holds asks a question with no answer.
         const axes = labels.map(label => stepAxis(own(label).map(unit => unit.statement).join(" ")));
         if (axes.some(axis => !axis || axis !== axes[0])) continue;
+        if (axes[0] === "milestone" && labels.some(label => !isWholeRoadmap(own(label)))) continue;
         const latest = (label: string) => Math.max(...own(label).map(unit => unit.evidence.messageIndex));
         const options = labels.sort((a, b) => latest(b) - latest(a)).slice(0, ROADMAP_OPTIONS).map(label => {
           const members = own(label), fullest = [...members].sort((a, b) => b.statement.length - a.statement.length)[0];
@@ -257,7 +264,11 @@ export function wikiVersionQuestions(ledger: WikiKnowledgeLedger | undefined, zh
       .sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0));
     versionCache.set(organization, questions);
   }
-  return questions.map(question => {
+  const unitsById = new Map(wikiLedgerUnits(ledger).map(unit => [unit.id, unit]));
+  return questions.filter(question => question.kind !== "topic" || !wikiTopicChoiceSettled({
+    current: question.options.filter(option => option.tag !== "earlier").flatMap(option => option.unitIds),
+    earlier: question.options.filter(option => option.tag === "earlier").flatMap(option => option.unitIds),
+  }, unitsById, ledger.decisions)).map(question => {
     const verdicts = question.options.map(option => option.unitIds.map(id => ledger.decisions?.[id]?.verdict));
     const all = (index: number, verdict: string) => verdicts[index].every(value => value === verdict);
     const answer = verdicts.every(values => values.every(value => value === "open")) ? "open"
@@ -284,6 +295,15 @@ export function withVersionAnswer(ledger: WikiKnowledgeLedger, question: WikiVer
       });
     const at = Date.now();
     return withDecision(withDecision(ledger, chosenOption.unitIds, "confirmed", at, [chosenOption.label]), discarded, "rejected", at);
+  }
+  if (chosenOption && question.kind === "roadmap") {
+    const units = new Map(wikiLedgerUnits(ledger).map(unit => [unit.id, unit]));
+    const options = question.options.map(option => option.unitIds.flatMap(id => units.get(id) ?? []));
+    const at = Date.now();
+    if (options.every(members => stepAxis(members.map(unit => unit.statement).join(" ")) === "milestone")
+      && options.some(members => !isWholeRoadmap(members))) {
+      return withDecision(ledger, chosenOption.unitIds, "confirmed", at, [chosenOption.label]);
+    }
   }
   const ids = question.options.flatMap(option => option.unitIds);
   let next = withDecision(ledger, ids, undefined);

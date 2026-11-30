@@ -3,17 +3,18 @@ $ErrorActionPreference = 'Stop'
 $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $package = Get-Content -LiteralPath (Join-Path $workspace 'package.json') -Raw | ConvertFrom-Json
 $version = $package.version
-if (-not $OutputDirectory) { $OutputDirectory = Join-Path $workspace "release-output/ChatAtlas-$version-$(Get-Date -Format yyyyMMdd-HHmmss)" }
+$productName = 'SpecLeaf'
+if (-not $OutputDirectory) { $OutputDirectory = Join-Path $workspace "release-output/$productName-$version-$(Get-Date -Format yyyyMMdd-HHmmss)" }
 $destination = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $destination) { throw 'Choose a new output directory; existing files will not be overwritten.' }
 $dist = Join-Path $workspace 'dist'
 $manifest = Get-Content -LiteralPath (Join-Path $dist 'manifest.json') -Raw | ConvertFrom-Json
 if ($manifest.version -ne $version) { throw 'Build version differs from package version. Run npm run check first.' }
-if ($manifest.name -ne 'ChatAtlas') { throw 'Unexpected extension name. Build ChatAtlas first.' }
+if ($manifest.name -ne $productName) { throw "Unexpected extension name. Build $productName first." }
 # Fixed permissions name the supported AI sites one by one; any other site is asked for at run time (optional).
 $hosts = @($manifest.host_permissions)
 if ($hosts -notcontains 'https://chatgpt.com/*' -or @($hosts | Where-Object { $_ -notmatch '^https://[a-z0-9-]+(\.[a-z0-9-]+)+/\*$' }).Count) { throw 'Unexpected fixed host permissions.' }
-foreach ($entryPoint in @('atlas.html','sidecar.html')) {
+foreach ($entryPoint in @('atlas.html','sidecar.html','first-wiki.html')) {
   if ((Get-Content -LiteralPath (Join-Path $dist $entryPoint) -Raw) -match 'localhost|127\.0\.0\.1|@vite/client') { throw 'Development loader found. Build production first.' }
 }
 # The same explicit manifest is used by CI and the source archive.
@@ -58,8 +59,8 @@ function Write-VerifiedZip([string]$Path, [string]$BaseDirectory, [object[]]$Fil
     }
   } finally { $archive.Dispose() }
 }
-$sourceZip = Join-Path $destination "ChatAtlas-source-v$version.zip"
-$extensionZip = Join-Path $destination "ChatAtlas-extension-v$version.zip"
+$sourceZip = Join-Path $destination "$productName-source-v$version.zip"
+$extensionZip = Join-Path $destination "$productName-extension-v$version.zip"
 Write-VerifiedZip $sourceZip $workspace $sourceFiles
 Write-VerifiedZip $extensionZip $dist $extensionFiles
 @($sourceZip,$extensionZip) | ForEach-Object { $hash = Get-FileHash -LiteralPath $_ -Algorithm SHA256; "$($hash.Hash)  $([IO.Path]::GetFileName($_))" } | Set-Content -LiteralPath (Join-Path $destination 'SHA256.txt') -Encoding utf8

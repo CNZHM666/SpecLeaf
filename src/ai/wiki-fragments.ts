@@ -6,6 +6,40 @@ import { rowFields } from "../shared/wiki-row-sentence";
 import { wikiStageLabels } from "../shared/wiki-roadmap-scope";
 import { wikiHistoricalTransition } from "../shared/wiki-history-layout";
 
+/** A nearby reference can supply a heading but cannot own a separate project constraint. */
+export function withoutBorrowedReferenceSubject(text: string, cited: WikiKnowledgeUnit[], externalNames: readonly string[]): string {
+  const prefix = /^(?:针对|对于|关于|至于)\s*([^，,。！？\n]{2,90})[，,]\s*/u.exec(text);
+  if (!prefix || !cited.length || cited.some(unit => unit.about)) return text;
+  const normalized = (value: string) => value.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+  const lead = normalized(prefix[1]), body = text.slice(prefix[0].length);
+  const foreign = externalNames.find(name => lead.includes(normalized(name)));
+  if (!foreign || cited.some(unit => normalized(unit.statement).includes(normalized(foreign)))
+    || normalized(body).includes(normalized(foreign)) || !claimSupported(body, cited)) return text;
+  return body;
+}
+
+export function repairedBorrowedReferenceSubjects(chapters: WikiDraftChapter[], units: Map<string, WikiKnowledgeUnit>): number {
+  const names = [...new Set([...units.values()].flatMap(unit => unit.about ? [unit.about.name] : []))];
+  let repaired = 0;
+  if (!names.length) return repaired;
+  for (const chapter of chapters) for (const paragraph of chapter.paragraphs) {
+    let text = paragraph.text;
+    const claims = paragraph.claims?.map(claim => {
+      const cited = claim.unitIds.flatMap(id => units.get(id) ?? []);
+      const next = withoutBorrowedReferenceSubject(claim.text, cited, names);
+      if (next === claim.text || !text.includes(claim.text)) return claim;
+      text = text.replace(claim.text, () => next);
+      return { ...claim, text: next };
+    });
+    if (text === paragraph.text) continue;
+    chapter.body = replaceParagraph(chapter.body, paragraph.text, () => text);
+    paragraph.text = text;
+    paragraph.claims = claims;
+    repaired++;
+  }
+  return repaired;
+}
+
 const bare = (text: string) => text.toLowerCase().replace(/[\s*`"'“”‘’]/gu, "").replace(/[.。]$/u, "");
 
 /** An English paragraph left as the tail of a sentence ("not a confirmed V1 requirement."), its head cut by a pass over

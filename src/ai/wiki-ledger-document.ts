@@ -16,11 +16,11 @@ import {restoreWikiChapterLiterals} from "../shared/wiki-block-presentation";
 import { wikiDecidedTopics } from "../shared/wiki-decided-topics";
 import { wikiStageLabels } from "../shared/wiki-roadmap-scope";
 import { FIRST_VERSION_ZH, ITERATION_ZH, PHASE } from "../shared/stage-words";
-import { claimSourceUnits, claimSupported, expandedWikiIdentifierClaim, unitClaimText } from "./wiki-claim-support";
+import { claimSourceUnits, claimSupported, originalWikiClaimUnit, expandedWikiIdentifierClaim, unitClaimText } from "./wiki-claim-support";
 import { qualifiedDiscussionIdea, qualifyWikiDatedReport, qualifyWikiOpeningOffer, wikiUserIdea } from "./wiki-claim-review";
 import type { FocusEvidence, FocusSection } from "../shared/focus-session";
 import type { WikiClaim } from "../shared/wiki-claims";
-import { conditionKept, DECIDING_KINDS, groupMemberConditions, statesCore, wikiLedgerUnits, type WikiDraftClaim, type WikiKnowledgeLedger, type WikiKnowledgeUnit, type WikiUnitStatus } from "../shared/wiki-knowledge";
+import { conditionKept, DECIDING_KINDS, groupMemberConditions, statesCore, wikiBlockedUnitIds, wikiLedgerUnits, type WikiDraftClaim, type WikiKnowledgeLedger, type WikiKnowledgeUnit, type WikiUnitStatus } from "../shared/wiki-knowledge";
 import { resolveWikiReading } from "./wiki-knowledge-reading";
 import { wikiTechnicalContext } from "./wiki-knowledge-select";
 import { trimWikiEditorialRepeats } from "./wiki-editorial-repetitions";
@@ -246,14 +246,20 @@ export function ledgerDocument(ledger: WikiKnowledgeLedger, conversationTitles: 
     if (known) return known;
     const id = `u${evidence.length + 1}`;
     evidenceOf.set(unit.id, id);
-    evidence.push({ id, conversationId: unit.evidence.conversationId, messageId: unit.evidence.messageId, title: conversationTitles[unit.evidence.conversationId] ?? "", excerpt: unit.evidence.quote });
+    evidence.push({ id, conversationId: unit.evidence.conversationId, messageId: unit.evidence.messageId, title: conversationTitles[unit.evidence.conversationId] ?? "", excerpt: unit.evidence.quote, sourceVersionId: unit.evidence.sourceVersionId, sourceSignature: unit.evidence.sourceSignature });
     return id;
   };
+  const originalClaimScope = new Set(organization.subjects.flatMap(subject => subject.unitIds));
+  const blockedClaimUnits = wikiBlockedUnitIds(reading);
+  const originalClaimUnits = all.filter(unit => !unit.evidence.pasted && originalClaimScope.has(unit.id) && !blockedClaimUnits.has(unit.id)
+    && ["analysis", "proposal", "stated"].includes(statuses.get(unit.id) ?? ""));
   const claimOn = (text: string, unitIds: string[], markOnly = false, candidates: WikiKnowledgeUnit[] = [], label = ""): WikiClaim | undefined => {
     // The unit the sentence says most of comes first: its quote is the one highlighted, its original the one opened.
     const listed = claimSourceUnits(text, unitIds.flatMap(id => units.get(id) ? [units.get(id)!] : []), candidates), terms = knowledgeTerms(text);
     const overlap = (unit: WikiKnowledgeUnit) => { const own = knowledgeTerms(unit.statement); return [...terms].filter(term => own.has(term)).length; };
-    let own = [...listed].sort((a, b) => overlap(b) - overlap(a));
+    const preferred = !roles && !markOnly && listed.every(unit => statuses.get(unit.id) === "relayed")
+      ? originalWikiClaimUnit(text, listed, originalClaimUnits) : undefined;
+    let own = preferred ? [preferred] : [...listed].sort((a, b) => overlap(b) - overlap(a));
     if (!own.length || !text.trim()) return undefined;
     // A claim the current units it cites state on their own is theirs, not the earlier version's: a table row citing
     // both palettes put 〔此前〕 on its Light cells and its "Panel" label, which the current palette gives too.

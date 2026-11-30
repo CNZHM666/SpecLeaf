@@ -116,10 +116,12 @@ export function analyzeOrganizationRuns(runs: OrganizationRun[], events: AIUsage
   const synthetic: OrganizationRun[] = [...eventsByRun].filter(([id]) => !knownIds.has(id)).map(([id, usage]) => ({ id, title: usage.some((event) => event.taskType === "focus_session") ? "目标阅读与查找 / Goal reading" : usage.every((event) => event.taskType === "embedding") ? "语义索引 / Semantic index" : `${aiFeatureLabel(usageFeature(usage[0]),true)} / ${aiFeatureLabel(usageFeature(usage[0]),false)}`, targetType: "conversation", targetIds: [...new Set(usage.flatMap((event) => event.conversationIds))], startedAt: Math.min(...usage.map((event) => event.requestStartedAt ?? event.createdAt)), updatedAt: Math.max(...usage.map((event) => event.createdAt)), status: inferredStatus(usage), stage: "proposal_ready", progress: 100, events: [] }));
   return [...runs, ...synthetic].sort((a, b) => b.startedAt - a.startedAt).map((run) => {
     const focus = focusByRun.get(run.id);
-    const quality=focus?.wikiKnowledge?.draft?.quality;
+    const draft = focus?.wikiKnowledge?.draft;
+    const quality = draft?.quality;
+    const unwritten = draft?.coverageGaps?.some(gap => gap.reason === "unwritten");
     const review = run.pipelineSpans?.filter(span => span.phase === "wiki:decision-review" && span.status !== "skipped") ?? [];
     const wikiOutcome=focus?.wikiKnowledge?.lastFailure||focus?.wikiKnowledge?.status==="partial"||focus?.wikiKnowledge?.draft?.status==="partial"||wikiOrganizationIncomplete(focus?.wikiKnowledge?.organization)
-      ||quality&&(quality.uncovered||quality.sources==="partial"||quality.organization==="partial")?"partial":quality&&!quality.passed?"needs_review":"ready";
+      ||quality&&(quality.uncovered||quality.sources==="partial"||quality.organization==="partial")?"partial":unwritten||quality&&!quality.passed?"needs_review":"ready";
     const usage = eventsByRun.get(run.id) ?? [];
     const requests = usage.filter((event) => isSentUsage(event));
     const tasks = new Map<string, { feature?:import("./ai-diagnostics").AIFeature; task: AIUsageEvent["taskType"]; requests: number; tokens: number; durationMs: number }>();
@@ -169,7 +171,7 @@ export function analyzeOrganizationRuns(runs: OrganizationRun[], events: AIUsage
       : run.status;
     return {
       ...(quality ? { draftChecks: { sources: quality.sources, directory: quality.organization,
-        content: quality.critical > 0 ? "failed" : quality.problems > 0 ? "notices" : "clear" } as const } : {}),
+        content: quality.critical > 0 ? "failed" : quality.problems > 0 || unwritten ? "notices" : "clear" } as const } : {}),
       ...(review.length ? { decisionReviewMs: review.reduce((sum, span) => sum + span.durationMs, 0) } : {}),
       wikiQuality:documentMetrics&&focus?.sections.some(section=>section.body.trim())?(options.preparedQuality?.sessionId===focus.id&&options.preparedQuality.updatedAt===focus.updatedAt?options.preparedQuality.metrics:wikiQualityCsvMetrics(projectDocument(focus,{overview:true,wikiIds:focus.sections.map(section=>section.id),matters:false,history:false,sources:false},"md").text,focus.wikiKnowledge?.organization?.subjects.map(subject=>subject.name))):undefined,
       failuresByOrigin:failuresByOrigin(usage),

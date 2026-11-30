@@ -170,6 +170,9 @@ function selectiveLedger(previous: FocusSession, proposal: FocusSession, choices
       paragraphs: chapter.paragraphs.map(paragraph => ({ ...paragraph, unitIds: inLedger(paragraph.unitIds),
         claims: paragraph.claims?.map(claim => ({ ...claim, unitIds: inLedger(claim.unitIds) })).filter(claim => claim.unitIds.length) })) }];
   });
+  const coverageGaps = choices.flatMap(({ section, owner, adopted }) =>
+    ((adopted ? candidate : prior)?.draft?.coverageGaps ?? []).filter(gap => gap.chapterId === owner && kept.has(gap.unitId))
+      .map(gap => ({ ...gap, chapterId: section.wikiOwnerId ?? section.id })));
   return compactWikiSourceBlocks({
     ...(prior ?? candidate), batches, materials: new Set(batches.flatMap(batch => batch.sourceIds)).size, decisions,
     organization: organization && { version: organization.version, generatedAt: organization.generatedAt,
@@ -178,7 +181,7 @@ function selectiveLedger(previous: FocusSession, proposal: FocusSession, choices
       relations: organization.relations.filter(row => kept.has(row.older) && kept.has(row.newer)),
     },
     draft: draft && { version: draft.version, generatedAt: draft.generatedAt, status: draft.status,
-      writingMode: draft.writingMode, report: {}, chapters: written },
+      writingMode: draft.writingMode, report: {}, chapters: written, ...(coverageGaps.length ? { coverageGaps } : {}) },
     sourceBlocks: undefined,
     decisionArbitrations,
     decisionsAt: Math.max(prior?.decisionsAt ?? 0, ...Object.values(decisions).map(decision => decision.at),

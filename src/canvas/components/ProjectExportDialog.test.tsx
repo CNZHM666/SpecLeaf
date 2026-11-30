@@ -135,7 +135,7 @@ it("offers brief, handoff, and audit presets for drafted wikis regardless of wri
  const handoff=screen.getByRole("button",{name:"开发"});
  const audit=screen.getByRole("button",{name:"审计"});
  expect(handoff).toHaveAttribute("aria-pressed","true");
- expect(screen.getByRole("combobox",{name:"对话来源"})).toHaveValue("locators");
+ expect(screen.getByRole("combobox",{name:"对话来源"})).toHaveValue("key");
  fireEvent.click(brief);
  expect(brief).toHaveAttribute("aria-pressed","true");
  expect(screen.getByRole("combobox",{name:"对话来源"})).toBeDisabled();

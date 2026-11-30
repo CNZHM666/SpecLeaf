@@ -1660,6 +1660,7 @@ export async function extractWikiKnowledge(input: { materials: CoverageMaterial[
     ...(input.previous?.scopeAnswers ? { scopeAnswers: input.previous.scopeAnswers } : {}), ...(input.previous?.sameGroups ? { sameGroups: input.previous.sameGroups } : {}), ...(input.previous?.separateGroups ? { separateGroups: input.previous.separateGroups } : {}),
     // So are the user's answers before writing, and the points they said are another project's.
     ...(input.previous?.explicitProjectExclusions ? { explicitProjectExclusions: input.previous.explicitProjectExclusions } : {}),
+    ...(input.previous?.omittedEvidence ? { omittedEvidence: input.previous.omittedEvidence } : {}),
     ...(input.previous?.userAnswers ? { userAnswers: input.previous.userAnswers } : {}), ...(input.previous?.writingQuestions ? { writingQuestions: input.previous.writingQuestions } : {}), ...(input.previous?.userOwners ? { userOwners: input.previous.userOwners } : {}),
     ...(input.previous?.decisionArbitrations ? { decisionArbitrations: input.previous.decisionArbitrations } : {}),
     ...(input.previous?.writingMode ? { writingMode: input.previous.writingMode } : {}),

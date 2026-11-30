@@ -9,14 +9,16 @@ import { repairGeneratedWikiTable } from "./wiki-table-source";
 
 /** Reviews of a previously exported artifact stay in the source conversation. */
 export function wikiIsDocumentReviewTable(text: string): boolean {
-  const header = text.split("\n", 1)[0];
-  return /(?:评估维度|评审维度|evaluation (?:dimension|criteria))/iu.test(header)
-    && /评分|score/iu.test(header)
-    && /(?:文档|稿件|导出|Codex\s*开发指导|结构与信息密度|document|draft|export)/iu.test(text)
-    && /\d\s*\/\s*10\b/u.test(text);
+  const [header, ...rows] = text.split("\n");
+  if (!/(?:评估维度|评价维度|评审维度|evaluation (?:dimension|criteria))/iu.test(header) || !/评分|得分|score|rating/iu.test(header)) return false;
+  if (/(?:文档|稿件|导出|Codex\s*开发指导|结构与信息密度|document|draft|export)/iu.test(text) && /\d\s*\/\s*10\b/u.test(text)) return true;
+  const editorial = rows.filter(row => /^\|\s*(?:信息完整度|结构组织|决策识别|来源追溯|项目连续性|去重与精简|(?:information completeness|structure|decision recognition|source traceability|project continuity|deduplication))\s*\|\s*(?:10(?:\.0+)?|[0-9](?:\.\d+)?)\s*(?:\/\s*10)?\s*\|/iu.test(row));
+  return new Set(editorial.map(row => row.split("|")[1].trim().toLowerCase())).size >= 3;
 }
 
 const DOCUMENT_REVIEW = /(?:上一版|这版|这份|当前|本次|重新组织成.{0,8}层).{0,28}(?:文档|导出稿|知识库)|(?:文档|导出稿|知识库).{0,12}(?:评分|组织建议|重组|完整度|区分.{0,12}Implemented)|Codex\s*开发指导价值|(?:draft|export|generated document).{0,20}(?:review|rating|score)/iu;
+const REVIEW_TOPIC = /^(?:文档|稿件|导出稿|知识库|Markdown|MD)\s*(?:质量)?\s*(?:评估|评分|评审|评价)$|^(?:document|draft|export|markdown) (?:quality )?(?:review|assessment|rating)$/iu;
+const REVIEW_RECEIPT = /(?:这份|这版|上一版|这篇|本次).{0,14}(?:MD\b|Markdown|文档|导出稿|知识库)|\b(?:this|the previous|the last) (?:markdown|md|draft|export|document)\b/iu;
 const ARTIFACT_STATUS_TAXONOMY = /(?:知识库|导出稿|文档).{0,35}\bImplemented\b.{0,48}\bReported\b.{0,48}\bPlanned\b.{0,48}\bExperimental\b/iu;
 const DOC_FILES = /\b(?:PROJECT_OVERVIEW|DECISIONS_AND_HISTORY|ARCHITECTURE)\.md\b/giu;
 const CAREER_SECTION = /(?:你.{0,5}(?:适合|该选|最适合)的.{0,8}(?:技术栈|方向|路线)|(?:大二|大三|在校|转行).{0,16}(?:学习|就业|路线)|(?:学习|求职|就业|职业|实习).{0,6}(?:规划|路线|建议)|career(?: path| advice| plan))/iu;
@@ -29,6 +31,7 @@ export function wikiIsProjectAside(unit: Pick<WikiKnowledgeUnit, "statement" | "
   if (unit.evidence.code?.language === "table" && wikiIsDocumentReviewTable(unit.evidence.code.text)) return true;
   const point = [unit.subject, unit.facet, unit.statement].join(" ");
   const context = [unit.evidence.section, unit.evidence.quote].join(" ");
+  if (REVIEW_TOPIC.test(unit.subject.trim()) && (REVIEW_RECEIPT.test(context) || /\d(?:\.\d+)?\s*\/\s*10\b/u.test(point))) return true;
   if (ARTIFACT_STATUS_TAXONOMY.test(point) && unit.evidence.role === "assistant" && /评审|导出|文档结构|重新组织|计划做什么.{0,25}已经做了什么/u.test(context)) return true;
   const review = DOCUMENT_REVIEW.test(point)
     && (DOCUMENT_REVIEW.test(context) || /\d\s*\/\s*10\b/u.test(point))
@@ -43,7 +46,7 @@ export function wikiIsProjectAside(unit: Pick<WikiKnowledgeUnit, "statement" | "
 /** Remove surviving generated sentences of projected-out units in older drafts. */
 export function withoutWikiProjectAsideProse(body: string, asides: readonly WikiKnowledgeUnit[]) {
   const key = (text: string) => text.normalize("NFKC").replace(/[\s\p{P}\p{S}]/gu,"").toLowerCase();
-  const anchors = asides.map(unit => key(unit.statement)).filter(text => text.length >= 24);
+  const anchors = asides.map(unit => key(unit.statement)).filter(text => text.length >= 12);
   for (const block of wikiDocumentBlocks(body).reverse()) {
     if (block.kind === "table" && wikiIsDocumentReviewTable(block.text)) {
       body = body.slice(0,block.start) + body.slice(block.end);
@@ -53,13 +56,31 @@ export function withoutWikiProjectAsideProse(body: string, asides: readonly Wiki
     const sentences = block.text.split(/(?<=[。！？])|(?<=[.!?])(?=\s)|(?<=\n)(?=\s*(?:[-*+]|\d+\.)\s)/u);
     const kept = sentences.filter(sentence => {
       const value = key(sentence);
-      return !anchors.some(anchor => value===anchor || value.startsWith(anchor.slice(0,18)) && value.endsWith(anchor.slice(-12)));
+      return !anchors.some(anchor => value===anchor || anchor.length>=24 && value.startsWith(anchor.slice(0,18)) && value.endsWith(anchor.slice(-12)));
     }).join("");
     if (kept===block.text) continue;
     const text=kept.trim().replace(/^\s*(?:[-*+]|\d+\.)\s*$/gmu,"");
     if (text!==block.text) body = body.slice(0,block.start) + text + body.slice(block.end);
   }
   return body;
+}
+
+/** A recommendation and its rationale carry one status. */
+export function wikiProposalWording(body: string) {
+  const edits = wikiDocumentBlocks(body).flatMap((block, index, blocks) => {
+    const content = blocks[index + 1];
+    if (block.kind === "heading" && /^#{2,6}\s+(?:客户端形态|桌面框架|技术选型)决策$/u.test(block.text)
+      && content?.kind === "paragraph" && /(?:推荐采用|建议采用|建议使用|推荐使用)\s*(?:\x60|\*|[A-Za-z])/u.test(content.text)
+      && !/〔已定〕|\[Decided\]/u.test(content.text)) {
+      const heading = block.text.replace(/客户端形态决策|桌面框架决策/u, "桌面框架建议").replace(/技术选型决策/u, "技术选型建议");
+      return [{ start: block.start, end: block.end, text: heading }];
+    }
+    if (block.kind !== "paragraph") return [];
+    const text = block.text.replace(/((?:推荐|建议|可考虑)[^\n。！？]{0,150}[。！？])([ \t]*)该决策(?=的(?:主要)?依据)/gu, "$1$2这项建议")
+      .replace(/(?:尚未|还未|未曾|没有)被(?:讨论建议采用|曾记录)(?:为)?(?:项目)?最终采用的决策/gu, "尚未确定采用");
+    return text === block.text ? [] : [{ start: block.start, end: block.end, text }];
+  });
+  return edits.reverse().reduce((text, edit) => text.slice(0, edit.start) + edit.text + text.slice(edit.end), body);
 }
 
 const PROCESS = /^(?:(?:用户|项目发起人|发起人)(?:曾)?(?:展示|上传|提供)(?:了)?(?:一张|一组|当前|现有|项目的|小程序的|页面的|当前小程序的|界面|页面|设计稿){0,4}(?:截图|图片)[。.]?|(?:the )?(?:user|project author) (?:showed|uploaded|provided) (?:a |the )?(?:(?:current|app|UI) )*screenshots?[.!]?)$/iu;
@@ -74,7 +95,7 @@ export function withoutWikiVersionCards(body: string) {
   return cards.reverse().reduce((text, card) => text.slice(0, card.start) + text.slice(card.end), body);
 }
 const AUDIT_NOTE = /以上数据为讨论中引用的外部信息，未独立核验。|下文为讨论时的竞品记录。来源链接与核实日期以原文为准，未明确核实的能力仍待核验。|Competitor information reflects the discussion\. Links and verification dates come from its sources\. Capabilities without explicit verification remain unverified\./giu;
-const DEFINITE = /(?<!未|尚未|并未)(?:已(?:经)?确认(?:采用)?|已决定(?:采用)?|确认为|\b(?:was|is|has been) confirmed(?: as)?\b)/iu;
+const DEFINITE = /(?<!(?:未|没有|并非|并不)(?:[ \t]*被)?[ \t]*)(?:已(?:经)?确认(?:采用)?|已决定(?:采用)?|确认为|\b(?:was|is|has been) confirmed(?: as)?\b)/iu;
 const trim = (text: string) => text.trim().replace(/[\s*]/gu, "").replace(/[。.!?！？]$/u, "");
 const decisionKey = (text: string) => trim(text.normalize("NFKC")).replace(/:是[,，](?:采用|使用)|(?:已)?确认为|决定采用/gu, ":")
   .replace(/:(网站|小程序|网页)形式$/u, ":$1");

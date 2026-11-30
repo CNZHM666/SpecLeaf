@@ -95,6 +95,12 @@ describe("organization usage analysis", () => {
     focus.wikiKnowledge={version:1,generatedAt:1,status:"complete",materials:92,batches:[],
       draft:{version:1,generatedAt:1,status:"complete",chapters:[],report:{},quality:{sources:"complete",failedBatches:0,uncovered:92,organization:"complete",critical:0,problems:0,passed:true}}};
     expect(analyzeOrganizationRuns([{...run,status:"completed"}],[],[],[focus])[0]).toMatchObject({run:{status:"completed"},outcomes:{wiki:"partial"}});
+    const draft = focus.wikiKnowledge.draft!;
+    delete draft.quality!.uncovered;
+    draft.coverageGaps = [{ unitId: "reference", reason: "not_selected" }];
+    expect(analyzeOrganizationRuns([run], [], [], [focus])[0]).toMatchObject({ outcomes: { wiki: "ready" }, draftChecks: { content: "clear" } });
+    draft.coverageGaps = [{ unitId: "reference", reason: "unwritten" }];
+    expect(analyzeOrganizationRuns([run], [], [], [focus])[0]).toMatchObject({ outcomes: { wiki: "needs_review" }, draftChecks: { content: "notices" } });
   });
   it("exports reasoning exhaustion counts and the actual output cap for diagnosis", () => {
     const rows = analyzeOrganizationRuns([run], [event("reasoning-limit", { status: "failed", receivedCharacters: 0, reasoningCharacters: 4500, reasoningTokens: 1200, outputTokenLimit: 1200, finishReason: "length" })], []);

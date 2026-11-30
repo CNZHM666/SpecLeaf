@@ -108,7 +108,9 @@ describe("conversation entry", () => {
     fireEvent.change(await screen.findByRole("combobox", { name: "Writing mode" }), { target: { value: "handoff" } });
     fireEvent.click(screen.getByRole("button", { name: "Instructions" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Organization instructions" }), { target: { value: "Focus on hardware specs" } });
-    fireEvent.click(screen.getByRole("button", { name: "Organize project" }));
+    const submit = screen.getByRole("button", { name: "Organize project" });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
     const submitted = JSON.parse((await screen.findByTestId("submitted-focus")).textContent!);
     expect(submitted).toMatchObject({ goal: "Focus on hardware specs", sourceIds: ["entry-one"], writingMode: "handoff", organizationInstruction: "Focus on hardware specs" });
     expect(planHomeTask).not.toHaveBeenCalled();

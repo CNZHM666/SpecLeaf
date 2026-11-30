@@ -87,6 +87,8 @@ export interface WikiUnitBatch {
 export type WikiWritingMode = "concise" | "handoff" | "audit";
 
 export interface WikiKnowledgeLedger {
+  /** Review acknowledgements bound to the assertion and its original source. */
+  omittedEvidence?: Record<string, string>;
   startedAt?: number;
   extraction?: { elapsedMs: number; requests: number; reusedBatches: number; blockedUnits: number; recoveredTableRows: number; duplicatesRemoved: number; recoveredReferenceItems?: number; duplicateSources?: number };
   /** Selection intent inherited from the original request or the selected discussion. */
@@ -375,7 +377,12 @@ export interface WikiBaselineItem { part: "now" | "notNow" | "done"; text: strin
 /** A document-wide check that failed: a point written without part of it, an earlier version told as current, the
  * user's words told as the assistant's (or the reverse), one point told in two chapters. */
 export interface WikiInvariantIssue { kind: "coverage" | "missing" | "earlier_as_current" | "user_as_ai" | "ai_as_user" | "rejected_as_current" | "declined_overstated" | "repeat"; chapterId: string; unitIds: string[]; text: string }
-export interface WikiUnitDraft { version: 1; writingMode?: WikiWritingMode; generatedAt: number; status: "complete" | "partial"; chapters: WikiDraftChapter[]; omittedChapters?: string[]; report: Record<string, number>; quality?: WikiDraftQuality; baseline?: WikiBaselineItem[]; invariants?: WikiInvariantIssue[] }
+export interface WikiDraftCoverageGap {
+  unitId: string;
+  chapterId?: string;
+  reason: "not_selected" | "unwritten";
+}
+export interface WikiUnitDraft { version: 1; coverageGaps?: WikiDraftCoverageGap[]; writingMode?: WikiWritingMode; generatedAt: number; status: "complete" | "partial"; chapters: WikiDraftChapter[]; omittedChapters?: string[]; report: Record<string, number>; quality?: WikiDraftQuality; baseline?: WikiBaselineItem[]; invariants?: WikiInvariantIssue[] }
 
 /** Planned chapters that failed writing remain visible in completeness reporting,
  * even though empty prose never becomes a saved Wiki page. */

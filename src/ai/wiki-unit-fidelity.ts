@@ -10,7 +10,7 @@ import { wikiSourceWithoutCitations } from "../shared/source-quote-text";
 import { wikiSidecarProofText } from "./wiki-sidecar-proof";
 
 /** Bumped when these checks change: a batch checked under the same rules is not asked to repair again. */
-export const FIDELITY_RULES = 10;
+export const FIDELITY_RULES = 12;
 
 /** Words that make a point a hard rule, and words that tell it as already chosen. A statement may use one only when its
  * source does: 「不要通过外部链接……绕开」 was extracted as 「严禁通过外部链接……绕开」 and listed among the project's limits,
@@ -40,11 +40,14 @@ function namedReferenceExcerpt(unit: WikiKnowledgeUnit, body: string) {
   const index = anchors.findIndex((anchor, at) => anchor.start <= quotedAt && (anchors[at + 1]?.start ?? Infinity) > quotedAt);
   if (index < 0) return;
   const { start, heading } = anchors[index];
-  const name = heading.replace(/^\d+[.)、]\s*/u, "").split(/\s+[—–-]\s*|\s*[:：]/u, 1)[0].trim().toLowerCase();
+  const name = referenceHeadingName(heading);
   if (name !== unit.about.name.trim().toLowerCase()) return;
   const quote = body.slice(start, anchors[index + 1]?.start).trimEnd();
   if (quote.length <= 1800 && body.indexOf(quote) === body.lastIndexOf(quote)) return quote;
 }
+
+const referenceHeadingName = (heading: string) => heading.replace(/^\d+[.)、]\s*/u, "")
+  .split(/\s+[—–-]\s*|\s*[:：]/u, 1)[0].trim().toLowerCase();
 
 const licenseCode = (statement: string) => {
   const clause = statement.match(REFERENCE_LICENSE);
@@ -157,8 +160,11 @@ export function statementDrift(unit: UnitAssertion, body: string): string[] {
   const own = unit.evidence.role === "user" && !unit.evidence.pasted;
   const hard = statement.match(HARD)?.[0];
   if (hard && !HARD.test(near) && !(EXCLUSIVE_IMPLEMENTATION.test(quote) && /不得|不直接|仅|\bonly\b/iu.test(quote))) reasons.push(`strength: the statement says "${hard}", the source does not say it this strongly`);
-  const decided = !own && statement.match(DECIDED)?.[0];
-  if (decided && !DECIDED.test(near)) reasons.push(`decided: the statement says "${decided}", the source only proposes or recommends`);
+  const decision = !own ? DECIDED.exec(statement) : null;
+  const prior = decision ? statement.slice(0, decision.index).split(/[，,。；;\n]/u).at(-1) ?? "" : "";
+  const negatedDecision = /(?:尚未|并未|还未|没有|未经|未被)(?:[^，,。；;\n]{0,12})$/u.test(prior);
+  const decided = decision?.[0];
+  if (decided && !negatedDecision && !DECIDED.test(near)) reasons.push(`decided: the statement says "${decided}", the source only proposes or recommends`);
   // A named technology may occur just outside the quote. Match the full identifier in
   // the same message and keep standalone quantities subject to the nearby-source check.
   const namedVersion = /\b(?:[A-Z][A-Z-]{1,15}\s+\d+(?:\.\d+)*|[A-Za-z][A-Za-z_-]*\d+(?:\.\d+)*[A-Za-z\d_-]*)(?![A-Za-z\d])/gu;
@@ -252,6 +258,38 @@ function localAssertionSpan(unit:WikiKnowledgeUnit) {
   return candidates.length===1?candidates[0]:unit;
 }
 
+/** A clipped excerpt can contain a supported recommendation plus the next project's heading.
+ * Recover only what the recommendation itself says, within the named source section. */
+function referenceRecommendation(unit: WikiKnowledgeUnit, body: string): WikiKnowledgeUnit | undefined {
+  const { about, evidence } = unit;
+  if (!about || about.role !== "reference" || !evidence.section || unit.relation || wikiUnitConditions(unit).length) return;
+  const name = about.name.trim().toLowerCase();
+  if (referenceHeadingName(evidence.section) !== name) return;
+  const original = evidence.quote, offset = body.indexOf(original);
+  if (offset < 0 || offset !== body.lastIndexOf(original)) return;
+  const boundSection = messageSection(body, original);
+  if (boundSection && referenceHeadingName(boundSection) !== name) return;
+  const blocks = wikiDocumentBlocks(original);
+  const next = blocks.at(-1);
+  if (next?.kind !== "heading" || next.start === 0 || referenceHeadingName(next.text.replace(/^#+\s*/u, "")) === name) return;
+  const quote = original.slice(0, next.start).trimEnd();
+  const text = wikiSourceWithoutCitations(quote).replace(/\*\*/gu, "");
+  const advice = [...text.matchAll(/(?:^|[：:，,。]\s*)(?:我会优先研究|我建议(?:先|优先)研究)\s*([^。！？\n]+)[。！？]/gu)];
+  if (advice.length !== 1) return;
+  const recommendation = advice[0][1].trim();
+  const named = `${about.name.trim()} 的`;
+  const focus = recommendation.startsWith("它的") ? recommendation.slice(2)
+    : recommendation.toLowerCase().startsWith(named.toLowerCase()) ? recommendation.slice(named.length) : "";
+  if (!focus) return;
+  const terms = knowledgeTerms(focus), originalTerms = knowledgeTerms(unit.statement);
+  if (terms.size < 3 || [...terms].filter(term => originalTerms.has(term)).length / terms.size < .65) return;
+  const { code, codeRef, ...anchor } = evidence;
+  void code; void codeRef;
+  const candidate = { ...unit, statement: `${about.name} 的${focus}值得优先研究。`,
+    details: unit.details.filter(detail => keepsDetail(quote, detail)), evidence: { ...anchor, quote } };
+  if (!statementDrift(candidate, body).length) return candidate;
+}
+
 /** Try an intact section of the same original message before rejecting an assertion.
  * Require each clause and its figures in that section, and a unique matching home. */
 export function reanchorWikiUnit(unit: WikiKnowledgeUnit, body: string, pendingLicense?: string): WikiKnowledgeUnit {
@@ -325,7 +363,10 @@ export function reanchorWikiUnit(unit: WikiKnowledgeUnit, body: string, pendingL
     if (wikiUnitConditions(unit).some(condition => !keepsDetail(quote, condition)) || statementDrift(scoped, body).length) return [];
     return [scoped];
   });
-  if (candidates.length !== 1) return unit;
+  if (candidates.length !== 1) {
+    return !candidates.length && issues.every(issue => issue.startsWith("assertion topic:"))
+      ? referenceRecommendation(scoped, body) ?? unit : unit;
+  }
   const choice = candidates[0];
   return { ...choice, details: [...new Set([...unit.details.filter(detail => wikiCompleteDetail(detail, unit.statement)
     && keepsDetail(choice.evidence.quote, detail)), ...quotedDetails(choice.evidence.quote, unit.statement, false, false)])].slice(0, 8) };
@@ -370,11 +411,15 @@ export function withWikiLocalFidelity(ledger: WikiKnowledgeLedger): WikiKnowledg
       const prior = batch.fidelityResults?.[unit.id];
       if (prior?.version === FIDELITY_RULES && prior.signature === fidelitySignature(unit)) return [];
       const issues = wikiUnitAssertionIssues(unit);
-      if(prior?.blocked&&prior.version===5&&issues.length&&issues.every(issue=>issue.startsWith("assertion topic:"))){
-        const restored=reanchorWikiUnit(unit,unit.evidence.quote);
-        if(restored!==unit){
-          recovered.set(unit.id,restored);
-          return [[unit.id,{version:FIDELITY_RULES,signature:fidelitySignature(restored)}] as const];
+      if (prior?.blocked && prior.version < FIDELITY_RULES && !ledger.decisions?.[unit.id] && !ledger.userOwners?.[unit.id]
+        && issues.length && issues.every(issue => issue.startsWith("assertion topic:"))
+        && (prior.version === 5 || prior.reasons?.length && prior.reasons.every(reason => reason.startsWith("assertion topic:")))) {
+        const restored = prior.version === 5 ? reanchorWikiUnit(unit, unit.evidence.quote) :
+          unit.evidence.role === "assistant" && !unit.evidence.pasted && unit.adoption.status !== "user_adopted"
+            ? referenceRecommendation(unit, unit.evidence.quote) : undefined;
+        if (restored && restored !== unit) {
+          recovered.set(unit.id, restored);
+          return [[unit.id, { version: FIDELITY_RULES, signature: fidelitySignature(restored) }] as const];
         }
       }
       if (prior?.blocked && prior.version < FIDELITY_RULES) {
@@ -384,7 +429,7 @@ export function withWikiLocalFidelity(ledger: WikiKnowledgeLedger): WikiKnowledg
         const status = recheckable && !checked?.length ? {} : { ...prior, ...(checked?.length ? { remaining: checked.length, reasons: checked } : {}) };
         return [[unit.id, { ...status, version: FIDELITY_RULES, signature: fidelitySignature(unit) }] as const];
       }
-      return issues.length ? [[unit.id, { version: FIDELITY_RULES, signature: fidelitySignature(unit), remaining: issues.length, blocked: true as const }] as const] : [];
+      return issues.length ? [[unit.id, { version: FIDELITY_RULES, signature: fidelitySignature(unit), remaining: issues.length, blocked: true as const, reasons: issues }] as const] : [];
     });
     if (!blocked.length) return batch;
     changed = true;

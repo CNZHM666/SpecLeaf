@@ -11,6 +11,7 @@ import type { StructuredAIRequest } from "./provider";
 import { AIProviderResponseError } from "./provider-errors";
 import { chatMarkers, compactWikiSourceBlocks, protectedDifference, similarStatements, wikiDraftMarkdown, wikiGroupMetrics, wikiLedgerUnits, type WikiExplanationGroup, type WikiDraftChapter, type WikiKnowledgeLedger, type WikiKnowledgeOrganization, type WikiKnowledgeUnit } from "../shared/wiki-knowledge";
 import { organizeLedger } from "./wiki-knowledge-organize";
+import { ledgerDocument } from "./wiki-ledger-document";
 import { refineWikiResearchChapters } from "./wiki-research-organization";
 
 const signal = new AbortController().signal;
@@ -61,6 +62,34 @@ function model(answer: (data: Payload, system: string) => unknown, same: (data: 
   // The proposition merge before each part answers "no groups" unless a test gives one; it is not a writing call.
   return { calls, propositions, ai: { generateStructured: async <T,>(request: StructuredAIRequest<T>): Promise<T> => { const data = JSON.parse(request.prompt) as Payload; if (data.presentation === "wiki_unit_propositions") { propositions.push(data); return request.validate(same(data)); } calls.push({ data, system: request.system }); byAlias = new Map((data.subtopics ?? []).flatMap(topic => topic.units.map(item => [item.id, item.statement] as const))); return request.validate(claimed(answer(data, request.system))); } } };
 }
+
+it("writes a recovered StudyDash recommendation with its original evidence", async () => {
+  const point: WikiKnowledgeUnit = { ...unit(301, "作为多平台学习进度聚合的开源项目，其架构、数据模型、平台适配器和同步机制值得优先研究。", { kind: "fact", adoption: "unknown" }),
+    subject: "StudyDash", about: { name: "StudyDash", role: "reference" } };
+  const quote = "**我的评价：** 如果要做一款新的学习工具，我会优先研究它的架构、数据模型、平台适配器和同步机制。";
+  point.evidence = { ...point.evidence, section: "StudyDash —— 最值得作为技术基础研究",
+    quote: `${quote}\n\n### 2. StudyHub —— 平台覆盖与你的需求非常接近` };
+  const book = ledger([point], { subjects: [{ id: "reference", name: "StudyDash", aliases: [], unitIds: [point.id] }],
+    chapters: [{ id: "refs", title: "参考项目", question: "哪些设计值得借鉴？", group: "",
+      subtopics: [{ title: "StudyDash", subjectIds: ["reference"] }] }] });
+  book.writingMode = "handoff";
+  book.documentType = "project";
+  book.batches[0].fidelityResults = { [point.id]: { version: 10, signature: "prior-check", blocked: true,
+    reasons: ["assertion topic: the statement belongs to a different source heading"] } };
+  const { ai } = model(data => ({ opening: "", subtopics: (data.subtopics ?? []).map(topic => ({
+    title: topic.title, paragraphs: topic.units.map(unit => ({ text: unit.statement, unitIds: [unit.id] })),
+  })) }));
+  const result = await writeLedgerDraft(book, { ai, locale: "zh-CN", signal });
+  expect(result.draft?.chapters[0].body).toContain("StudyDash 的架构、数据模型、平台适配器和同步机制值得优先研究");
+  expect(result.draft?.chapters[0].paragraphs[0].claims).toEqual([
+    expect.objectContaining({ unitIds: [point.id] }),
+  ]);
+  expect(result.draft?.coverageGaps).toBeUndefined();
+  expect(wikiLedgerUnits(result)[0].evidence.quote).toBe(quote);
+  const rendered = ledgerDocument(result, { c: "学习任务管理" });
+  expect(rendered.sections[0].body).toContain("StudyDash");
+  expect(rendered.evidence.some(ref => ref.excerpt === quote)).toBe(true);
+});
 
 it("rewrites only the changed subtopic and keeps the other text", async () => {
   const first = unit(301, "本地查找支持按关键词定位历史消息。", { kind: "mechanism" });

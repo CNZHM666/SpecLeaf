@@ -12,6 +12,8 @@ import { ChapterTextEditor } from "./ChapterTextEditor";
 import { ChevronDown, BookMarked, Download, RefreshCw, Save, Pencil, ListTree, GitCompareArrows, ScrollText, SlidersHorizontal, Languages } from "lucide-react";
 import { ProjectVersionPicker } from "./ProjectVersionPicker";
 import { generationFailureReason, wikiPreviewQuality } from "../generation-notice";
+import { withWikiEvidenceOmitted } from "../../shared/wiki-coverage-notices";
+import type { WikiKnowledgeUnit } from "../../shared/wiki-knowledge";
 import {savedWikiProjectBoundary,wikiProjectTitleSuggestion} from "../../shared/wiki-project-boundary";
 import { restoreWikiSourceNegation } from "../../shared/wiki-source-negation";
 import {WikiChapterBody} from "./WikiChapterOverview";
@@ -608,6 +610,18 @@ function FocusWorkspaceContent({ request, initialSession, searchTarget, revision
         : zh ? "结果未能保存，草稿已保留，请重试。" : "Could not save this result. Your draft is retained; retry.");
     } finally { wikiActionPending.current = false; setBusy(false); }
   };
+  const omitWikiEvidence = async (unit: WikiKnowledgeUnit, omit: boolean) => {
+    const preview = proposalRef.current;
+    const current = preview ?? sessionRef.current;
+    if (!current?.wikiKnowledge || wikiActionPending.current) throw new Error("Evidence review changed");
+    const wikiKnowledge = withWikiEvidenceOmitted(current.wikiKnowledge, unit, omit);
+    const next = { ...current, wikiKnowledge, updatedAt: Date.now() };
+    wikiActionPending.current = true;
+    try {
+      if (preview) { await savePreview(next); setProposal(next); }
+      else await persistRoute(next);
+    } finally { wikiActionPending.current = false; }
+  };
   const wikiBasis = (base: FocusSession, chapter: FocusSection) => JSON.stringify([wikiEditorialSignature(chapter), base.scope, base.evidence.filter(ref => chapter.evidenceIds.includes(ref.id)), base.sourceVersionIds]);
   const saveWikiChange = async (base: FocusSession, chapter: FocusSection) => {
     const next = { ...base, sections: base.sections.map(item => item.id === chapter.id ? chapter : item), updatedAt: Date.now() };
@@ -900,7 +914,7 @@ function FocusWorkspaceContent({ request, initialSession, searchTarget, revision
               {openLog && <GenerationLogButton zh={zh} onClick={openLog}/>}</div></div>
             {projectPreview && quality.length ? <p className="focus-partial-note" role="status">{quality.join(" · ")}</p> : null}
             {projectPreview&&session?<div ref={setUpdateSummaryHost} className="focus-update-summary-slot"/>:null}
-            {projectPreview ? <PreviewContent raw={proposal.brief?.summary??proposal.title} zh={zh}><DocumentOverview session={proposal} zh={zh} preview pageReading={wikiPages} onRead={() => undefined} onLocate={(ref,options)=>{setSourceSelection(options);setFocusedEvidence(ref);}} /></PreviewContent> : null}
+            {projectPreview ? <PreviewContent raw={proposal.brief?.summary??proposal.title} zh={zh}><DocumentOverview session={proposal} onOmitEvidence={omitWikiEvidence} zh={zh} preview pageReading={wikiPages} onRead={() => undefined} onLocate={(ref,options)=>{setSourceSelection(options);setFocusedEvidence(ref);}} /></PreviewContent> : null}
             {session ? <FocusUpdatePreview summaryHost={projectPreview?updateSummaryHost:undefined} previous={session} next={proposal} zh={zh} renderSection={renderChapter} pendingSectionId={wikiRewrite?.original.id} selectedIds={selectiveEnabled ? selectedUpdateIds : undefined} onToggleSelect={selectiveEnabled ? toggleSelectedChapter : undefined} onSelectIds={selectiveEnabled ? setSelectedUpdateIds : undefined}/> : <ol>{proposal.sections.map(chapter => <li key={chapter.id}>{renderChapter(chapter, <>{projectPreview?<WikiChapterBody section={chapter} zh={zh} statusInHeading/>:<ReaderGuide content={chapter.body} zh={zh} complete hideEvidenceMarkers/>}</>)}</li>)}</ol>}
             <div className="preview-action-feedback" aria-live="polite">{error ? <p role="alert">{generationFailureReason(error,errorInfo?.code,zh)}</p> : null}{status ? <><p role="status">{generationFailureReason(status,undefined,zh)}</p>{status.includes("失败") || status.startsWith("Save failed") ? <button disabled={busy} onClick={() => void savePreview(proposal).catch(() => undefined)}>{zh ? "重试保存" : "Retry save"}</button> : null}</> : null}</div>
           </div>
@@ -1132,7 +1146,7 @@ function FocusWorkspaceContent({ request, initialSession, searchTarget, revision
                 {session.mode === "work" && <button type="button" className="primary" disabled={busy} onClick={() => startEditing()}><Plus size={15} aria-hidden="true" />{zh ? "新建章节" : "New chapter"}</button>}
               </div>
             </section>}
-      </article> : overview ? ledgerPage && session.mode === "work" && session.wikiKnowledge?.organization ? <KnowledgeLedger session={session} pageReading={wikiPages} zh={zh} onLocate={openEvidence}/> : <DocumentOverview reviewSession={session} onReview={session.mode === "work" ? startReview : undefined} onRename={name=>{setSpaceName(name);setRenamingProject(true);}} title={projectName} key={session.id} session={wikiPages === undefined ? readingSession : session} pageReading={wikiPages} zh={zh} onLocate={openEvidence} onRead={move} onBeginEdit={closeEvidence} onMaintain={session.mode === "work" ? async projectMaintenance => { const current = sessionRef.current; if (current) await persistRoute({ ...current, projectMaintenance, updatedAt: Date.now() }); } : undefined}/> : <>
+      </article> : overview ? ledgerPage && session.mode === "work" && session.wikiKnowledge?.organization ? <KnowledgeLedger session={session} pageReading={wikiPages} zh={zh} onLocate={openEvidence}/> : <DocumentOverview reviewSession={session} onOmitEvidence={session.mode === "work" ? omitWikiEvidence : undefined} onReview={session.mode === "work" ? startReview : undefined} onRename={name=>{setSpaceName(name);setRenamingProject(true);}} title={projectName} key={session.id} session={wikiPages === undefined ? readingSession : session} pageReading={wikiPages} zh={zh} onLocate={openEvidence} onRead={move} onBeginEdit={closeEvidence} onMaintain={session.mode === "work" ? async projectMaintenance => { const current = sessionRef.current; if (current) await persistRoute({ ...current, projectMaintenance, updatedAt: Date.now() }); } : undefined}/> : <>
       {!overview && section && wikiActionChapterId === section.id && (wikiFeedback?.status || wikiFeedback?.error) && !wikiRewrite ? (
         <div className="wiki-action-feedback project-chapter-rewrite-feedback">
           <p role={wikiFeedback.error ? "alert" : "status"}>{wikiFeedback.error ?? wikiFeedback.status}</p>
