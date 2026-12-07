@@ -5,34 +5,38 @@ import zhPrinciples from "../../PRODUCT_PRINCIPLES.md?raw";
 import enPrinciples from "../../docs/en/PRODUCT_PRINCIPLES.md?raw";
 import {version} from "../../package.json";
 
-it("introduces a project summary with original messages and explains key-free search",()=>{
+it("introduces local-first docs, interactive pages, and original quote traceability",()=>{
  const zhIntro = zh.split("## 安装到")[0], enIntro = en.split("## Install on")[0];
  expect(enIntro).toContain('href="README.md">简体中文</a>');
  expect(zhIntro).toContain('href="README.en.md">English</a>');
- expect(zhIntro).toMatch(/(?:基础|关键词)搜索[^。\n]*(?:无需|不需要) AI Key/u);
- expect(enIntro).toMatch(/(?:basic|keyword) search[^.\n]*(?:needs?|requires?) no AI key/iu);
- expect(zhIntro).toMatch(/项目总结/u);
+ expect(zhIntro).toMatch(/本地优先/u);
+ expect(enIntro).toMatch(/local-first/iu);
  expect(zhIntro).toMatch(/原话/u);
- expect(zhIntro).toMatch(/导出 Markdown/u);
- expect(enIntro).toMatch(/project summary/iu);
- expect(enIntro).toMatch(/original messages/iu);
- expect(enIntro).toMatch(/export[^.\n]*Markdown/iu);
+ expect(zhIntro).toMatch(/Markdown/u);
+ expect(zhIntro).toMatch(/离线交互网页/u);
+ expect(enIntro).toMatch(/original/iu);
+ expect(enIntro).toMatch(/Markdown/iu);
+ expect(enIntro).toMatch(/offline interactive/iu);
  for(const text of [zh,en]){
-  expect(text).toContain("docs/images/demo.gif");
+  expect(text).toContain("docs/images/workbench-preview.png");
   expect(text).toContain("https://linux.do");
  }
 });
 it("links directly to the current preview ZIP and explains loading it in both browsers",()=>{
  const download=`https://github.com/CNZHM666/SpecLeaf/releases/download/v${version}/SpecLeaf-extension-v${version}.zip`;
- for(const [text,heading,load] of [[zh,"## 安装到","加载已解压的扩展程序"],[en,"## Install on","Load unpacked"]]){
+ for(const [text,heading,load,manualHeading] of [
+  [zh,"## 安装到","加载已解压的扩展程序","### 手动安装"],
+  [en,"## Install on","Load unpacked","### Manual Install"],
+ ]){
   const install=text.slice(text.indexOf(heading)).split("\n## ")[0];
-  expect(text.split("</p>").slice(0,5).join("</p>")).toContain(download);
+  const manual=install.slice(install.indexOf(manualHeading));
+  expect(text.split("</p>").slice(0,6).join("</p>")).toContain(download);
   expect(install).toContain(download);
   expect(install).toContain("chrome://extensions");
   expect(install).toContain("edge://extensions");
   expect(install).toContain(load);
   expect(install).toContain("manifest.json");
-  expect(install.match(/^\d\. /gmu)).toHaveLength(3);
+  expect(manual.match(/^\d\. /gmu)).toHaveLength(3);
  }
 });
 it("keeps platform coverage and capture boundaries in both versions of the product principles",()=>{

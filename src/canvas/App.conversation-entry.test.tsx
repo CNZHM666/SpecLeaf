@@ -69,7 +69,7 @@ describe("conversation entry", () => {
   it("reloads a saved Sidecar result created while the workbench was already open", async () => {
     const listeners = new Set<(message: AtlasMessage) => void>();
     vi.stubGlobal("chrome", { runtime: { id: "test-extension", sendMessage: vi.fn(async () => null), onMessage: { addListener: (listener: (message: AtlasMessage) => void) => listeners.add(listener), removeListener: (listener: (message: AtlasMessage) => void) => listeners.delete(listener) } } });
-    render(<PreferencesProvider><App /></PreferencesProvider>); await screen.findByRole("heading", { name: "Sync check" });
+    render(<PreferencesProvider><App /></PreferencesProvider>); await screen.findByRole("heading", { name: "Conversation library" });
     await (await getDatabase()).put("focusSessions", { id: "new-linked", title: "New saved result", goal: "Review", mode: "review", sourceConversationIds: ["entry-one"], sections: [{ id: "first", title: "Start", body: "", transition: "", kind: "review", evidenceIds: [] }], evidence: [], activeSectionId: "first", completedSectionIds: [], notes: "", createdAt: 1, updatedAt: 1 });
     act(() => listeners.forEach(listener => listener({ type: "ATLAS_FOCUS_REVIEW", sessionId: "new-linked", sectionId: "first" })));
     await waitFor(() => expect(screen.getByTestId("submitted-focus")).toHaveAttribute("data-reading-session", "new-linked"));
@@ -88,9 +88,9 @@ describe("conversation entry", () => {
     expect(screen.getByTestId("submitted-focus")).toHaveAttribute("data-active-section", "second");
     expect(screen.queryByRole("button", { name: "Continue a saved result →" })).not.toBeInTheDocument();
     act(() => { window.location.hash = "home=1"; window.dispatchEvent(new HashChangeEvent("hashchange")); });
-    expect(await screen.findByRole("heading", { name: "Sync check" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Conversation library" })).toBeVisible();
     expect(window.location.hash).toBe("");
-    expect(screen.getByRole("button", { name: "New project" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "New project" })[0]).toBeVisible();
   });
   it("keeps a user-owned space available in the sidebar before graph cards exist", async () => {
     const db = await getDatabase();
@@ -107,7 +107,7 @@ describe("conversation entry", () => {
     await db.put("conversations", { ...(await db.get("conversations", "entry-one"))!, importState: "discovered", hydrationState: "queued" });
     window.history.replaceState({}, "", "/#conversation=entry-one");
     render(<PreferencesProvider><App /></PreferencesProvider>);
-    expect(await screen.findByRole("heading", { name: "Sync check" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Conversation library" })).toBeInTheDocument();
     expect(screen.queryByTestId("conversation-map")).not.toBeInTheDocument();
     expect(screen.queryByTestId("conversation-reader")).not.toBeInTheDocument();
     const materials = await screen.findByRole("group", { name: "Choose conversations for this task" });
@@ -122,7 +122,7 @@ describe("conversation entry", () => {
     await db.put("conversations", { ...(await db.get("conversations", "entry-one"))!, importState: "discovered", hydrationState: "queued" });
     render(<PreferencesProvider><App /></PreferencesProvider>);
     act(() => listeners.forEach((listener) => listener({ type: "ATLAS_FOCUS_CONVERSATION", conversationId: "entry-one" })));
-    expect(await screen.findByRole("heading", { name: "Sync check" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Conversation library" })).toBeInTheDocument();
     expect(screen.queryByTestId("conversation-map")).not.toBeInTheDocument();
     // The workbench heading already exists before the asynchronous IndexedDB
     // source lookup completes; await the actual message side effect.

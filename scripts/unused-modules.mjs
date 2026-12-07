@@ -7,6 +7,39 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace
 const src = path.join(root, "src");
 const ENTRIES = ["src/canvas/main.tsx", "src/sidecar/main.tsx", "src/background/service-worker.ts", "src/content/chatgpt-content.ts", "demo/main.tsx", "manifest.config.ts"];
 
+// Explicitly retained modules: synced backend contract copies (see AGENTS.md),
+// tested BYOK provider/model libraries, and archived legacy-native modules.
+const RETAINED_MODULES = new Set([
+  "src/shared/atlas/policy.js",
+  "src/shared/atlas/project-knowledge.js",
+  "src/shared/atlas/tasks.js",
+  "src/ai/model-routing.ts",
+  "src/ai/prompt-cache.ts",
+  "src/ai/provider-errors.ts",
+  "src/ai/provider-model-limits.ts",
+  "src/ai/provider-native-streams.ts",
+  "src/ai/provider-transport.ts",
+  "src/ai/provider.ts",
+  "src/ai/request-queue.ts",
+  "src/shared/model-display-name.ts",
+  "src/shared/model-pricing.ts",
+  "src/content/agent-handoff-entry.ts",
+  "src/background/legacy-native/agent-tasks.ts",
+  "src/background/legacy-native/agent-updates.ts",
+  "src/background/legacy-native/project-pages.ts",
+  "src/canvas/components/AgentRunProgress.tsx",
+  "src/canvas/components/ConversationSyncPanel.tsx",
+  "src/canvas/components/FocusVersions.tsx",
+  "src/canvas/components/LocalAgentDialog.tsx",
+  "src/canvas/components/ModelPickerPopover.tsx",
+  "src/canvas/components/ProjectCodingTasks.tsx",
+  "src/canvas/components/ProjectInlineDraftReview.tsx",
+  "src/canvas/hooks/useAgentTasks.ts",
+  "src/export/agent-installer.ts",
+  "src/sidecar/ProjectAgentTasks.tsx",
+  "src/sidecar/ProjectPages.tsx",
+]);
+
 const files = [];
 (function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -43,7 +76,10 @@ while (queue.length) {
   reached.add(file);
   for (const next of imports(file)) if (!reached.has(next)) queue.push(next);
 }
-const unused = files.filter(file => !testOnly(file) && !reached.has(file)).map(file => path.relative(root, file).split(path.sep).join("/"));
+const unused = files
+  .filter(file => !testOnly(file) && !reached.has(file))
+  .map(file => path.relative(root, file).split(path.sep).join("/"))
+  .filter(file => !RETAINED_MODULES.has(file));
 if (unused.length) {
   console.error(`Unreachable source modules (${unused.length}). Delete them with their tests, or import them from a real entry point:\n${unused.map(file => `  ${file}`).join("\n")}`);
   process.exit(1);

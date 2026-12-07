@@ -50,9 +50,9 @@ it("exports the homepage selection into a new project and resolves the downloade
     onSelectedIds: vi.fn(), onReadConversation: vi.fn(), onSession, onProjectCreated: vi.fn(), onProjectsChanged, onScan: vi.fn(), onHydrate: vi.fn(),
     onZip: vi.fn(), onPause: vi.fn(), onResumeImport: vi.fn(), onConnect: vi.fn(), onPrioritize: vi.fn() };
   const page = render(<PreferencesProvider><ReviewHome {...props} selectedIds={new Set()}/></PreferencesProvider>);
-  expect(screen.queryByRole("button", { name: "Export for an agent" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Export for agent" })).not.toBeInTheDocument();
   page.rerender(<PreferencesProvider><ReviewHome {...props} selectedIds={new Set([conversation.id])}/></PreferencesProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Export for an agent" }));
+  fireEvent.click(screen.getByRole("button", { name: "Export for agent" }));
   const dialog = screen.getByRole("dialog", { name: "Export for an agent" });
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Project name" }), { target: { value: "Agent shipping project" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "Download conversation Markdown" }));

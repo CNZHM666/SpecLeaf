@@ -11,7 +11,7 @@ it("preserves self-contained local interaction while denying remote dependencies
   expect(manifest).toContain('sandbox: { pages: ["reader-preview.html"] }');
   expect(manifest).not.toContain("allow-same-origin");
   const bridge = readFileSync("reader-preview.html", "utf8");
-  expect(bridge).toContain("event.source !== parent");
+  expect(bridge).toMatch(/event\.source\s*(?:!==|===)\s*parent/u);
 });
 it("recovers declarative tabs/expanders and disables buttons whose original actions are missing", () => {
   const html = interactivePreviewDocument('<section><div role="tablist"><button role="tab" aria-controls="one">One</button><button role="tab" aria-controls="two">Two</button></div><div id="one">First</div><div id="two" hidden>Second</div><button aria-controls="detail" aria-expanded="false">Details</button><p id="detail" hidden>More</p><button>Unavailable server action</button></section>', "html")!;

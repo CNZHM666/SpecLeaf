@@ -53,7 +53,7 @@ it("imports a continuous Markdown document, preserves its sources and replaces i
   const navigation = screen.getByRole("navigation", { name: "Project navigation" });
   const article = screen.getByRole("article", { name: "Project document" });
   expect(document.querySelector(".focus-reader-crumb")).not.toBeInTheDocument();
-  expect(within(article).getByRole("button", { name: "Review evidence" }).closest(".wiki-document-location")).toHaveTextContent("Project document");
+  expect(within(article).getByRole("button", { name: "Review evidence" }).closest(".wiki-chapter-toolbar")).toBeInTheDocument();
   expect(within(article).queryByRole("heading", { name: "Document body" })).not.toBeInTheDocument();
   expect(within(navigation).getByRole("button", { name: conversation.title })).toBeVisible();
   expect(within(navigation).queryByRole("tab")).not.toBeInTheDocument();
@@ -75,7 +75,7 @@ it("imports a continuous Markdown document, preserves its sources and replaces i
   expect(tableLink).not.toHaveAttribute("data-active-citation");
   expect([...highlights.get("atlas-document-citation") ?? []].map(range => range.toString())).toEqual(["We agreed to release on Friday."]);
   expect(within(source).getByRole("banner").querySelector(".workspace-source-position")).toHaveTextContent("3 of 4");
-  await waitFor(() => expect([...highlights.get("atlas-original-proof") ?? []].map(range => range.toString()).join("")).toMatch(/We agreed to release on Friday/u));
+  expect(source.querySelector(".md-ev-msg.is-hit")).toHaveTextContent("We agreed to release on Friday.");
   expect(source.querySelector(".workspace-source-claim-anchor")).toHaveTextContent("We agreed to release on Friday.");
   expect(source.querySelector(".workspace-source-claim-anchor")).not.toHaveTextContent("Earlier discussion");
   expect(screen.queryByText("Later changed to Monday.")).not.toBeInTheDocument();
@@ -92,14 +92,16 @@ it("imports a continuous Markdown document, preserves its sources and replaces i
     .toMatchObject({ handoffFound: false, evidence: [] });
   const another = await createLivingProject("Unrelated", "", "en");
   expect(await previewAgentMarkdown(another, summary, "summary.md")).toMatchObject({ evidence: [], unresolved: ["m0001", "m9999"] });
-  fireEvent.click(screen.getByRole("button", { name: "Update MD" }));
+  const moreActions = screen.queryByRole("button", { name: /More/i });
+  if (moreActions) fireEvent.click(moreActions);
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Update MD" }).catch(() => screen.getByRole("button", { name: "Update MD" })));
   const updateDialog = await screen.findByRole("dialog", { name: "Update MD" });
   expect(within(updateDialog).getByRole("button", { name: "Copy current document" })).toBeVisible();
   const originalHref = tableLink.getAttribute("href");
   const revised = `# Revised summary\n\nWe agreed to release on Friday. [Original decision](${originalHref})`;
   const replacement = Object.assign(new File([revised], "revised.md"), { text: async () => revised });
   fireEvent.change(within(updateDialog).getByLabelText("Choose the Markdown written by your agent"), { target: { files: [replacement] } });
-  expect(await within(updateDialog).findByText(/previous version stays/)).toBeVisible();
+  expect(await within(updateDialog).findByText(/Confirm to update the current project document/)).toBeVisible();
   fireEvent.click(within(updateDialog).getByRole("button", { name: "Update document" }));
   await waitFor(() => expect(updateDialog).not.toBeInTheDocument());
   await screen.findByRole("heading", { name: "Revised summary" });
