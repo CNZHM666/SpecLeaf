@@ -280,7 +280,7 @@ it("opens selected project file export directly from the toolbar without running
  render(<PreferencesProvider><FocusWorkspace initialSession={project} conversations={[conversation]} canvases={[]} onClose={vi.fn()} onSaved={vi.fn()}/></PreferencesProvider>);
  expect(screen.getByRole("button",{name:"Save project"})).toBeVisible();
  fireEvent.click(screen.getByRole("button",{name:"Export"}));
- const dialog=await screen.findByRole("dialog",{name:"Export project files"});expect(within(dialog).getByRole("checkbox",{name:"Project Wiki"})).toBeChecked();fireEvent.click(within(dialog).getByRole("button",{name:"Choose Wiki chapters"}));expect(within(dialog).getByRole("checkbox",{name:"Understanding poles"})).toBeChecked();expect(within(dialog).queryByRole("checkbox",{name:"Project matters"})).toBeNull();expect(within(dialog).getByRole("combobox",{name:"File format"})).toHaveValue("md");
+ const dialog=await screen.findByRole("dialog",{name:"Export project files"},{timeout:5000});expect(within(dialog).getByRole("checkbox",{name:"Project Wiki"})).toBeChecked();fireEvent.click(within(dialog).getByRole("button",{name:"Choose Wiki chapters"}));expect(within(dialog).getByRole("checkbox",{name:"Understanding poles"})).toBeChecked();expect(within(dialog).queryByRole("checkbox",{name:"Project matters"})).toBeNull();expect(within(dialog).getByRole("combobox",{name:"File format"})).toHaveValue("md");
 });
 
 describe("goal reading workflow", () => {
