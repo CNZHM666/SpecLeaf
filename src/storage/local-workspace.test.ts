@@ -78,6 +78,9 @@ class MemoryDirectory {
   }
   async isSameEntry(other: unknown) { return other === this; }
   async *entries() { yield* this.children.entries(); }
+  async removeEntry(name: string) {
+    if (!this.children.delete(name)) missing();
+  }
   async getDirectoryHandle(name: string, options?: { create?: boolean }) {
     const existing = this.children.get(name);
     if (existing instanceof MemoryDirectory) return existing;
@@ -123,7 +126,7 @@ async function seed(withDocument = false) {
   const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
   for (const [index, id] of ids.entries()) await db.put("conversations", {
     id, title: ["研究与图示", "Unchanged chat", "Private chat"][index], platform: index === 0 ? "claude" : "chatgpt",
-    url: "", messageCount: 1, updatedAt: Date.now(), importState: "complete", hydrationState: "hydrated",
+    url: "", messageCount: 1, updatedAt: time + index, importState: "complete", hydrationState: "hydrated",
   });
   async function save(conversationId: string, messageIndex: number, content: string) {
     const now = Date.now();
@@ -225,6 +228,8 @@ it("writes scoped incremental conversation Markdown and real images with stable 
   expect(await chats.read("index.md")).not.toContain("Private chat");
   expect((await db.get("agentMarkdownHandoffs", state.handoffId))?.sources[0]).toMatchObject({ filename: first, aliases: ["m0001"] });
   expect(await workspace.countWorkspaceUnsyncedMessages(project)).toBe(0);
+  (await projectDir.file("Notes.html", true)).put("<title>Initial notes</title>\n" + state.handoffMarker);
+  await workspace.syncProjectWorkspace(project, { zh: false });
 
   await save(ids[0], 0, "Edited claim.");
   await save(ids[0], 1, "A new point.");
@@ -235,10 +240,98 @@ it("writes scoped incremental conversation Markdown and real images with stable 
   const current = JSON.parse(await projectDir.read("state.json"));
   expect(current.conversations[0]).toMatchObject({ filename: first, edited: ["m0001"], added: ["m0003"] });
   expect(await chats.read("index.md")).toMatch(/Added.*#m0003.*Edited.*#m0001/u);
-  expect(await workspace.syncProjectWorkspace(project, { zh: false })).toMatchObject({ conversationsWritten: 0, newMessagesCount: 0, imagesExported: 0 });
+  expect(await workspace.syncProjectWorkspace(project, { zh: false })).toMatchObject({
+    conversationsWritten: 0, newMessagesCount: 1, editedMessagesCount: 1, imagesExported: 0,
+  });
   const renamed = await saveProjectMarkdownText({ ...project, title: "Renamed project" }, "Progress", "Project renamed.", false);
   await db.put("focusSessions", { ...renamed, title: "Renamed project" });
   expect((await workspace.syncProjectWorkspace({ ...renamed, title: "Renamed project" }, { zh: false })).folderRelativePath).toBe(sync.folderRelativePath);
+});
+
+it.each(["Markdown", "HTML"])("keeps all pending message deltas until a %s revision consumes the matching export", async format => {
+  const { workspace, root } = setup();
+  const { db, ids, save, project, projectId } = await seed();
+  await save(ids[0], 1, "Original branch.");
+  await workspace.pickWorkspaceRoot();
+  const first = await workspace.syncProjectWorkspace(project, { zh: true });
+  const dir = await root.dir(first.folderRelativePath);
+  const initial = JSON.parse(await dir.read("state.json"));
+  const record = await db.get("localWorkspaces", projectId);
+  if (!record || !("covered" in record)) throw new Error("Missing workspace project");
+  // Legacy records use their disk snapshot as the starting consumed baseline.
+  delete record.consumedCovered;
+  delete record.lastConsumedAt;
+  await db.put("localWorkspaces", record);
+  await save(ids[0], 0, "Edited branch point.");
+  await db.delete("messages", ids[0] + "-1");
+  await save(ids[0], 2, "Replacement branch.");
+  expect(await workspace.countWorkspaceUnsyncedMessages(project)).toBe(3);
+  const delta = { newMessagesCount: 1, editedMessagesCount: 1, removedMessagesCount: 1, totalMessagesCount: 3 };
+  expect(await workspace.syncProjectWorkspace(project, { zh: true })).toMatchObject(delta);
+  expect(await workspace.syncProjectWorkspace(project, { zh: true })).toMatchObject(delta);
+  const pending = JSON.parse(await dir.read("state.json"));
+  expect(pending.conversations[0]).toMatchObject({
+    added: ["m0004"], edited: [initial.conversations[0].added[0]], removed: [initial.conversations[0].added[1]],
+  });
+  const chats = await dir.dir("conversations");
+  expect(await chats.read("index.md")).toContain("移除 m0002");
+  expect(await chats.read("index.md")).not.toContain("#m0002");
+
+  const output = await dir.file(format === "Markdown" ? WORKSPACE_PROGRESS_FILENAME : "Review.html", true);
+  const body = format === "Markdown" ? "# Revised\n\nUpdated from the exported branch." : "<title>Updated review</title>";
+  output.put(body + "\n\n" + pending.handoffMarker);
+  await save(ids[0], 3, "Arrived after the Agent read the project.");
+  const remaining = { newMessagesCount: 1, editedMessagesCount: 0, removedMessagesCount: 0, totalMessagesCount: 4 };
+  expect(await workspace.syncProjectWorkspace(project, { zh: true })).toMatchObject(remaining);
+  output.put(body + "\n\n" + pending.handoffMarker); // Same bytes with a newer mtime.
+  expect(await workspace.syncProjectWorkspace(project, { zh: true })).toMatchObject(remaining);
+
+  const latest = JSON.parse(await dir.read("state.json"));
+  output.put(body + "\n\nUpdated again.\n\n" + latest.handoffMarker);
+  expect(await workspace.syncProjectWorkspace(project, { zh: true })).toMatchObject({ ...remaining, newMessagesCount: 0 });
+  expect(await db.get("localWorkspaces", projectId)).toMatchObject({ consumedCovered: latest.covered });
+});
+
+it("orders sources by time, keeps stable filenames, reports empty chats, and removes orphan Markdown only", async () => {
+  const { workspace, root } = setup();
+  const { db, ids, project } = await seed();
+  const guid = crypto.randomUUID();
+  await db.put("conversations", { id: guid, platform: "gemini", title: "Empty chat", updatedAt: 500, url: "", messageCount: 0 });
+  const newer = { ...project, sidecarConversationIds: [ids[0], ids[1], guid], updatedAt: project.updatedAt + 1 };
+  await db.put("focusSessions", newer);
+  const second = (await db.get("messages", ids[1] + "-0"))!;
+  await db.put("messages", { ...second, sourceCreatedAt: 1000 });
+  await workspace.pickWorkspaceRoot();
+  const first = await workspace.syncProjectWorkspace(newer, { zh: false });
+  expect(first).toMatchObject({
+    newMessagesCount: 2, totalMessagesCount: 2,
+    addedConversations: [{ platform: "chatgpt", messageCount: 1 }, { platform: "claude", messageCount: 1 }],
+    emptyConversations: [{ id: guid, title: "Empty chat", platform: "gemini" }],
+  });
+  const dir = await root.dir(first.folderRelativePath);
+  const state = JSON.parse(await dir.read("state.json"));
+  const chats = await dir.dir("conversations");
+  const [chatgpt, claude] = state.conversations;
+  expect(chatgpt).toMatchObject({ platformName: "ChatGPT", isNewConversation: true, messageCount: 1, added: ["m0001"], edited: [], removed: [] });
+  expect(await chats.read(chatgpt.filename)).toMatch(/^# Unchanged chat\n\nPlatform: ChatGPT · Updated: .+ · Messages: 1/mu);
+  expect(await chats.read("index.md")).toMatch(/ChatGPT.*New conversation.*Added.*m0001/u);
+  const images = await chats.getDirectoryHandle("images", { create: true });
+  (await images.file("README.md", true)).put("Keep nested file");
+  (await chats.file("notes.txt", true)).put("Keep non-Markdown");
+  (await chats.file("old-export.MD", true)).put("Obsolete export");
+  (await dir.file("Review.html", true)).put("<title>First review</title>\n" + state.handoffMarker);
+  await workspace.syncProjectWorkspace(newer, { zh: false });
+  const detached = { ...newer, sidecarConversationIds: [ids[0], guid], updatedAt: newer.updatedAt + 1 };
+  await db.put("focusSessions", detached);
+  const revised = await workspace.syncProjectWorkspace(detached, { zh: false });
+  expect(revised).toMatchObject({ removedMessagesCount: 1, totalMessagesCount: 1,
+    updatedConversations: [{ filename: chatgpt.filename, platform: "chatgpt", removedCount: 1 }] });
+  expect(JSON.parse(await dir.read("state.json"))).toMatchObject({
+    conversations: [{ filename: claude.filename }],
+    removedConversations: [{ filename: chatgpt.filename, removed: ["m0001"] }],
+  });
+  expect([...chats.children.keys()].sort()).toEqual([claude.filename, "images", "index.md", "notes.txt"].sort());
+  expect(await images.read("README.md")).toBe("Keep nested file");
 });
 
 it("reads a cited disk document as a draft, acknowledges adoption, and detects conflicting revisions without overwriting", async () => {
@@ -385,6 +478,83 @@ it("builds instructions for the chosen project and confines page updates to the 
   const customBlankMd = buildWorkspaceProgressPrompt({ projectTitle: "笔记", folderRelativePath: "projects/notes", newMessagesCount: 1, focus: "custom", zh: true });
   expect(customBlankMd).toContain("自由定制模式（未填额外要求）");
   expect(customBlankMd).toContain("SpecLeaf 基础底座契约");
+});
+
+it("distinguishes new conversations from incremental edits and preserves existing page data in all applicable prompts", () => {
+  const delta = {
+    projectTitle: "Research", folderRelativePath: "projects/research", zh: true, newMessagesCount: 12,
+    editedMessagesCount: 2, removedMessagesCount: 1, totalMessagesCount: 150,
+    addedConversations: [{ filename: "02-gemini-design.md", title: "Design", platform: "gemini", messageCount: 8 }],
+    updatedConversations: [{ filename: "01-claude-review.md", title: "Review", platform: "claude",
+      addedCount: 4, editedCount: 2, removedCount: 1 }],
+    existingFilename: "Review.html",
+  };
+  for (const builder of [buildWorkspaceProgressPrompt, buildWorkspacePagePrompt, buildWorkspaceCombinedPrompt]) {
+    const prompt = builder(delta);
+    expect(prompt).toContain("本次新并入 1 条新对话");
+    expect(prompt).toContain('"Gemini" · "02-gemini-design.md"');
+    expect(prompt).toContain("已有对话新增 4 条 / 修改 2 条 / 分支移除 1 条消息");
+    expect(prompt).toContain('"Claude" · "01-claude-review.md"');
+    expect(prompt).toContain("added / edited / removed");
+  }
+  expect(buildWorkspaceProgressPrompt(delta)).not.toContain("--extract-data");
+  for (const builder of [buildWorkspacePagePrompt, buildWorkspaceCombinedPrompt]) {
+    const prompt = builder(delta);
+    expect(prompt).toContain('--extract-data "Review.html" "review-data.json"');
+    expect(prompt).toContain("禁止从零重写");
+  }
+  expect(buildWorkspaceCombinedPrompt(delta)).toContain("先完整生成 项目进展.md 并通过 md-audit.mjs --check，再依据全量事实增量编译 HTML");
+  expect(buildWorkspaceCombinedPrompt({ ...delta, totalMessagesCount: 149 })).not.toContain("不得压缩或省略");
+  const english = buildWorkspaceCombinedPrompt({ ...delta, zh: false });
+  expect(english).toContain("Existing conversations: 4 added / 2 edited / 1 removed messages.");
+  expect(english).toContain("Do not compress or omit substantive material from the latter half.");
+});
+
+it.each(["study", "product"] as const)("builds, extracts and recompiles a %s page with platform context titles", async kind => {
+  // The extension's TypeScript config has no Node declarations.
+  const fsModule = "node:fs", pathModule = "node:path", osModule = "node:os";
+  const childProcessModule = "node:child_process", processModule = "node:process";
+  const [{ mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync },
+    path, { tmpdir }, { execFileSync }, { execPath }] = await Promise.all([
+    import(/* @vite-ignore */ fsModule), import(/* @vite-ignore */ pathModule), import(/* @vite-ignore */ osModule),
+    import(/* @vite-ignore */ childProcessModule), import(/* @vite-ignore */ processModule),
+  ]);
+  const directory = mkdtempSync(path.join(tmpdir(), "specleaf-workspace-builder-"));
+  const conversationDir = path.join(directory, "conversations");
+  const files = ["state.json", "input.json", "page.html", "extracted.json", "custom.html"];
+  const builder = path.resolve("skills/specleaf-interactive-page/scripts/build-review.mjs");
+  const run = (...args: string[]) => execFileSync(execPath, [builder, ...args], { cwd: directory, encoding: "utf8", stdio: "pipe" });
+  const write = (file: string, value: string) => writeFileSync(path.join(directory, file), value, "utf8");
+  mkdirSync(conversationDir);
+  try {
+    write("state.json", JSON.stringify({ projectId: "test", handoffMarker: "<!-- chatatlas-handoff:v1 workspace-test -->",
+      conversations: [{ filename: "first.md", title: "System design", platform: "claude" }, { filename: "second.md" }] }));
+    write("conversations/first.md", "### m0001\n\nuser\n\n> What do we need?\n");
+    write("conversations/second.md", "# Follow-up\n\n平台：Gemini · 更新时间：2026-01-03 · 消息数：1\n\n### m0002\n\nuser\n\n> A revision.\n");
+    const cite = ["m0001", "m0002"];
+    const data = { kind, title: "Research", sources: { m0001: { question: "m0001" }, m0002: { question: "m0002" } },
+      ...(kind === "product" ? { anchors: [{ label: "Scope", title: "Design", cite }] }
+        : { items: [{ id: "design", title: "Design", body: "Review the findings.", cite }] }) };
+    write("input.json", JSON.stringify(data));
+    run("input.json", "page.html", "--check");
+    const html = readFileSync(path.join(directory, "page.html"), "utf8");
+    expect(html).toContain('"title":"Claude · System design"');
+    expect(html).toContain('"title":"Gemini · Follow-up"');
+    run("--extract-data", "page.html", "extracted.json");
+    const extracted = readFileSync(path.join(directory, "extracted.json"), "utf8");
+    expect(extracted).toBe(JSON.stringify(data, null, 2) + "\n");
+    write("extracted.json", JSON.stringify({ ...JSON.parse(extracted), title: "Updated" }));
+    expect(JSON.parse(run("extracted.json", "page.html", "--check"))).toMatchObject({ ok: true, written: true, pageId: "page.html" });
+    write("custom.html", "<title>Custom</title><script data-id='review-data'>{}</script>");
+    expect(() => run("--extract-data", "custom.html", "extracted.json")).toThrow(/No embedded review-data or product-data/u);
+    expect(JSON.parse(readFileSync(path.join(directory, "extracted.json"), "utf8")).title).toBe("Updated");
+  } finally {
+    for (const name of [...files, "conversations/first.md", "conversations/second.md"]) {
+      rmSync(path.join(directory, name), { force: true });
+    }
+    rmdirSync(conversationDir);
+    rmdirSync(directory);
+  }
 });
 
 it("auto-inherits the shared global default workspace for new projects while allowing per-project overrides and unlink", async () => {

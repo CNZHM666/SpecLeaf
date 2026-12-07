@@ -1,6 +1,6 @@
 ---
 name: specleaf-summarize
-description: 从 SpecLeaf 对话导出创建或更新带引用的 Markdown，覆盖项目、学习、排障、调研和写作。 Write or update cited Markdown from SpecLeaf conversation exports.
+description: 从 SpecLeaf 对话导出创建或更新带引用的 Markdown，覆盖项目、学习、调研和写作。 Write or update cited Markdown from SpecLeaf conversation exports.
 ---
 
 # 把对话写成下次能接着用的文档

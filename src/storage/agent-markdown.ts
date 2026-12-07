@@ -30,7 +30,7 @@ export function scopedAgentMessages(project: FocusSession | undefined, id: strin
   return messages.filter(message => (!scope || scope.has(message.id)) && message.content.trim());
 }
 
-export function agentSourceSnapshot(project: FocusSession, id: string, messages: ConversationMessage[]): AgentSourceSnapshot {
+export function agentSourceSnapshot(project: FocusSession | undefined, id: string, messages: ConversationMessage[]): AgentSourceSnapshot {
   const version = sourceVersion(id, scopedAgentMessages(project, id, messages), 0);
   return { id, fingerprint: version.fingerprint, messages: Object.fromEntries(version.messages.map(message => [message.id,
     sourceMessageSignature(JSON.stringify([message.role, message.content, message.replyToMessageId]))])) };
@@ -42,7 +42,8 @@ export function agentMessageDelta(current: AgentSourceSnapshot, known?: AgentSou
     if (!known || !Object.hasOwn(known.messages, id)) added.push(id);
     else if (known.messages[id] !== signature) edited.push(id);
   }
-  return { added, edited };
+  const removed = known ? Object.keys(known.messages).filter(id => !Object.hasOwn(current.messages, id)) : [];
+  return { added, edited, removed };
 }
 
 export function countUnorganizedAgentMessages(current: readonly AgentSourceSnapshot[], covered: readonly AgentSourceSnapshot[]) {

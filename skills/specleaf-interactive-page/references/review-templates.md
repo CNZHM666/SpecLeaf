@@ -32,11 +32,11 @@ node "../../.agents/skills/specleaf-interactive-page/scripts/build-review.mjs" "
 
 ---
 
-## 一、`study` / `troubleshooting` / `comparison` / `procedure`（`review.html`）
+## 一、`study` / `comparison` / `procedure`（`review.html`）
 
 ### 通用顶层字段
 
-- `kind`：`"study"` | `"troubleshooting"` | `"comparison"` | `"procedure"`。
+- `kind`：`"study"` | `"comparison"` | `"procedure"`。
 - `title`：具体主题；可选 `pageId`（稳定进度标识）、`lang`（`"zh"` 默认或 `"en"`）、`intro`（阅读引导）及 `introCite`（非空消息别名数组）。
 - `items[]`：每项必填唯一 `id`（字母、数字、`-`、`_`）、`title`、`cite`（真实消息别名数组）；可选 `group`（章节或模块名）与 `tags`（最多 32 字符的非空字符串数组）。
 - `sources`：按被引用别名填写同对话问答配对，`correction` 可补充影响解读的消息。页面按原对话顺序显示。可选 `purposes` 为 `question`、`answer`、`correction` 标注用途，取 `attempt`、`observation`、`decision` 或 `clarification`。两套模板共用离线截图打包。
@@ -45,12 +45,11 @@ node "../../.agents/skills/specleaf-interactive-page/scripts/build-review.mjs" "
   ```
 - **富文本与公式**：`body`、`explanation`、`front`、`back`、`prompt`、`hint`、`options`、`path.stages[].summary`、`path.stages[].goal` 支持轻量 Markdown（`##`/`###` 标题、表格、列表、引用、代码块、离线 `data:image/...` 配图）与标准 LaTeX 公式（`$...$`、`$$...$$`、`\(...\)`、`\[...\]`），前端壳以零依赖原生 MathML 安全渲染。
 
-### 四种模板专属字段
+### 三种模板专属字段
 
 | kind | 内容字段 | 交互能力 |
 | --- | --- | --- |
 | `study` | 每项 `body` 写知识点；可选 `status` / `statusText` 标明学习状态。可选 `path`（学习路线）、`questions[]`（`id, topic, prompt, explanation, cite`，可选 `formula, hint`，客观题加 `options, correct`）与 `flashcards[]`（`id, topic, front, back, cite`） | 路线推进（可选）、精讲目录、按章/题型/未做筛选、随机 10 题快刷、题号状态矩阵、解答题分步揭晓、闪卡记忆、错题重练 |
-| `troubleshooting` | 每项 `title` 写症状、`body` 写环境条件，`attempts[]` 按实际顺序列 `id, action, observation, conclusion, cite` | 折叠症状卡片、逐条勾选个人复查进度、保留未验证结论 |
 | `comparison` | 顶层 `options[]` 为候选名称；每项为比较维度，`values[]` 按候选顺序填文字，未讨论填 `null` | 「只看差异」与按维度筛选，保留个人筛选状态 |
 | `procedure` | 每项是一步，`body` 写操作与前置条件，`expected` 写成功信号或注明未记录；可选 `branch: { when, to }` | 按序勾选、刷新续用、异常分支跳转 |
 
@@ -76,7 +75,7 @@ node "../../.agents/skills/specleaf-interactive-page/scripts/build-review.mjs" "
     - `checks?: [{ id, label, note?, cite? }]`：可勾选的阶段验收清单（存入 `localStorage`）
     - `resources?: [{ label, note?, url?, cite? }]`：学习资料索引。有 HTTP(S) 地址时，将资料名称渲染为带下划线的链接，点击在新标签页打开。
 
-### 关系图 `graph`（可选，四种模板通用）
+### 关系图 `graph`（可选，三种模板通用）
 
 仅在存在非线性依赖、分支或因果时填写：`nodes[]`（`id, label`，可选 `summary, layer, topic, cite`）、`edges[]`（`from, to`，可选 `label`）、可选 `title`。
 

@@ -266,12 +266,77 @@
 .focus-refine summary { cursor: pointer; font-size: var(--text-base); }
 .focus-refine form { margin-top: 18px; }
 .focus-refine .muted { font-size: var(--text-sm); }
-.focus-project-rename { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; margin: 0; max-width: 440px; }
+.focus-project-rename { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px; margin: 0; max-width: 340px; }
 .focus-reader-location:has(.focus-project-rename) { flex: 1; }
-.focus-workspace .focus-project-rename input { min-width: 0; height: 36px; margin: 0; padding: 6px 9px; font-size: var(--text-base); }
-.focus-project-rename button { height: 36px; padding: 6px 9px; font-size: var(--text-sm); white-space: nowrap; }
+.focus-workspace .focus-project-rename input {
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-solid);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.focus-workspace .focus-project-rename input:focus,
+.focus-workspace .focus-project-rename input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.focus-workspace .focus-project-rename button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.focus-workspace .focus-project-rename button:hover:not(:disabled) {
+  background: var(--surface-muted);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.focus-workspace .focus-project-rename button.primary {
+  border-color: #18181b;
+  background: #18181b;
+  color: #ffffff;
+  padding-inline: 11px;
+}
+.focus-workspace .focus-project-rename button.primary:hover:not(:disabled) {
+  border-color: #27272a;
+  background: #27272a;
+  color: #ffffff;
+}
+:root[data-theme="dark"] .focus-workspace .focus-project-rename button.primary {
+  border-color: #f4f4f5;
+  background: #f4f4f5;
+  color: #111113;
+}
+:root[data-theme="dark"] .focus-workspace .focus-project-rename button.primary:hover:not(:disabled) {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #09090b;
+}
+.focus-workspace .focus-project-rename button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .project-rename-suggestion { grid-column: 1 / -1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: var(--text-xs); }
-.focus-project-rename .project-rename-suggestion button { height: auto; max-width: 100%; padding: 2px 0; border: 0; color: var(--accent); background: transparent; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: inherit; }
+.focus-workspace .focus-project-rename .project-rename-suggestion button { height: auto; min-height: 0; max-width: 100%; padding: 2px 0; border: 0; color: var(--accent); background: transparent; text-align: left; white-space: normal; overflow-wrap: anywhere; font-size: inherit; }
 .focus-error { padding: 12px 18px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-muted); }
 .focus-error button { margin: 5px 8px 5px 0; font-size: var(--text-sm); }
 .focus-error p { margin: 5px 0; overflow-wrap: anywhere; }
@@ -2665,8 +2730,8 @@
 .focus-workspace .is-project-menu > div button:enabled:hover { background: var(--surface-muted); }
 .focus-workspace .is-project-menu > div button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .focus-workspace .is-project-menu > div button > svg { flex: none; }
-.focus-workspace .is-project-menu .reader-menu-delete > button[aria-expanded="true"] .reader-menu-chevron { transform: rotate(180deg); }
-.focus-workspace .is-project-menu .reader-menu-delete > .reader-menu-danger { margin-top: 2px; padding: 0 0 0 8px; border: 0; }
+.focus-workspace .is-project-menu .reader-menu-danger > button { color: var(--danger, #c93d4f); }
+.focus-workspace .is-project-menu .reader-menu-danger > button:hover { background: color-mix(in srgb, var(--danger, #c93d4f) 9%, transparent); }
 
 /* Review uses the same open document surfaces as the project workspace. */
 .focus-workspace .review-workbench .review-resume { padding: 18px 0 24px; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }

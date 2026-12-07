@@ -483,7 +483,7 @@ describe("goal reading workflow", () => {
     render(<PreferencesProvider><FocusWorkspace {...props} initialSession={saved} /></PreferencesProvider>);
     expect(await screen.findByText("An explanation I wrote")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    expect(screen.getByRole("button", { name: "Update MD" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Update MD" })).not.toBeInTheDocument();
   });
   it("opens a selected conversation inside a cross-review and returns without AI or losing the current chapter", async () => {
     const reading = { ...session, sourceConversationIds: ["c", "other"], sourceOutlines: [{ conversationId: "c", chapters: [{ id: "neutral-stage", title: "Original source stage", summary: "Why poles matter", messageIds: ["m1"] }] }] };

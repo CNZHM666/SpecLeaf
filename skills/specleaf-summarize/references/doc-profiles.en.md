@@ -52,64 +52,44 @@ Use this profile for concepts, derivations, practice reviews, or resuming a stag
 2. **Large banks (> 30 exercises) paired with an interactive study HTML page**: put the **full exercise bank in `specleaf-interactive-page`**; keep `项目进展.md` a fast, readable study handbook covering progress & next practice, complete formula quick-reference tables, a misconception/checklist table, and **3–5 representative archetypes plus actual missed/stuck questions per chapter** (pointing readers to the interactive page for full drills).
 3. Merge repeated reviews of one exercise, keep changed variants separate, and flag missing prompts, images, or answers. Never compress kept worked examples into one-sentence summaries.
 
-## `troubleshooting` · Diagnosis and repair
-
-Use this profile to investigate a fault, review a repair, or resume from the last useful observation.
-
-**Opening block** `## Diagnosis & Fix Status`. Give the affected system, diagnosis, scope of retesting, and next check.
-
-**Troubleshooting labels** Identified / Fixed and verified / Ruled out / Pending reproduction.
-
-- **Identified** has observations or reproduction that support the cause. **Fixed and verified** requires a retest and its result after the fix.
-- **Ruled out** names the hypothesis, evidence, and applicable environment. **Pending reproduction** names the missing condition, record, or retest result.
-
-**Coverage checklist**
-
-- Exact symptoms, errors, environment, configuration, and versions.
-- Full investigation sequence, including each attempt, observation, and ruled-out explanation, plus hypotheses still in play.
-- Root cause, remaining hypotheses, and evidence that would distinguish them.
-- Fix steps, necessary parameters, expected signals, and observed retest results.
-
 ## `research` · Research and comparison
 
-Use this profile to organize findings, compare alternatives, identify decisive constraints, or preserve disagreements.
+Use this profile to organize findings, compare alternatives, identify decisive constraints, or preserve cross-source disagreements.
 
-**Opening block** `## Key Findings & Open Questions`. Give the central question, current judgment, and evidence that could change it.
+**Opening block** `## Key Findings & Open Questions`. Give the central question, current recommendation, hard constraints, and evidence that could change it.
 
-**Research labels** Confirmed / Holds under stated conditions / Disputed / Needs verification.
+**Research labels** Verified / Holds under stated conditions / Disputed / Needs verification.
 
-- **Confirmed** has evidence that supports the claim. **Holds under stated conditions** names the assumptions and applicable scope.
-- **Disputed** keeps the evidence on each side. **Needs verification** identifies a gap and what to check.
+- **Verified** requires observed test results, official docs, or linked primary sources—**never mark unverified LLM memory as Verified**.
+- **Holds under stated conditions** names assumptions, version, and scope. **Disputed** lists each side's (including cross-platform) rationale and a quick verification check. **Needs verification** marks evidence gaps; date- or version-stamp time-sensitive claims (pricing, quotas, API limits, benchmarks).
 
 **Coverage checklist**
 
-- Central question, decisive constraints, and trade-offs that would change the choice.
-- A table comparing alternatives on shared dimensions. Write “Not discussed” for missing source entries.
-- Key evidence, applicable conditions, and limits.
-- Unresolved disagreements, missing evidence, and conditions for revisiting the decision.
+- Central question, hard constraints (deal-breakers), and options eliminated by them.
+- Shared comparison table (write “Not discussed” for missing entries), followed directly by a compact **scenario decision rule** ("Choose A if X / Choose B if Y").
+- Key evidence, recency/scope limits, unresolved disagreements, and revisit triggers.
 
 ## `writing` · Writing and ideation
 
-Use this profile for intent, candidates, and feedback from writing, naming, brainstorming, or preference discussions.
+Use this profile to recover ready-to-use copy, reusable tone constraints, and iteration rationale from writing, naming, or brainstorming chats.
 
-**Opening block** `## Intent & Selection Criteria`. Give the goal, constraints, current favorite, and what to refine next.
+**Opening block** `## Intent & Current Favorite`. Give the goal, audience, current winner, and next refinement, followed directly by the **ready-to-use current draft** (grouped by channel/length when relevant for instant copying).
 
 **Selection labels** Selected / Alternative / Deferred / Dropped.
 
-- **Selected** has an explicit basis for adoption. **Alternative** remains worth comparing. **Deferred** records when to reconsider. **Dropped** preserves the decision and rationale.
+- **Selected** has an explicit basis for adoption. **Alternative** remains worth comparing. **Deferred** records when to reconsider. **Dropped** keeps only the decision and a one-line rationale.
 
 **Coverage checklist**
 
-- Goal, intended audience, and boundaries the user explicitly set.
-- Candidate directions, trade-offs, and reasons for changes in preference.
-- Distinctive quotations and the corresponding feedback. Keep the original language of each quote.
-- Current favorite, next refinements, and choices still open.
+- **Reusable voice & taboo style guide**: separate "what tone to use / phrasing to avoid" so it can be pasted directly into future chats.
+- **Draft convergence**: keep full text only for the current winner and active contenders; condense dropped drafts to one line of rationale and link originals via anchors.
+- Distinctive quotations and corresponding feedback in their source language, plus choices still open.
 
 ## Readability and citations
 
 - Cover the full scope with detail proportional to its value. Aim for short paragraphs of about 120 characters or 3–4 lines. Break up any continuous block of 350 characters or more. Use step lists for long solutions so the reasoning stays intact.
 - Prefer compact tables or nested lists for three or more parallel dimensions. Group long lists by chapter, phase, or topic.
-- Put citations beside the relevant claim, table row, or step. Attach support to each distinct point and avoid accumulating links at the end of a long paragraph.
+- Put citations beside the relevant claim, table row, or step, keeping 2–3 decisive anchors per item rather than long chains or paragraph-end clusters.
 
 ## Handoff to offline HTML
 
@@ -119,6 +99,5 @@ Carry over the opening conclusions, conditions, status labels, next actions, and
 | --- | --- |
 | `project` | Use `product` for the current state, milestones, turning points, and architecture. Use `procedure` for a verified workflow that can be repeated on its own. |
 | `study` | Use `study` for the complete exercise set, step-by-step solutions, and resources. Add `path` for staged learning and carry over the current position, entry conditions, and next exercise. |
-| `troubleshooting` | Use `troubleshooting` for the environment, investigation, cause, and retest. Use `procedure` to repeat verified repair steps. |
 | `research` | Use `comparison` for shared dimensions, evidence, and unresolved items. Use `product` when the main task is recovering product context or the evolution of a selection. |
-| `writing` | Use `comparison` to evaluate candidates side by side. Use `procedure` when the source contains a verified writing workflow to repeat. |
+| `writing` | Keep in Markdown by default; pair with `comparison` only when multiple naming or copy contenders need side-by-side filtering. |

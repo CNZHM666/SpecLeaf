@@ -644,7 +644,7 @@ dialog#img-lightbox::backdrop { background: rgba(9, 9, 11, 0.72); backdrop-filte
   font: 13px/1.6 var(--mono);
 }
 
-/* Content Cards (Study / Procedure / Troubleshooting) */
+/* Content Cards (Study / Procedure) */
 .card-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .reading-list { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .rich-body { min-width: 0; }
@@ -1416,93 +1416,6 @@ math mtext {
 .graph-detail-copy strong { font-size: 13.5px; }
 .graph-detail-copy p { margin: 0; font-size: 13px; color: var(--ink-2); }
 
-/* Troubleshooting */
-details.case-card {
-  scroll-margin-top: 84px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-  overflow: hidden;
-}
-/* Troubleshooting — Clean Timeline & Minimal Cards */
-details.case-card > summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 15px 18px;
-  font-size: 15.5px;
-  font-weight: 650;
-  cursor: pointer;
-}
-details.case-card > summary::-webkit-details-marker { display: none; }
-details.case-card > summary::after {
-  content: "";
-  width: 7px;
-  height: 7px;
-  flex: none;
-  border-right: 1.5px solid var(--muted);
-  border-bottom: 1.5px solid var(--muted);
-  transform: rotate(45deg);
-  margin-top: -3px;
-  transition: transform 150ms ease;
-}
-details.case-card[open] > summary::after {
-  transform: rotate(225deg);
-  margin-top: 3px;
-}
-details.case-card > summary:hover { background: var(--surface-2); }
-.case-body {
-  padding: 16px 18px 18px;
-  display: grid;
-  gap: 14px;
-  border-top: 1px solid var(--line);
-}
-.attempt-list {
-  display: grid;
-  gap: 10px;
-  padding-left: 16px;
-  border-left: 1.5px solid var(--line-strong);
-}
-.attempt-item {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  display: grid;
-  gap: 9px;
-}
-.attempt-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.attempt-step-num {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-}
-.attempt-item h3 { margin: 0; font-size: 14.5px; font-weight: 650; color: var(--ink); }
-.attempt-obs {
-  padding: 8px 11px;
-  border-radius: 7px;
-  background: var(--surface-2);
-  border-left: 2.5px solid var(--line-strong);
-  font-size: 13.5px;
-  color: var(--ink-2);
-}
-
 /* Comparison */
 .filter-bar {
   display: flex;
@@ -2268,8 +2181,10 @@ function openCitation(alias, trigger) {
   lastCiteTrigger = trigger ?? null;
   const ctxBox = document.querySelector("#context");
   ctxBox.replaceChildren();
-  document.querySelector("#source-title").textContent = t("原文依据 ", "Source ") + "[" + n + "]";
   const evidence = contexts[alias] ?? {};
+  document.querySelector("#source-title").textContent = evidence.title
+    ? evidence.title + " [" + n + "]"
+    : t("原文依据 ", "Source ") + "[" + n + "]";
 
   const turns = evidence.turns ?? [
     { field: "question", role: "user", label: t("用户", "User") },
@@ -4996,120 +4911,7 @@ function renderStudy() {
   }
 }
 
-// 2. TROUBLESHOOTING MODE
-function renderTroubleshooting() {
-  const items = data.items ?? [];
-  const groups = collectGroups(items);
-  let filterPending = false;
-  let activeGroup = "";
-  let searchQuery = "";
-  if (items.length >= 2) searchWrap.hidden = false;
-
-  const isCaseDone = item => item.attempts.every(a => progress.get("attempt:" + item.id + ":" + a.id) === "yes");
-  const toc = buildToc({
-    items,
-    doneKey: isCaseDone,
-    filterLabels: {
-      progressTitle: t("核查进度", "Checked"),
-      pending: t("仅未完成", "Only open cases"),
-    },
-    onSelect: id => {
-      toc.setActive(id);
-      if (id === "__graph__") pulseCard(document.getElementById("section-graph"));
-      else {
-        const target = items.find(it => it.id === id);
-        if (activeGroup && target?.group !== activeGroup) { activeGroup = ""; draw(); }
-        const node = document.getElementById("case-" + id);
-        if (node) { node.open = true; pulseCard(node); }
-      }
-    },
-    onFilterChange: p => { filterPending = p; draw(); },
-  });
-
-  const host = el("div", undefined, root, "card-stack");
-  searchInput.addEventListener("input", () => { searchQuery = searchInput.value.trim().toLowerCase(); draw(); });
-
-  function draw() {
-    host.replaceChildren();
-    if (data.intro && !searchQuery) {
-      const callout = el("div", undefined, host, "intro-callout");
-      renderRichText(callout, data.intro, data.introCite).classList.add("ui-prose");
-    }
-    if (data.graph && !searchQuery) {
-      renderGraph(host, data.graph, id => {
-        const target = items.find(it => it.id === id);
-        if (activeGroup && target?.group !== activeGroup) { activeGroup = ""; draw(); }
-        const node = document.getElementById("case-" + id);
-        if (node) { node.open = true; pulseCard(node); }
-      });
-    }
-    renderGroupFilterBar(
-      host,
-      groups,
-      g => items.filter(it => it.group === g).length,
-      items.length,
-      activeGroup,
-      g => { activeGroup = g; draw(); },
-    );
-    const visible = items.filter(item => {
-      if (filterPending && isCaseDone(item)) return false;
-      if (activeGroup && item.group !== activeGroup) return false;
-      if (!searchQuery) return true;
-      const hay = [item.title, item.group ?? "", item.body, ...item.attempts.flatMap(a => [a.action, a.observation, a.conclusion])].join(" ").toLowerCase();
-      return hay.includes(searchQuery);
-    });
-    toc.setItems(visible, filterPending, !searchQuery);
-    if (!visible.length) {
-      const empty = el("div", undefined, host, "empty-state");
-      el("p", t("没有匹配的排障记录。", "No matching troubleshooting cases."), empty);
-      return;
-    }
-    for (const item of visible) {
-      const details = el("details", undefined, host, "case-card");
-      details.id = "case-" + item.id;
-      details.open = progress.has("open:" + item.id) ? progress.get("open:" + item.id) === "yes" : visible.length === 1;
-      details.addEventListener("toggle", () => save("open:" + item.id, details.open ? "yes" : "no"));
-
-      const summary = el("summary", undefined, details);
-      el("span", item.title, summary);
-      const summaryTags = el("span", undefined, summary, "tag-row");
-      if (item.group) el("span", item.group, summaryTags, "group-pill");
-      const checkedCount = item.attempts.filter(a => progress.get("attempt:" + item.id + ":" + a.id) === "yes").length;
-      const pill = el("span", `${checkedCount} / ${item.attempts.length}`, summaryTags, "tag-pill");
-
-      const body = el("div", undefined, details, "case-body");
-      renderRichText(body, item.body, item.cite).classList.add("ui-prose");
-      const attempts = el("div", undefined, body, "attempt-list");
-      item.attempts.forEach((attempt, idx) => {
-        const card = el("article", undefined, attempts, "attempt-item");
-        const head = el("div", undefined, card, "attempt-head");
-        el("span", String(idx + 1).padStart(2, "0"), head, "attempt-step-num");
-        el("h3", attempt.action, head);
-        const obs = el("div", undefined, card, "attempt-obs");
-        el("strong", t("观察：", "Observation: "), obs);
-        appendInline(obs, attempt.observation);
-        renderRichText(card, attempt.conclusion, attempt.cite).classList.add("ui-prose");
-        const key = "attempt:" + item.id + ":" + attempt.id;
-        const done = progress.get(key) === "yes";
-        const lbl = el("label", undefined, card, "mastery-toggle" + (done ? " is-checked" : ""));
-        const cb = el("input", undefined, lbl);
-        cb.type = "checkbox";
-        cb.checked = done;
-        el("span", t("已核查", "Checked"), lbl);
-        cb.addEventListener("change", () => {
-          save(key, cb.checked ? "yes" : "no");
-          lbl.classList.toggle("is-checked", cb.checked);
-          const nextCount = item.attempts.filter(a => progress.get("attempt:" + item.id + ":" + a.id) === "yes").length;
-          pill.textContent = `${nextCount} / ${item.attempts.length}`;
-          toc.refresh();
-        });
-      });
-    }
-  }
-  draw();
-}
-
-// 3. COMPARISON MODE
+// 2. COMPARISON MODE
 function renderComparison() {
   if (data.intro) {
     const callout = el("div", undefined, root, "intro-callout");
@@ -5331,7 +5133,6 @@ function renderProcedure() {
 
 const renderers = {
   study: renderStudy,
-  troubleshooting: renderTroubleshooting,
   comparison: renderComparison,
   procedure: renderProcedure,
 };

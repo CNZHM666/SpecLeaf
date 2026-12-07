@@ -274,7 +274,6 @@ const node = { id: "cause", label: "Cause" };
 const graph = { nodes: [node], edges: [] };
 const legacyTemplates = [
   { kind: "study", items: [topic], questions: [] },
-  { kind: "troubleshooting", items: [{ ...topic, attempts: [{ id: "check", action: "Check", observation: "Signal", conclusion: "Cause", cite }] }] },
   { kind: "comparison", options: ["A", "B"], items: [{ id: topic.id, title: topic.title, values: [null, "Known"], cite }] },
   { kind: "procedure", items: [{ ...topic, expected: "Signal" }] },
 ];
@@ -751,17 +750,10 @@ it("builds a readable concept with no quiz and routes each citation exactly once
   expect(embedded.doc.documentElement.dataset.theme).toBe("dark");
 });
 
-it("keeps checked attempts with the right symptom after reopening", () => {
-  const html = build({ kind:"troubleshooting", items:[{ ...topic, attempts:[
-    { id:"measure", action:"Measure", observation:"Observation", conclusion:"Limit", cite },
-  ] }] });
-  const {doc} = openPage(html);
-  const entry = doc.querySelector("details");
-  if (!entry.open) entry.querySelector("summary").click();
-  entry.querySelector("input[type=checkbox]").click();
-  const reopened = openPage(html);
-  expect(reopened.doc.querySelector("details input[type=checkbox]")?.checked).toBe(true);
-  expect(reopened.doc.querySelector("details")?.textContent).toContain("Observation");
+it("rejects retired troubleshooting template kind", () => {
+  expect(() => build({ kind: "troubleshooting", items: [{ ...topic, attempts: [
+    { id: "measure", action: "Measure", observation: "Observation", conclusion: "Limit", cite },
+  ] }] })).toThrow(/Unknown template/);
 });
 
 it("filters comparisons by both difference and remembered criteria", () => {

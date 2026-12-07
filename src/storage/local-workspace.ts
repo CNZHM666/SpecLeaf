@@ -20,12 +20,15 @@ import reviewBuilder from "../../skills/specleaf-interactive-page/scripts/build-
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { agentHandoffMarker, agentMessageAlias } from "../shared/agent-markdown";
 import { imageLinks, originalImageReference, rasterDataUrl } from "../shared/conversation-images";
+import type { AgentSourceSnapshot } from "../shared/agent-update";
 import type { FocusSession } from "../shared/focus-session";
 import {
   LOCAL_WORKSPACE_SIGNAL, WORKSPACE_HTML_LIMIT, WORKSPACE_PROGRESS_FILENAME, type WorkspaceConversationState,
-  type WorkspaceProjectRecord, type WorkspaceRootRecord, type WorkspaceRootStatus, type WorkspaceSyncOptions, type WorkspaceSyncResult,
+  type WorkspaceIncomingDocument, type WorkspaceProjectRecord, type WorkspaceRootRecord, type WorkspaceRootStatus,
+  type WorkspaceSyncOptions, type WorkspaceSyncResult,
 } from "../shared/local-workspace";
 import { projectIdentity } from "../shared/project-continuation";
+import { platformName } from "../shared/platforms";
 import { PROJECT_PAGE_SIGNAL, type ProjectPage } from "../shared/project-pages";
 import { agentMessageDelta, agentProjectSourceIds, agentSourceSnapshot, currentAgentMarkdown,
   previewAgentMarkdown, readAgentHandoffEvidence, readAgentSources, scopedAgentMessages, type AgentMarkdownHandoff } from "./agent-markdown";
@@ -296,21 +299,28 @@ async function verifyProject(project: FocusSession) {
 }
 
 async function prepareSources(project: FocusSession, state: WorkspaceProjectRecord, now: number) {
-  const baseline = new Map(state.covered.map(snapshot => [snapshot.id, snapshot]));
-  const inputs = await readAgentSources(agentProjectSourceIds(project));
+  const inputs = (await readAgentSources(agentProjectSourceIds(project))).flatMap(({ conversation, messages }) => {
+    if (!conversation) return [];
+    const version = sourceVersion(conversation.id, scopedAgentMessages(project, conversation.id, messages), now);
+    const firstTime = version.messages.reduce((first, { sourceCreatedAt }) =>
+      typeof sourceCreatedAt === "number" && Number.isFinite(sourceCreatedAt) ? Math.min(first, sourceCreatedAt) : first, Infinity);
+    return [{ conversation, messages, version, time: Number.isFinite(firstTime) ? firstTime : conversation.updatedAt }];
+  }).sort((a, b) => a.time - b.time || a.conversation.id.localeCompare(b.conversation.id, "en"));
   const files = [];
+  const emptyConversations: NonNullable<WorkspaceSyncResult["emptyConversations"]> = [];
   const versions: SourceVersion[] = [];
   const sources: AgentMarkdownHandoff["sources"] = [];
-  const covered = [];
+  const covered: AgentSourceSnapshot[] = [];
   const registry = new Map(Object.entries(state.conversations));
   let nextAliasIndex = state.nextAliasIndex;
-  for (const { conversation, messages } of inputs) {
-    if (!conversation) continue;
-    const id = conversation.id;
-    const version = sourceVersion(id, scopedAgentMessages(project, id, messages), now);
+  for (const { conversation, messages, version } of inputs) {
+    const { id, title, platform } = conversation;
     const snapshot = agentSourceSnapshot(project, id, messages);
     covered.push(snapshot);
-    if (!version.messages.length) continue;
+    if (!version.messages.length) {
+      emptyConversations.push({ id, title, platform });
+      continue;
+    }
     const known = registry.get(id);
     const filename = known?.filename ?? `${String(registry.size + 1).padStart(2, "0")}-${slug(conversation.platform, "chat")}-${slug(conversation.title, "untitled")}.md`;
     const aliases = new Map(Object.entries(known?.aliases ?? {}));
@@ -319,20 +329,55 @@ async function prepareSources(project: FocusSession, state: WorkspaceProjectReco
       if (!alias) { alias = agentMessageAlias(nextAliasIndex++); aliases.set(message.id, alias); }
       return alias;
     });
-    registry.set(id, { filename, aliases: Object.fromEntries(aliases) } satisfies WorkspaceConversationState);
-    const { added, edited } = agentMessageDelta(snapshot, baseline.get(id));
+    registry.set(id, { filename, title, platform, aliases: Object.fromEntries(aliases) } satisfies WorkspaceConversationState);
     versions.push(version);
     sources.push({ conversationId: id, title: conversation.title, versionId: version.id, filename,
       messageIds: version.messages.map(message => message.id), aliases: assigned });
-    files.push({ filename, conversation, messages: version.messages, aliases: assigned,
-      added: added.map(id => aliases.get(id)!), edited: edited.map(id => aliases.get(id)!) });
+    files.push({ filename, conversation, messages: version.messages, aliases: assigned });
   }
   const handoffId = "workspace-" + await hashContent(JSON.stringify([state.id, sources]));
   const handoff: AgentMarkdownHandoff = { id: handoffId, projectId: state.id, createdAt: now, sources, includesCurrentDocument: true };
-  return { handoff, covered, files, versions, registry: Object.fromEntries(registry), nextAliasIndex };
+  return { handoff, covered, files, versions, registry: Object.fromEntries(registry), nextAliasIndex, emptyConversations };
 }
 
 type Sources = Awaited<ReturnType<typeof prepareSources>>;
+
+function describeChanges(plan: Sources, covered: AgentSourceSnapshot[], zh: boolean) {
+  const baseline = new Map(covered.map(snapshot => [snapshot.id, snapshot]));
+  const current = new Map(plan.covered.map(snapshot => [snapshot.id, snapshot]));
+  function change(conversationId: string) {
+    const entry = plan.registry[conversationId];
+    const previous = baseline.get(conversationId);
+    const snapshot = current.get(conversationId);
+    const delta = agentMessageDelta(snapshot ?? { id: conversationId, fingerprint: "", messages: {} }, previous);
+    const anchors = (ids: string[]) => ids.flatMap(id => Object.hasOwn(entry.aliases, id) ? [entry.aliases[id]] : []);
+    return { filename: entry.filename, conversationId, title: entry.title ?? entry.filename,
+      platform: entry.platform ?? entry.filename.split("-")[1] ?? "",
+      messageCount: Object.keys(snapshot?.messages ?? {}).length,
+      isNewConversation: !previous || !Object.keys(previous.messages).length,
+      added: anchors(delta.added), edited: anchors(delta.edited), removed: anchors(delta.removed) };
+  }
+  const conversations = plan.files.map(file => change(file.conversation.id));
+  const active = new Set(conversations.map(entry => entry.conversationId));
+  const removedConversations = covered.filter(({ id }) => !active.has(id) && Object.hasOwn(plan.registry, id))
+    .map(({ id }) => change(id)).filter(entry => entry.removed.length > 0);
+  const all = [...conversations, ...removedConversations];
+  const addedConversations = conversations.filter(entry => entry.isNewConversation)
+    .map(({ filename, title, platform, messageCount }) => ({ filename, title, platform, messageCount }));
+  const updatedConversations = all.filter(entry => !entry.isNewConversation && (entry.added.length || entry.edited.length || entry.removed.length))
+    .map(({ filename, title, platform, added, edited, removed }) =>
+      ({ filename, title, platform, addedCount: added.length, editedCount: edited.length, removedCount: removed.length }));
+  const counts = {
+    newMessagesCount: all.reduce((count, entry) => count + entry.added.length, 0),
+    editedMessagesCount: all.reduce((count, entry) => count + entry.edited.length, 0),
+    removedMessagesCount: all.reduce((count, entry) => count + entry.removed.length, 0),
+    totalMessagesCount: conversations.reduce((count, entry) => count + entry.messageCount, 0),
+  };
+  const withPlatformName = <T extends { platform: string }>(entry: T) =>
+    ({ ...entry, platformName: platformName(entry.platform, zh ? "zh-CN" : "en") });
+  return { ...counts, conversations: conversations.map(withPlatformName), removedConversations: removedConversations.map(withPlatformName),
+    addedConversations, updatedConversations, emptyConversations: plan.emptyConversations };
+}
 
 async function retainSources(metadata: WorkspaceProjectRecord, { handoff, versions }: Sources) {
   const tx = (await getDatabase()).transaction(["localWorkspaces", "agentMarkdownHandoffs", "sourceVersions"], "readwrite");
@@ -386,7 +431,12 @@ async function writeConversations(dir: FileSystemDirectoryHandle, plan: Sources,
       const previous = savedReferences.get(reference);
       savedReferences.set(reference, previous === undefined || previous === source.assetId ? source.assetId : null);
     }
-    const lines = [`# ${headingText(conversation.title)}`,
+    const platform = headingText(platformName(conversation.platform, zh ? "zh-CN" : "en"));
+    const date = new Date(conversation.sourceUpdatedAt ?? conversation.updatedAt);
+    const updated = Number.isNaN(date.getTime()) ? (zh ? "未知" : "Unknown") : date.toISOString();
+    const metadata = zh ? `平台: ${platform} · 更新时间: ${updated} · 消息数: ${messages.length}`
+      : `Platform: ${platform} · Updated: ${updated} · Messages: ${messages.length}`;
+    const lines = [`# ${headingText(conversation.title)}`, metadata,
       zh ? "本文件仅包含 SpecLeaf 中已保存且在项目范围内的消息。" : "This file contains saved messages within the project's source scope."];
     for (const [index, message] of messages.entries()) {
       let body = message.content;
@@ -416,22 +466,70 @@ async function writeConversations(dir: FileSystemDirectoryHandle, plan: Sources,
     onProgress?.({ phase: "messages", processed, total });
   }
 
+  const keep = new Set(plan.files.map(file => file.filename));
+  for await (const [name, entry] of (dir as DirectoryAccess).entries()) {
+    if (entry.kind !== "file" || !/\.md$/iu.test(name) || /^index\.md$/iu.test(name) || keep.has(name)) continue;
+    try { await dir.removeEntry(name); }
+    catch (error) { if (!fileMissing(error)) throw error; }
+  }
+  return { imagesExported, imagesMissing: missingImageRefs.size, conversationsWritten };
+}
+
+async function writeConversationIndex(dir: FileSystemDirectoryHandle, plan: ReturnType<typeof describeChanges>, zh: boolean) {
+  const escape = (value: string) => headingText(value).replace(/[[\]\\]/gu, "\\$&");
   const index = [
     zh ? "# 对话目录" : "# Conversation index",
-    zh ? "仅使用本目录列出的当前项目来源。新增与变更按消息锚点标注。" : "Use only the current project sources listed here. Added and edited messages are linked below.",
-    ...plan.files.map(({ filename, conversation, added, edited }) => {
+    zh ? "当前项目来源按时间排列。移除的锚点供复核旧结论。" : "Current project sources are listed chronologically. Use removed anchors to review older conclusions.",
+    ...plan.conversations.map(({ filename, title, platformName, messageCount, isNewConversation, added, edited, removed }) => {
       const path = linkName(filename);
-      const changes = [added.length && `${zh ? "新增" : "Added"} ${added.map(alias => `[${alias}](${path}#${alias})`).join(", ")}`,
-        edited.length && `${zh ? "变更" : "Edited"} ${edited.map(alias => `[${alias}](${path}#${alias})`).join(", ")}`].filter(Boolean);
-      return `- [${headingText(conversation.title).replace(/[[\]\\]/gu, "\\$&")}](${path})${changes.length ? " · " + changes.join(" · ") : ""}`;
+      const links = (aliases: string[]) => aliases.map(alias => `[${alias}](${path}#${alias})`).join(", ");
+      const status = isNewConversation ? (zh ? "新增对话" : "New conversation") : (zh ? "已有对话" : "Existing conversation");
+      return `- [${escape(title)}](${path}) · ${escape(platformName)} · ${messageCount} ${zh ? "条消息" : "messages"} · ${status} · ${zh ? "新增" : "Added"} ${links(added) || "—"} · ${zh ? "变更" : "Edited"} ${links(edited) || "—"} · ${zh ? "移除" : "Removed"} ${removed.join(", ") || "—"}`;
     }),
+    ...plan.removedConversations.map(({ filename, title, platformName, removed }) =>
+      `- ${escape(title)} (${escape(filename)}) · ${escape(platformName)} · ${zh ? "已无导出消息 · 移除" : "No longer exported · Removed"} ${removed.join(", ")}`),
+    ...plan.emptyConversations.map(({ title, platform }) =>
+      `- ${escape(title)} · ${escape(platformName(platform, zh ? "zh-CN" : "en"))} · ${zh ? "空对话" : "Empty conversation"}`),
   ].join("\n\n") + "\n";
   await writeText(dir, "index.md", index);
-  return { imagesExported, imagesMissing: missingImageRefs.size, conversationsWritten };
 }
 
 const comparableDocument = (text: string) => text.replace(/^\uFEFF/u, "").replace(/\r\n?/gu, "\n")
   .replace(/(?:^|\n)<!-- chatatlas-handoff:v1 [\w-]+ -->\s*$/u, "").replace(/^\n+|\n+$/gu, "");
+const readHandoffId = (text: string) => /<!-- chatatlas-handoff:v1 ([\w-]{1,80}) -->/u.exec(text)?.[1];
+type OutputRevision = { mtime: number; handoffId?: string };
+
+async function consumedSources(state: WorkspaceProjectRecord, plan: Sources, revisions: OutputRevision[]) {
+  let covered = state.consumedCovered ?? state.covered;
+  let consumedAt = state.lastConsumedAt ?? 0;
+  const db = await getDatabase();
+  for (const revision of revisions.sort((a, b) => a.mtime - b.mtime)) {
+    // An unmarked output can acknowledge the previous disk export, but not messages just fetched for this sync.
+    if (!revision.handoffId && revision.mtime < state.lastSyncedAt) continue;
+    let candidate = state.covered, capturedAt = state.lastSyncedAt;
+    if (revision.handoffId === plan.handoff.id) {
+      candidate = plan.covered;
+      capturedAt = plan.handoff.createdAt ?? capturedAt;
+    } else if (revision.handoffId) {
+      const handoff = await db.get("agentMarkdownHandoffs", revision.handoffId);
+      if (!handoff || handoff.projectId !== state.id || !handoff.id.startsWith("workspace-")) continue;
+      const snapshots = await Promise.all(handoff.sources.map(async source => {
+        const version = await db.get("sourceVersions", source.versionId);
+        return version?.conversationId === source.conversationId
+          ? agentSourceSnapshot(undefined, version.conversationId, version.messages) : undefined;
+      }));
+      if (snapshots.some(snapshot => !snapshot)) continue;
+      candidate = snapshots.filter(snapshot => snapshot !== undefined);
+      capturedAt = handoff.createdAt ?? capturedAt;
+    }
+    if (capturedAt >= consumedAt) {
+      covered = candidate;
+      consumedAt = capturedAt;
+    }
+  }
+  return { consumedCovered: covered, lastConsumedAt: consumedAt };
+}
+
 async function readDiskDocument(dir: FileSystemDirectoryHandle) {
   const file = await findFile(dir, WORKSPACE_PROGRESS_FILENAME);
   if (!file) return;
@@ -440,13 +538,15 @@ async function readDiskDocument(dir: FileSystemDirectoryHandle) {
   return { file, text: new TextDecoder().decode(bytes), hash: await hashContent(bytes) };
 }
 
-async function syncDocument(dir: FileSystemDirectoryHandle, project: FocusSession, state: WorkspaceProjectRecord, handoffMarker: string, options: WorkspaceSyncOptions) {
+async function syncDocument(dir: FileSystemDirectoryHandle, project: FocusSession, state: WorkspaceProjectRecord, handoffMarker: string, options: WorkspaceSyncOptions):
+  Promise<{ incomingDocument?: WorkspaceIncomingDocument; revision?: OutputRevision }> {
   const current = comparableDocument(currentAgentMarkdown(project));
   const title = project.sections.find(section => section.origin === "markdown")?.title ?? "";
   const currentHash = await hashContent(JSON.stringify([title, current]));
   const disk = await readDiskDocument(dir);
   const record = (hash: string, mtime: number) => {
     state.lastDocHash = hash;
+    state.lastObservedDocHash = hash;
     state.lastDocMtime = mtime;
     state.lastProjectDocHash = currentHash;
   };
@@ -467,16 +567,20 @@ async function syncDocument(dir: FileSystemDirectoryHandle, project: FocusSessio
     const written = await readDiskDocument(dir);
     if (!written || written.text !== payload) throw new Error("disk_document_changed");
     record(written.hash, written.file.lastModified);
-    return;
+    return options.pushDocument && (!disk || comparableDocument(disk.text) !== comparableDocument(payload))
+      ? { revision: { mtime: written.file.lastModified } } : {};
   }
-  if (!disk || disk.hash === state.lastDocHash) return;
+  if (!disk || disk.hash === state.lastDocHash) return {};
   const draft = await previewAgentMarkdown(project, disk.text, WORKSPACE_PROGRESS_FILENAME, true);
   const same = comparableDocument(disk.text) === current ||
     draft.sections.length === 1 && comparableDocument(draft.sections[0].body) === current &&
     (!/^#\s/u.test(disk.text) || draft.sections[0].title === title);
-  if (same) { record(disk.hash, disk.file.lastModified); return; }
-  return { draft, hash: disk.hash, mtime: disk.file.lastModified,
-    conflict: state.lastProjectDocHash === undefined ? !!current.trim() : currentHash !== state.lastProjectDocHash };
+  const revision = disk.hash === state.lastObservedDocHash ? undefined
+    : { mtime: disk.file.lastModified, handoffId: readHandoffId(disk.text) };
+  state.lastObservedDocHash = disk.hash;
+  if (same) { record(disk.hash, disk.file.lastModified); return { revision }; }
+  return { revision, incomingDocument: { draft, hash: disk.hash, mtime: disk.file.lastModified,
+    conflict: state.lastProjectDocHash === undefined ? !!current.trim() : currentHash !== state.lastProjectDocHash } };
 }
 
 async function scanPages(dir: FileSystemDirectoryHandle, projectId: string, plan: Sources, now: number) {
@@ -484,6 +588,7 @@ async function scanPages(dir: FileSystemDirectoryHandle, projectId: string, plan
   const prior = (await db.getAllFromIndex("projectPages", "by-project", projectId)).filter(page => page.origin === "workspace");
   const byName = new Map(prior.map(page => [page.filename, page]));
   const seen = new Set<string>(), skipped: string[] = [], pages: ProjectPage[] = [], writes: ProjectPage[] = [];
+  const revisions: OutputRevision[] = [];
   const sourceIds = plan.covered.map(source => source.id);
   const refsByHandoff = new Map<string, Awaited<ReturnType<typeof readAgentHandoffEvidence>>>();
   const scanDirs: FileSystemDirectoryHandle[] = [dir];
@@ -511,7 +616,8 @@ async function scanPages(dir: FileSystemDirectoryHandle, projectId: string, plan
       const tag = (node: DefaultTreeAdapterMap["parentNode"] | undefined, name: string) =>
         node?.childNodes.find((child): child is DefaultTreeAdapterMap["element"] => "tagName" in child && child.tagName === name);
       const title = tag(tag(tag(root, "html"), "head"), "title")?.childNodes.map(child => "value" in child ? child.value : "").join("").trim();
-      const handoffId = /<!-- chatatlas-handoff:v1 ([\w-]{1,80}) -->/u.exec(html)?.[1] ?? plan.handoff.id;
+      const markerId = readHandoffId(html);
+      const handoffId = markerId ?? plan.handoff.id;
       if (!refsByHandoff.has(handoffId)) refsByHandoff.set(handoffId, await readAgentHandoffEvidence(projectId, handoffId));
       const { handoff, refs } = refsByHandoff.get(handoffId)!;
       const aliases = new Set(html.match(/\bm\d{4,}\b/gu));
@@ -525,11 +631,12 @@ async function scanPages(dir: FileSystemDirectoryHandle, projectId: string, plan
         sourceIds, covered: plan.covered, handoffId: handoff?.id, evidence, createdAt: before?.createdAt ?? now, updatedAt: now };
       pages.push(page);
       writes.push(page);
+      revisions.push({ mtime: disk.lastModified, handoffId: markerId });
     }
   }
   const deleted = prior.filter(page => page.filename && !seen.has(page.filename));
   return { pages: pages.sort((a, b) => b.updatedAt - a.updatedAt || a.filename!.localeCompare(b.filename!)),
-    skipped: skipped.sort(), writes, deleted };
+    skipped: skipped.sort(), writes, deleted, revisions };
 }
 
 export function createLocalWorkspace(options: { pickDirectory?: DirectoryPicker; rootStore?: RootStore } = {}) {
@@ -667,9 +774,7 @@ export function createLocalWorkspace(options: { pickDirectory?: DirectoryPicker;
       const written = await writeConversations(conversations, plan, syncOptions);
       await verifyProject(project);
       const handoffMarker = agentHandoffMarker(plan.handoff.id);
-      const incomingDocument = await syncDocument(dir, project, state, handoffMarker, syncOptions);
-      const newMessagesCount = plan.files.reduce((count, file) => count + file.added.length, 0);
-      const editedMessagesCount = plan.files.reduce((count, file) => count + file.edited.length, 0);
+      const { incomingDocument, revision } = await syncDocument(dir, project, state, handoffMarker, syncOptions);
       await updateGuide(dir, [
         "## " + headingText(project.title),
         zh ? "从 state.json 与 conversations/index.md 确认来源。用 specleaf-summarize 更新 项目进展.md，用 specleaf-interactive-page 在项目目录下创建或修订离线网页 .html（与 项目进展.md 同级）。" :
@@ -678,19 +783,23 @@ export function createLocalWorkspace(options: { pickDirectory?: DirectoryPicker;
         ...plan.files.map(file => `- [${headingText(file.conversation.title).replace(/[[\]\\]/gu, "\\$&")}](conversations/${linkName(file.filename)})`),
       ].join("\n\n"));
       if (syncOptions.readPages !== false) syncOptions.onProgress?.({ phase: "outputs" });
-      const scanned = syncOptions.readPages === false ? { pages: [], skipped: [], writes: [], deleted: [] }
+      const scanned = syncOptions.readPages === false ? { pages: [], skipped: [], writes: [], deleted: [], revisions: [] }
         : await scanPages(dir, id, plan, now);
+      const consumed = await consumedSources(state, plan, revision ? [...scanned.revisions, revision] : scanned.revisions);
+      const changes = describeChanges(plan, consumed.consumedCovered, zh);
+      await verifyProject(project);
+      await writeConversationIndex(conversations, changes, zh);
+      const { conversations: active, removedConversations, ...summary } = changes;
       const json = { projectId: id, title: project.title, folderName, handoffId: plan.handoff.id, handoffMarker, syncedAt: now,
-        covered: plan.covered, newMessagesCount, conversations: plan.files.map(({ filename, conversation, added, edited }) =>
-          ({ filename, conversationId: conversation.id, added, edited })) };
+        covered: plan.covered, ...summary, conversations: active, removedConversations };
       await writeText(dir, "state.json", JSON.stringify(json, undefined, 2) + "\n", diskState ?? null);
       const tx = (await getDatabase()).transaction(["localWorkspaces", "projectPages"], "readwrite");
       for (const page of scanned.writes) await tx.objectStore("projectPages").put(page);
       for (const page of scanned.deleted) await tx.objectStore("projectPages").delete(page.id);
-      await tx.objectStore("localWorkspaces").put({ ...state, covered: plan.covered, lastSyncedAt: now, lastHandoffId: plan.handoff.id });
+      await tx.objectStore("localWorkspaces").put({ ...state, ...consumed, covered: plan.covered, lastSyncedAt: now, lastHandoffId: plan.handoff.id });
       await tx.done;
       notify(id, !!(scanned.writes.length || scanned.deleted.length));
-      return { folderRelativePath: "projects/" + folderName, ...written, newMessagesCount, editedMessagesCount, documentUpdated: !!incomingDocument,
+      return { folderRelativePath: "projects/" + folderName, ...written, ...summary, documentUpdated: !!incomingDocument,
         ...(incomingDocument && { incomingDocument }), pages: scanned.pages, skippedPages: scanned.skipped };
     });
   }
@@ -699,11 +808,13 @@ export function createLocalWorkspace(options: { pickDirectory?: DirectoryPicker;
     const id = projectIdentity(project);
     const [root, last, inputs] = await Promise.all([store.read(id), storedProject(id), readAgentSources(agentProjectSourceIds(project))]);
     const baseline = new Map(root && last?.workspaceKey === root.workspaceKey ? last.covered.map(source => [source.id, source]) : []);
-    return inputs.reduce((count, { conversation, messages }) => {
+    const inScopeChanges = inputs.reduce((count, { conversation, messages }) => {
       if (!conversation) return count;
       const delta = agentMessageDelta(agentSourceSnapshot(project, conversation.id, messages), baseline.get(conversation.id));
-      return count + delta.added.length + delta.edited.length;
+      baseline.delete(conversation.id);
+      return count + delta.added.length + delta.edited.length + delta.removed.length;
     }, 0);
+    return inScopeChanges + [...baseline.values()].reduce((count, source) => count + Object.keys(source.messages).length, 0);
   }
 
   return { getWorkspaceRootStatus, pickWorkspaceRoot, ensureWorkspacePermission, clearWorkspaceRoot, refreshWorkspaceSkills, syncProjectWorkspace, countWorkspaceUnsyncedMessages };

@@ -106,6 +106,7 @@ export function ProjectContextCards({
   const [agentMode, setAgentMode] = useState<WorkspaceAgentMode>(() => readDefaultAgentMode());
   const [pageFocus, setPageFocus] = useState<WorkspacePageFocus>("custom");
   const [progressFocus, setProgressFocus] = useState<WorkspaceProgressFocus>("custom");
+  const [pageTargetFilename, setPageTargetFilename] = useState<string>("__latest__");
   const [pageHint, setPageHint] = useState("");
   const [handoffGuide, setHandoffGuide] = useState<{
     kind: "progress" | "page" | "both";
@@ -161,6 +162,15 @@ export function ProjectContextCards({
     }
   };
 
+  const defaultTargetPage = useMemo(() => {
+    if (pageTargetFilename === "__new__" || !pageGroups.length) return undefined;
+    if (pageTargetFilename === "__latest__") return pageGroups[0]?.latest;
+    return pageGroups.find(group => group.latest.filename === pageTargetFilename)?.latest ?? pageGroups[0]?.latest;
+  }, [pageGroups, pageTargetFilename]);
+  const selectedTargetValue = pageTargetFilename === "__new__"
+    ? "__new__"
+    : (defaultTargetPage?.filename ?? "__new__");
+
   const handOffToAgent = async (kind: "progress" | "page" | "both", existingPage?: ProjectPage) => {
     if (syncingWorkspace || disabled || !onSyncWorkspace) return;
     if (!hasSources && !context.document) {
@@ -172,11 +182,19 @@ export function ProjectContextCards({
     setAgentChooserOpen(false);
     const hasProgressDoc = Boolean(context.document || result.documentUpdated || result.incomingDocument);
     const trimmedHint = pageHint.trim() || undefined;
+    const delta = {
+      editedMessagesCount: result.editedMessagesCount,
+      removedMessagesCount: result.removedMessagesCount,
+      totalMessagesCount: result.totalMessagesCount,
+      addedConversations: result.addedConversations,
+      updatedConversations: result.updatedConversations,
+    };
     const prompt = kind === "progress"
       ? buildWorkspaceProgressPrompt({
         projectTitle: project.title,
         folderRelativePath: result.folderRelativePath,
         newMessagesCount: result.newMessagesCount,
+        ...delta,
         focus: progressFocus,
         instruction: trimmedHint,
         zh,
@@ -188,6 +206,7 @@ export function ProjectContextCards({
           existingFilename: existingPage?.filename,
           hasProgressDoc,
           newMessagesCount: result.newMessagesCount,
+          ...delta,
           focus: existingPage ? undefined : pageFocus,
           instruction: trimmedHint,
           zh,
@@ -196,6 +215,7 @@ export function ProjectContextCards({
           projectTitle: project.title,
           folderRelativePath: result.folderRelativePath,
           newMessagesCount: result.newMessagesCount,
+          ...delta,
           existingFilename: existingPage?.filename,
           focus: pageFocus,
           progressFocus: mapPageFocusToProgressFocus(pageFocus),
@@ -206,14 +226,23 @@ export function ProjectContextCards({
     const title = kind === "progress"
       ? (context.document ? t("更新总结文档", "Update summary doc") : t("生成总结文档", "Generate summary doc"))
       : kind === "both"
-        ? t("同时生成总结文档 + 互动网页", "Generate Summary MD + Interactive HTML")
+        ? (existingPage
+          ? t(`更新文档 +「${existingPage.title}.html」`, `Update MD + ${existingPage.title}.html`)
+          : t("同时生成总结文档 + 互动网页", "Generate Summary MD + Interactive HTML"))
         : existingPage
           ? t(`更新「${existingPage.title}.html」`, `Update ${existingPage.title}.html`)
           : t("生成互动网页", "Generate interactive HTML");
     setHandoffGuide({ kind, folder: result.folderRelativePath, prompt, copied, title });
-    reportInfo(copied
+    const emptyChats = result.emptyConversations ?? [];
+    const emptyHint = emptyChats.length
+      ? t(
+        `（另有 ${emptyChats.length} 条对话暂无同步正文：${emptyChats.slice(0, 2).map(chat => chat.title).join("、")}${emptyChats.length > 2 ? " 等" : ""}）`,
+        ` (${emptyChats.length} linked chat(s) have no synced messages yet: ${emptyChats.slice(0, 2).map(chat => chat.title).join(", ")}${emptyChats.length > 2 ? ", …" : ""})`,
+      )
+      : "";
+    reportInfo((copied
       ? t("已写入工作区并复制 Agent 指令。", "Workspace updated and agent prompt copied.")
-      : t("已写入工作区，请从下方复制 Agent 指令。", "Workspace updated. Copy the agent prompt below."));
+      : t("已写入工作区，请从下方复制 Agent 指令。", "Workspace updated. Copy the agent prompt below.")) + emptyHint);
   };
 
   const prepareDroppedFile = async (file: File) => {
@@ -328,36 +357,32 @@ export function ProjectContextCards({
   }, [docBlob]);
 
   const focusOptions = [
-    ["custom", "自由定制", "Custom", "按你的提示词自由发挥（保留离线、主题与原文引用底座；留空自动匹配）", "Follow your own prompt on SpecLeaf's offline & citation base (blank auto-picks)"],
-    ["product", "产品全景", "Product", "回顾当前方案、决策依据与未决问题", "Review the current design, decisions, and open questions"],
-    ["study", "学习刷题", "Study", "接着学、复习知识点或验证独立作答", "Resume learning, review a concept, or check independent recall"],
-    ["workflow", "排障步骤", "Runbook", "排障排查记录 · 可勾选执行清单", "Troubleshooting log · checkable procedure steps"],
+    ["custom", "自由定制", "Custom", "按你的提示词自由发挥，留空则自动匹配", "Follow your own prompt; leave blank to auto-pick"],
+    ["product", "产品全景", "Product", "回顾方案现状、决策依据与未决问题", "Review current design, decisions, and open questions"],
+    ["study", "学习刷题", "Study", "接着学、复习知识点或验证独立作答", "Resume learning, review concepts, or practice recall"],
   ] as const;
   const progressFocusOptions = [
-    ["custom", "自由定制", "Custom", "按你的提示词自由组织文档（保留原文锚点与核验底座；留空自动匹配）", "Follow your own structure on SpecLeaf's cited MD base (blank auto-picks)"],
-    ["project", "项目复盘", "Project", "当前状态与下一步、关键转向与验证清单", "Current state, next steps, pivots, and verification checklist"],
+    ["custom", "自由定制", "Custom", "按你的提示词自由组织，留空则自动匹配", "Follow your own structure; leave blank to auto-pick"],
+    ["project", "项目复盘", "Project", "当前状态与下一步、关键转向与验证清单", "Current state, next steps, pivots, and checklist"],
     ["study", "学习笔记", "Study", "概念公式、卡点纠偏与代表母题", "Concepts, misconceptions, and key worked archetypes"],
-    ["troubleshooting", "排障记录", "Debug", "故障结论、尝试→观察→排除过程与修复验证", "Diagnosis, attempt log, and verified fix"],
-    ["research", "调研对比", "Research", "核心判断、决定性约束与多维对比表", "Key findings, constraints, and comparison table"],
-    ["writing", "写作构思", "Writing", "核心意图、候选方向演进与原话保留", "Intent, candidate evolution, and preserved phrasing"],
+    ["research", "调研对比", "Research", "硬约束、多维对比表与场景推荐", "Hard constraints, comparison table, and picks"],
+    ["writing", "写作构思", "Writing", "当前最佳成稿、风格边界与备选演进", "Ready-to-use draft, tone rules, and evolution"],
   ] as const;
   const activeFocusDesc = focusOptions.find(([value]) => value === pageFocus) ?? focusOptions[0];
   const activeProgressDesc = progressFocusOptions.find(([value]) => value === progressFocus) ?? progressFocusOptions[0];
   const isCustomMode = agentMode === "progress" ? progressFocus === "custom" : pageFocus === "custom";
   const hintPlaceholder = isCustomMode
     ? (agentMode === "progress"
-      ? t("写下想要的文档结构，如「按问题→根因→解法整理速查表」（留空自动匹配）", "Describe the summary structure you want (leave blank to auto-pick)")
-      : t("写下想做的网页形态，如「5 天行程时间轴并对比预算」或「面试题折叠卡」（留空自动匹配）", "Describe the page or interactions you want (leave blank to auto-pick)"))
+      ? t("例如：按结论 → 依据 → 待确认整理速查表…", "e.g. Organize as conclusions → evidence → open items…")
+      : t("例如：做成 5 天行程时间轴，或面试题折叠卡…", "e.g. Build a 5-day itinerary or interview flashcards…"))
     : agentMode === "progress"
       ? (progressFocus === "study"
         ? t("补充要求，如“完整保留第 3 题推导”（可选）", "Optional focus, e.g. keep full steps for Q3")
-        : progressFocus === "troubleshooting"
-          ? t("补充要求，如“突出根因和回滚步骤”（可选）", "Optional focus, e.g. highlight root cause & rollback")
-          : progressFocus === "research"
-            ? t("补充要求，如“按成本和延迟做对比表”（可选）", "Optional focus, e.g. compare by cost & latency")
-            : progressFocus === "writing"
-              ? t("补充要求，如“保留开篇金句与筛选标准”（可选）", "Optional focus, e.g. keep favorite opening lines")
-              : t("补充要求，如“突出技术取舍与下一步”（可选）", "Optional focus, e.g. emphasize trade-offs & next steps"))
+        : progressFocus === "research"
+          ? t("补充要求，如“按成本和延迟做对比表”（可选）", "Optional focus, e.g. compare by cost & latency")
+          : progressFocus === "writing"
+            ? t("补充要求，如“保留开篇金句与风格禁忌”（可选）", "Optional focus, e.g. keep favorite opening lines & tone rules")
+            : t("补充要求，如“突出技术取舍与下一步”（可选）", "Optional focus, e.g. emphasize trade-offs & next steps"))
       : t("补充要求，如“重点拆解架构对比”（可选）", "Optional idea, e.g. focus on architecture");
 
   return (
@@ -400,7 +425,7 @@ export function ProjectContextCards({
               </div>
               {agentMode === "progress" ? (
                 <div className="native-agent-template-group">
-                  <div className="native-agent-focus-chips is-three-col" role="group" aria-label={t("总结文档模板", "Summary document profile")}>
+                  <div className="native-agent-focus-chips" role="group" aria-label={t("总结文档模板", "Summary document profile")}>
                     {progressFocusOptions.map(([value, cn, en]) => (
                       <button
                         key={value}
@@ -435,6 +460,24 @@ export function ProjectContextCards({
                   <p className="native-agent-template-desc">{t(activeFocusDesc[3], activeFocusDesc[4])}</p>
                 </div>
               )}
+              {agentMode !== "progress" && pageGroups.length > 0 ? (
+                <label className="native-agent-target-row">
+                  <span>{t("网页目标", "Page target")}</span>
+                  <select
+                    aria-label={t("选择网页更新目标", "Choose target interactive page")}
+                    value={selectedTargetValue}
+                    disabled={disabled}
+                    onChange={event => setPageTargetFilename(event.target.value)}
+                  >
+                    {pageGroups.map(({ latest }) => (
+                      <option key={latest.id} value={latest.filename ?? ""}>
+                        {t(`原地更新：${latest.filename ?? `${latest.title}.html`}`, `Update in place: ${latest.filename ?? `${latest.title}.html`}`)}
+                      </option>
+                    ))}
+                    <option value="__new__">{t("+ 新建一份互动网页", "+ Create new HTML page")}</option>
+                  </select>
+                </label>
+              ) : null}
               {isCustomMode ? (
                 <textarea
                   rows={2}
@@ -447,7 +490,7 @@ export function ProjectContextCards({
                   onKeyDown={event => {
                     if (event.key === "Enter" && !event.shiftKey) {
                       event.preventDefault();
-                      void handOffToAgent(agentMode);
+                      void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage);
                     }
                   }}
                 />
@@ -463,7 +506,7 @@ export function ProjectContextCards({
                   onKeyDown={event => {
                     if (event.key === "Enter") {
                       event.preventDefault();
-                      void handOffToAgent(agentMode);
+                      void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage);
                     }
                   }}
                 />
@@ -481,7 +524,7 @@ export function ProjectContextCards({
                 type="button"
                 className="native-agent-run-btn"
                 disabled={disabled}
-                onClick={() => void handOffToAgent(agentMode)}
+                onClick={() => void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage)}
               >
                 <Sparkles size={13} aria-hidden="true" />
                 <span>

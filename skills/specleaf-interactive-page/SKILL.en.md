@@ -14,7 +14,6 @@ This skill separates a **shared base contract** (required for every page, custom
 | Task | Format |
 | --- | --- |
 | Learn, recall, or practice | `study`, with `path` for a staged learning route |
-| Continue an investigation | `troubleshooting` |
 | Repeat a verified process | `procedure` |
 | Choose between options under shared constraints | `comparison` |
 | Recover decisions, architecture, or product trade-offs | `product` |
@@ -36,3 +35,11 @@ Use the [English template guide](references/review-templates.en.md) for preset f
 Use the builder's `--check-only` report, fix actionable warnings, then use `--check` to write `<filename>.html` in the project directory (alongside `项目进展.md`). Preserve `state.json`'s handoff marker exactly. Open the output and complete its primary task. Check the English interface, citations, links, light and dark modes, and layout at about 390px.
 
 Custom pages must remain under 4 MiB and support the same citation contract. Clicks on numbered citations send `{ type: "specleaf-cite", alias }` to the parent in the viewer and open the local citation dialog in standalone mode. Listen for `specleaf-theme` from the parent for embedded theme changes.
+
+## In-Place Incremental Revision & Multi-Conversation Updates
+
+When revising an existing `.html` after adding new conversations or updating/editing messages:
+
+1. **Extract existing data first—never rewrite from scratch**: run `node "../../.agents/skills/specleaf-interactive-page/scripts/build-review.mjs" --extract-data "<existing>.html" "existing-data.json"` (or read the embedded `data` JSON from `<script id="review-data">` / `<script id="product-data">`) to load the current structured payload.
+2. **Patch only what changed**: check `state.json` and `conversations/index.md` for newly added conversations and `added` / `edited` / `removed` message aliases. Merge updates into the extracted JSON while preserving `pageId`, stable item IDs, unaffected sections/questions, and valid citations.
+3. **Preserve cross-platform provenance**: when `conversations/` spans multiple AI platforms, respect chronological progression and cross-platform trade-offs, keep original message aliases, and rebuild in place with `build-review.mjs ... --check`.

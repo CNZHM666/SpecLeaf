@@ -1,6 +1,7 @@
 import type { AgentMarkdownDraft } from "./agent-markdown";
 import type { AgentSourceSnapshot } from "./agent-update";
 import type { ProjectPage, ProjectPageKind } from "./project-pages";
+import { platformName } from "./platforms";
 
 export const LOCAL_WORKSPACE_SIGNAL = "specleaf-local-workspace-changed";
 export const WORKSPACE_PROGRESS_FILENAME = "项目进展.md";
@@ -37,12 +38,16 @@ export interface WorkspaceRootUnlinkedRecord {
   unlinked: true;
   updatedAt: number;
 }
-export interface WorkspaceConversationState { filename: string; aliases: Record<string, string> }
+export interface WorkspaceConversationState { filename: string; aliases: Record<string, string>; title?: string; platform?: string }
 export interface WorkspaceProjectRecord {
   id: string;
   folderName: string;
   lastSyncedAt: number;
   covered: AgentSourceSnapshot[];
+  /** Exported messages processed by a Markdown or HTML revision. */
+  consumedCovered?: AgentSourceSnapshot[];
+  lastConsumedAt?: number;
+  lastObservedDocHash?: string;
   lastDocHash?: string;
   lastDocMtime?: number;
   lastHandoffId?: string;
@@ -65,6 +70,11 @@ export interface WorkspaceSyncResult {
   conversationsWritten: number;
   newMessagesCount: number;
   editedMessagesCount?: number;
+  removedMessagesCount?: number;
+  totalMessagesCount?: number;
+  addedConversations?: Array<{ filename: string; title: string; platform: string; messageCount: number }>;
+  updatedConversations?: Array<{ filename: string; title: string; platform: string; addedCount: number; editedCount: number; removedCount: number }>;
+  emptyConversations?: Array<{ id: string; title: string; platform: string }>;
   imagesExported: number;
   imagesMissing?: number;
   documentUpdated: boolean;
@@ -86,10 +96,12 @@ export type WorkspaceSyncProgress =
   | { phase: "prepare" | "outputs" }
   | { phase: "messages"; processed: number; total: number };
 
-export type WorkspacePageFocus = "custom" | "auto" | "product" | "study" | "workflow" | "notes" | "quiz" | "visual";
-export type WorkspaceProgressFocus = "custom" | "auto" | "project" | "study" | "troubleshooting" | "research" | "writing";
+export type WorkspacePageFocus = "custom" | "auto" | "product" | "study" | "notes" | "quiz" | "visual";
+export type WorkspaceProgressFocus = "custom" | "auto" | "project" | "study" | "research" | "writing";
 
-type PromptProject = { projectTitle: string; folderRelativePath: string; instruction?: string; zh: boolean };
+type WorkspacePromptDelta = Pick<WorkspaceSyncResult,
+  "editedMessagesCount" | "removedMessagesCount" | "totalMessagesCount" | "addedConversations" | "updatedConversations">;
+type PromptProject = { projectTitle: string; folderRelativePath: string; instruction?: string; zh: boolean } & WorkspacePromptDelta;
 export type WorkspaceProgressPromptOptions = PromptProject & {
   newMessagesCount: number;
   focus?: WorkspaceProgressFocus;
@@ -111,7 +123,6 @@ export function mapPageFocusToProgressFocus(focus: WorkspacePageFocus | undefine
     case "custom": return "custom";
     case "product": return "project";
     case "study": return "study";
-    case "workflow": return "troubleshooting";
     default: return "auto";
   }
 }
@@ -126,10 +137,6 @@ function focusPreferenceHint(focus: WorkspacePageFocus | undefined, zh: boolean)
       return zh
         ? "阅读目标：接着学或验证能否独立作答。用 study 呈现材料支持的笔记和练习，需要分阶段续学时启用 path。"
         : "Reading goal: resume learning or check independent recall. Use study for notes and exercises supported by the source, with path when readers need to resume a staged plan.";
-    case "workflow":
-      return zh
-        ? "模板偏好：按内容优先使用 troubleshooting（排障尝试与排除记录）或 procedure（可勾选执行清单）模板。"
-        : "Template preference: use the troubleshooting (attempts & findings) or procedure (checkable runbook) template to fit the material.";
     case "notes":
       return zh
         ? "轻偏好提示：偏重结构化笔记、清晰目录与复习进度（按需搭配图解或小测）。"
@@ -148,7 +155,7 @@ function focusPreferenceHint(focus: WorkspacePageFocus | undefined, zh: boolean)
 }
 
 function safeExistingPageTarget(existingFilename?: string): string | undefined {
-  return existingFilename && !/[\\/:\p{Cc}]/u.test(existingFilename) && /\.html$/iu.test(existingFilename)
+  return existingFilename && !/[\\/:*?"<>|\p{Cc}]/u.test(existingFilename) && /\.html$/iu.test(existingFilename)
     ? JSON.stringify(existingFilename)
     : undefined;
 }
@@ -173,18 +180,14 @@ function progressFocusHint(focus: WorkspaceProgressFocus | undefined, zh: boolea
       return zh
         ? "文档模式偏好：采用 study（学习与刷题）模式，按「学习进度与下次续学」、概念与公式速查、卡点纠偏、完整原题/错题与分步题解组织，禁止抽样略题。"
         : "Document profile preference: use the `study` profile (Learning Progress & Next Practice, concepts & formulas, misconceptions, full worked exercises & mistakes without sampling).";
-    case "troubleshooting":
-      return zh
-        ? "文档模式偏好：采用 troubleshooting（排障与调试）模式，按「故障结论与修复状态」、环境症状、尝试→观察→排除排查表与修复验证组织。"
-        : "Document profile preference: use the `troubleshooting` profile (Diagnosis & Fix Status, environment & symptoms, attempt→observation→elimination log, verified fix).";
     case "research":
       return zh
-        ? "文档模式偏好：采用 research（调研与选型）模式，按「核心判断与未决分歧」、决定性约束、共享维度对比表与重议条件组织。"
-        : "Document profile preference: use the `research` profile (Key Findings & Open Questions, constraints, shared comparison table, revisit triggers).";
+        ? "文档模式偏好：采用 research（调研对比）模式，按「核心判断与未决分歧」、硬约束与已淘汰项、共享维度对比表（区分一手核验与模型口述并标注时效）、按场景推荐口径与跨来源分歧组织。"
+        : "Document profile preference: use the `research` profile (Key Findings & Open Questions, hard constraints & eliminated options, shared comparison table distinguishing verified facts from unverified model claims with recency, scenario picks, and cross-source disagreements).";
     case "writing":
       return zh
-        ? "文档模式偏好：采用 writing（脑暴、写作与决策）模式，按「核心意图与筛选标准」、候选方向演进、保留原话与反馈组织。"
-        : "Document profile preference: use the `writing` profile (Intent & Selection Criteria, candidate directions, preserved phrasing & feedback).";
+        ? "文档模式偏好：采用 writing（写作构思）模式，顶置当前可直接使用成稿、可复用的语气风格与禁用表达清单、候选方向演进（已淘汰草稿收敛为 1 句理由）与高辨识度原话反馈。"
+        : "Document profile preference: use the `writing` profile (Intent & Selection Criteria, ready-to-use current favorite draft up top, reusable voice/taboo style list, concise candidate evolution, and preserved phrasing/feedback).";
     default:
       return undefined;
   }
@@ -222,19 +225,53 @@ function customPageInstruction(instruction: string | undefined, isCustom: boolea
     : undefined;
 }
 
-export function buildWorkspaceProgressPrompt({ projectTitle, folderRelativePath, newMessagesCount, focus, instruction, zh }: WorkspaceProgressPromptOptions) {
+function workspaceDeltaHint({ zh, newMessagesCount, editedMessagesCount, removedMessagesCount, addedConversations, updatedConversations }:
+  WorkspacePromptDelta & { zh: boolean; newMessagesCount?: number }): string {
+  const newChats = addedConversations ?? [];
+  const added = newMessagesCount === undefined ? updatedConversations?.reduce((sum, chat) => sum + chat.addedCount, 0) ?? 0
+    : Math.max(0, newMessagesCount - newChats.reduce((sum, chat) => sum + chat.messageCount, 0));
+  const edited = editedMessagesCount ?? updatedConversations?.reduce((sum, chat) => sum + chat.editedCount, 0) ?? 0;
+  const removed = removedMessagesCount ?? updatedConversations?.reduce((sum, chat) => sum + chat.removedCount, 0) ?? 0;
+  const chatLabel = (chat: { platform: string; filename: string }) =>
+    `${JSON.stringify(platformName(chat.platform, zh ? "zh-CN" : "en"))} · ${JSON.stringify(chat.filename)}`;
+  const hints: string[] = [];
+  if (addedConversations !== undefined) {
+    hints.push(zh ? `本次新并入 ${newChats.length} 条新对话。` : `${newChats.length} newly included conversations.`);
+    for (const chat of newChats) hints.push(`- ${chatLabel(chat)} (${chat.messageCount} ${zh ? "条消息" : "messages"})`);
+  }
+  if (addedConversations !== undefined || updatedConversations !== undefined || edited || removed) {
+    hints.push(zh ? `已有对话新增 ${added} 条 / 修改 ${edited} 条 / 分支移除 ${removed} 条消息。`
+      : `Existing conversations: ${added} added / ${edited} edited / ${removed} removed messages.`);
+    for (const chat of updatedConversations ?? []) {
+      hints.push(`- ${chatLabel(chat)} (+${chat.addedCount} / ~${chat.editedCount} / −${chat.removedCount})`);
+    }
+  } else if (newMessagesCount && newMessagesCount > 0) {
+    hints.push(zh ? `本次新增 ${newMessagesCount} 条消息。` : `This export includes ${newMessagesCount} new messages.`);
+  }
+  hints.push(zh
+    ? "以 state.json 和 conversations/index.md 为准，按时间读跨平台讨论。区分新增对话与已有对话的 added / edited / removed，复核受修改或移除锚点影响的结论和引用。"
+    : "Follow the chronology in state.json and conversations/index.md. Distinguish newly included conversations from added / edited / removed messages in existing ones, then review affected claims and citations.");
+  return hints.join("\n");
+}
+
+function pageRevisionInstruction(target: string, zh: boolean): string {
+  const extract = `node "../../.agents/skills/specleaf-interactive-page/scripts/build-review.mjs" --extract-data ${target} "review-data.json"`;
+  return zh
+    ? `从项目目录原地修订 ${target}。对内置模板页先运行 ${extract} 提取内置 JSON，只增量合并变更，再用 build-review.mjs 重新编译到同一文件并加 --check。保留稳定 ID、未受影响的内容和有效引用，禁止从零重写。自定义页没有内置数据时，直接在原文件中增量修改。`
+    : `From the project directory, revise ${target} in place. For template pages, first run ${extract} to extract embedded JSON, merge changes incrementally, then rebuild to the same file with build-review.mjs --check. Keep stable IDs, unaffected content, and valid citations. Do not rewrite from scratch. Patch custom pages without embedded data directly.`;
+}
+
+export function buildWorkspaceProgressPrompt({ projectTitle, folderRelativePath, focus, instruction, zh, ...delta }: WorkspaceProgressPromptOptions) {
   const folder = JSON.stringify(folderRelativePath), title = JSON.stringify(projectTitle);
-  const deltaHint = newMessagesCount > 0
-    ? (zh ? `本次导出新增 ${newMessagesCount} 条消息。` : `This export includes ${newMessagesCount} new messages.`)
-    : (zh ? "请先核对当前全部在范围内对话。" : "Review the current in-scope conversations.");
   const isCustom = focus === "custom";
   return [
     zh ? `使用 specleaf-summarize Skill，在 SpecLeaf 工作区的 ${folder} 更新 ${title} 的总结文档（同步入口文件名固定为 项目进展.md，文内标题与结构${isCustom ? "优先按用户定制要求自由编排" : "按对话类型选用对应文档模式"}）。`
       : `Use the specleaf-summarize skill to update the summary document for ${title} under ${folder} in the SpecLeaf workspace (write to the fixed sync filename 项目进展.md, ${isCustom ? "organizing headings and structure around the user's custom prompt" : "choosing the title, lead section, and structure from the matching document profile"}).`,
     zh ? `从工作区根目录读取 ${workspaceSkillGuide("specleaf-summarize", zh)}，用简体中文写正文，引用原话保留原语言。`
       : `From the workspace root, read ${workspaceSkillGuide("specleaf-summarize", zh)}. Write the document in English and preserve quotations in their source language.`,
-    zh ? `${deltaHint}先读 state.json 和 conversations/index.md，并运行 md-audit.mjs --scan 获取全量轮次与截图地图，精读关键转折后更新文档；交付前运行 md-audit.mjs --check 核验引用、覆盖空白与段落长度。`
-      : `${deltaHint} Read state.json and conversations/index.md first, run md-audit.mjs --scan to map all turns and screenshots before deep-reading key pivots, preserve existing structure and valid citations, and run md-audit.mjs --check before delivery.`,
+    workspaceDeltaHint({ zh, ...delta }),
+    zh ? "先读 state.json 和 conversations/index.md，并运行 md-audit.mjs --scan 获取全量轮次与截图地图，精读关键转折后更新文档。交付前运行 md-audit.mjs --check 核验引用、覆盖空白与段落长度。"
+      : "Read state.json and conversations/index.md first, run md-audit.mjs --scan to map all turns and screenshots before deep-reading key pivots, preserve existing structure and valid citations, and run md-audit.mjs --check before delivery.",
     progressFocusHint(focus, zh),
     customProgressInstruction(instruction, isCustom, zh),
   ].filter(Boolean).join("\n\n");
@@ -247,24 +284,21 @@ export function buildWorkspacePagePrompt({
   focus,
   existingFilename,
   hasProgressDoc = false,
-  newMessagesCount,
   instruction,
   zh,
+  ...delta
 }: WorkspacePagePromptOptions) {
   const folder = JSON.stringify(folderRelativePath), title = JSON.stringify(projectTitle);
   const target = safeExistingPageTarget(existingFilename);
   const focusHint = focusPreferenceHint(focus, zh);
   const isCustom = focus === "custom";
-  const deltaText = typeof newMessagesCount === "number" && newMessagesCount > 0
-    ? (zh ? `（本次新增 ${newMessagesCount} 条消息）` : ` (${newMessagesCount} new messages synced)`)
-    : "";
   const sourceGuide = hasProgressDoc
     ? (zh
-      ? `先读 state.json、conversations/index.md 与 conversations/*.md 原始对话${deltaText}；可参考已有 项目进展.md，但必须以原始对话为全量事实依据，不要仅对 MD 做二次压缩。`
-      : `Read state.json, conversations/index.md, and conversations/*.md${deltaText}. You may reference existing 项目进展.md, but ground all details in the full conversations rather than compressing the summary.`)
+      ? "先读 state.json、conversations/index.md 与 conversations/*.md 原始对话。可参考已有 项目进展.md，但必须以原始对话为全量事实依据，不要仅对 MD 做二次压缩。"
+      : "Read state.json, conversations/index.md, and conversations/*.md. You may reference existing 项目进展.md, but ground all details in the full conversations rather than compressing the summary.")
     : (zh
-      ? `先读 state.json、conversations/index.md 与 conversations/*.md 原始对话${deltaText}，直接基于原对话制作网页（当前没有 项目进展.md，无需先生成 MD）。`
-      : `Read state.json, conversations/index.md, and conversations/*.md${deltaText} and build the page directly from the conversations (no 项目进展.md exists yet; do not generate one first).`);
+      ? "先读 state.json、conversations/index.md 与 conversations/*.md 原始对话，直接基于原对话制作网页（当前没有 项目进展.md，无需先生成 MD）。"
+      : "Read state.json, conversations/index.md, and conversations/*.md and build the page directly from the conversations (no 项目进展.md exists yet; do not generate one first).");
   return [
     zh ? `使用 specleaf-interactive-page Skill，在 SpecLeaf 工作区的 ${folder} 为项目 ${title} ${target ? "修订" : "制作"}离线互动网页。`
       : `Use the specleaf-interactive-page skill to ${target ? "revise" : "create"} an offline interactive HTML page for ${title} under ${folder} in the SpecLeaf workspace.`,
@@ -272,10 +306,11 @@ export function buildWorkspacePagePrompt({
       : `From the workspace root, read ${workspaceSkillGuide("specleaf-interactive-page", zh)}.`,
     pageLanguageInstruction(zh),
     sourceGuide,
+    workspaceDeltaHint({ zh, ...delta }),
     zh ? "按内容特点选择最有助于理解的排版、交互与可视化，保持留白清爽；仅在关键结论旁放轻量的 [1] 静默引用角标（data-alias=\"m0001\"）供按需溯源。"
       : "Choose the clearest layout, visuals, and interactive controls for the material; keep verification as quiet [1] superscript citations (data-alias=\"m0001\") on key claims.",
     target
-      ? zh ? `原地编辑 ${target}，保留未受影响的内容和有效引用。` : `Edit ${target} in place and preserve unrelated content and valid existing citations.`
+      ? pageRevisionInstruction(target, zh)
       : zh ? "在项目目录下保存一个命名清晰的离线单文件 .html（与 项目进展.md 同级）。" : "Save one descriptively named single-file .html in the project directory (alongside 项目进展.md).",
     focusHint,
     !focusHint && !isCustom && kind && kind !== "auto" && kind !== "custom"
@@ -288,13 +323,13 @@ export function buildWorkspacePagePrompt({
 export function buildWorkspaceCombinedPrompt({
   projectTitle,
   folderRelativePath,
-  newMessagesCount,
   kind,
   focus,
   progressFocus,
   existingFilename,
   instruction,
   zh,
+  ...delta
 }: WorkspaceCombinedPromptOptions) {
   const folder = JSON.stringify(folderRelativePath), title = JSON.stringify(projectTitle);
   const target = safeExistingPageTarget(existingFilename);
@@ -302,12 +337,17 @@ export function buildWorkspaceCombinedPrompt({
   const resolvedProgressFocus = progressFocus ?? mapPageFocusToProgressFocus(focus);
   const mdFocusHint = progressFocusHint(resolvedProgressFocus, zh);
   const isCustom = focus === "custom";
-  const deltaText = newMessagesCount > 0
-    ? (zh ? `本次新增 ${newMessagesCount} 条消息。` : `This export includes ${newMessagesCount} new messages.`)
-    : "";
+  const total = delta.totalMessagesCount;
+  const longConversationHint = total === undefined || total >= 150
+    ? (zh
+      ? `${total === undefined ? "如果 state.json 的 totalMessagesCount 达到 150" : `当前共有 ${total} 条消息`}，先完整生成 项目进展.md 并通过 md-audit.mjs --check，再依据全量事实增量编译 HTML，不得压缩或省略对话后半段的有效内容。`
+      : `${total === undefined ? "If totalMessagesCount in state.json is at least 150" : `This project contains ${total} messages`}, complete 项目进展.md and pass md-audit.mjs --check before incrementally rebuilding the HTML from the full source facts. Do not compress or omit substantive material from the latter half.`)
+    : undefined;
   return [
-    zh ? `在 SpecLeaf 工作区的 ${folder} 为项目 ${title} 依次完成两项产物。${deltaText}先统一通读 state.json、conversations/index.md 与相关 conversations/*.md 原始对话：`
-      : `Complete two deliverables for ${title} under ${folder} in the SpecLeaf workspace. ${deltaText} Read state.json, conversations/index.md, and the relevant conversations/*.md once first:`,
+    zh ? `在 SpecLeaf 工作区的 ${folder} 为项目 ${title} 依次完成两项产物。先通读 state.json、conversations/index.md 与相关 conversations/*.md 原始对话。`
+      : `Complete two deliverables for ${title} under ${folder} in the SpecLeaf workspace. Read state.json, conversations/index.md, and the relevant conversations/*.md first.`,
+    workspaceDeltaHint({ zh, ...delta }),
+    longConversationHint,
     zh ? `1. 使用 specleaf-summarize Skill 生成或增量更新 项目进展.md（${isCustom ? "按用户定制要求自由编排结构" : "按对话类型选文档模式"}，写前跑 md-audit.mjs --scan、写后跑 --check），保留有效结构与原话引用。`
       : `1. Use the specleaf-summarize skill to create or update 项目进展.md (${isCustom ? "tailoring structure to the user's custom prompt" : "choosing the matching document profile"}; run md-audit.mjs --scan before writing and --check afterward) while preserving valid structure and citations.`,
     zh ? `2. 复用刚才读过的完整原对话，使用 specleaf-interactive-page Skill ${target ? `原地修订 ${target}` : "在项目目录下制作一份离线互动网页 .html（与 项目进展.md 同级）"}，以原对话为全量事实依据，仅在关键结论旁放轻量的 [1] 静默引用角标（data-alias="m0001"）。`
@@ -315,6 +355,7 @@ export function buildWorkspaceCombinedPrompt({
     zh ? `从工作区根目录读取 ${workspaceSkillGuide("specleaf-summarize", zh)} 和 ${workspaceSkillGuide("specleaf-interactive-page", zh)}，总结文档正文使用简体中文。`
       : `From the workspace root, read ${workspaceSkillGuide("specleaf-summarize", zh)} and ${workspaceSkillGuide("specleaf-interactive-page", zh)}. Write the summary document in English.`,
     pageLanguageInstruction(zh),
+    target && pageRevisionInstruction(target, zh),
     mdFocusHint,
     focusHint,
     !focusHint && !isCustom && kind && kind !== "auto" && kind !== "custom"

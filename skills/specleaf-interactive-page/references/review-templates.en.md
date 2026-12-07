@@ -22,14 +22,13 @@ Place each `cite` next to the claim it supports. Resource links use `[Resource t
 
 Reserve serif `.reading-prose` styling for long explanations, worked solutions, and extended source text. Use embedded Newsreader for Latin text and locally installed Source Han Serif SC or Noto Serif SC for Chinese text. If neither Chinese serif font is installed, fall back to a modern sans-serif font such as PingFang SC, Microsoft YaHei, or the system sans-serif. Use sans-serif for short cards, navigation, diagram labels, and controls, and monospace for code. If the page nears the offline size limit, the builder gives screenshots priority over embedded fonts.
 
-## Study, troubleshooting, comparison, and procedure
+## Study, comparison, and procedure
 
 Use `items[]` with `id, title, cite` and optional `group, tags`. Add `intro` and `introCite` when opening context matters.
 
 | Kind | Main fields |
 | --- | --- |
 | `study` | Item `body`; optional `status, statusText`. `questions[]` take `id, topic, prompt, explanation, cite`; optional `hint, formula`, plus `options, correct` for multiple choice. `flashcards[]` take `id, topic, front, back, cite`. |
-| `troubleshooting` | Item `body` describes the environment and symptom. `attempts[]` take `id, action, observation, conclusion, cite`. |
 | `comparison` | Top-level `options[]` name the candidates. Item `values[]` follow that order, with `null` for undiscussed values. |
 | `procedure` | Item `body` explains the action and prerequisites. Use `expected` for the success signal and `branch: { when, to }` for exceptions. |
 

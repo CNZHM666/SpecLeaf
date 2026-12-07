@@ -50,7 +50,7 @@
 ## What's New in v0.2.0
 
 - **🧭 Native Sidecar + Local Workspace Sync**: Built for ChatGPT, Claude, Gemini, DeepSeek, Doubao, Kimi, and Qwen. Your chats, Markdown specs, project files, sticky notes, and generated HTML pages stay as plain local files you own.
-- **✨ Default "Custom Mode" + Layered Base Skills**: Start by typing what you want in plain language (architecture review, exam drill bank, troubleshooting playbook, postmortem…), or switch to built-in presets (**Project Progress / Interactive Page / Both** and **Product Panorama / Study Review / Troubleshooting / Procedure**). Powered by layered [specleaf-summarize](skills/specleaf-summarize/SKILL.en.md) and [specleaf-interactive-page](skills/specleaf-interactive-page/SKILL.en.md) Skills.
+- **✨ Default "Custom Mode" + Layered Base Skills**: Start by typing what you want in plain language (architecture review, exam drill bank, research matrix, copy style guide…), or switch to built-in presets (**Web page / Summary MD / Both** with **Custom / Product / Study** and **Project / Study / Research / Writing**). Powered by layered [specleaf-summarize](skills/specleaf-summarize/SKILL.en.md) and [specleaf-interactive-page](skills/specleaf-interactive-page/SKILL.en.md) Skills.
 - **🎨 Offline Interactive HTML Pages**:
   - **Product Panorama**: interactive evolution timeline, clickable system architecture graph, 2D quadrant chart with on-canvas axis labels and positioned tags, and before/after decision comparison cards.
   - **Minimalist Study Studio**: persistent two-column layout with live question matrix and chapter filter, balanced native MathML math rendering, step-by-step written reveals, flashcards, and auto-tracked learning paths.

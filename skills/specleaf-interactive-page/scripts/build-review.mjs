@@ -234,7 +234,7 @@ function validateProduct(data, cite) {
 
 function validate(data) {
   string(data?.title, "title");
-  requireValue(["study", "troubleshooting", "comparison", "procedure", "product"].includes(data.kind), "Unknown template");
+  requireValue(["study", "comparison", "procedure", "product"].includes(data.kind), "Unknown template");
   requireValue(["zh", "en"].includes(data.lang ?? "zh"), "Unsupported control language");
   if (data.pageId !== undefined) {
     requireValue(typeof data.pageId === "string" && /^[a-z0-9][a-z0-9._-]{0,79}$/i.test(data.pageId), "Invalid pageId");
@@ -273,15 +273,6 @@ function validate(data) {
       if (row.branch) {
         string(row.branch.when, "branch.when");
         requireValue(itemIds.has(row.branch.to), "Unknown branch target");
-      }
-    }
-    if (data.kind === "troubleshooting") {
-      records(row.attempts, "attempts");
-      for (const attempt of row.attempts) {
-        string(attempt.action, "attempt.action");
-        string(attempt.observation, "attempt.observation");
-        string(attempt.conclusion, "attempt.conclusion");
-        cite(attempt.cite);
       }
     }
   }
@@ -408,18 +399,29 @@ function cleanContextBody(raw, isEn) {
   return cleaned.slice(0, cut).trimEnd() + note;
 }
 
+const platformNames = new Map(Object.entries({
+  chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini", deepseek: "DeepSeek", kimi: "Kimi",
+  doubao: "Doubao", qwen: "Qwen", grok: "Grok", perplexity: "Perplexity", copilot: "Copilot", mistral: "Mistral",
+}));
+
 async function sourceContexts(state, data, aliases) {
   const isEn = data.lang === "en";
   const messages = new Map();
-  for (const { filename } of state.conversations) {
+  for (const { filename, title, platform, platformName } of state.conversations) {
     requireValue(typeof filename === "string" && !/[\\/:]/.test(filename) && filename.endsWith(".md"), "Invalid source filename");
     const raw = await readFile(path.join("conversations", filename), "utf8");
     // Workspace exports prefix every source line with "> ", even a quoted heading.
-    const turns = raw.replace(/\r\n/g, "\n").split(/^### (m\d{4,12})\n\n/gm);
+    const turns = raw.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").split(/^### (m\d{4,12})\n\n/gm);
+    const header = turns[0];
+    const chatTitle = (typeof title === "string" && title.trim()) || /^#[ \t]+([^\n]+)$/m.exec(header)?.[1].trim();
+    const platformLabel = (typeof platformName === "string" && platformName.trim()) ||
+      /^(?:Platform|平台)\s*[:：]\s*([^\n]+?)(?:\s+·\s+|$)/im.exec(header)?.[1].trim() ||
+      (typeof platform === "string" && (platformNames.get(platform.toLowerCase()) || platform.trim()));
+    const contextTitle = [platformLabel, chatTitle].filter(Boolean).join(" · ");
     for (let i = 1; i < turns.length; i += 2) {
       const [role, ...lines] = turns[i + 1].trimEnd().split("\n");
       const body = lines.filter(line => line.startsWith("> ")).map(line => line.slice(2)).join("\n");
-      messages.set(turns[i], { filename, role, body, order: i });
+      messages.set(turns[i], { filename, role, body, order: i, contextTitle });
     }
   }
   const result = {};
@@ -428,7 +430,7 @@ async function sourceContexts(state, data, aliases) {
     const pair = data.sources?.[alias];
     const target = messages.get(alias);
     requireValue(target && pair && [pair.question, pair.answer, pair.correction].includes(alias), "Missing context for " + alias);
-    const context = {};
+    const context = target.contextTitle ? { title: target.contextTitle } : {};
     const contextTurns = [];
     if (pair.purposes !== undefined) {
       requireValue(pair.purposes && typeof pair.purposes === "object" && !Array.isArray(pair.purposes),
@@ -530,13 +532,26 @@ async function embedSourceImages(data, sourceImages, availableBytes) {
 
 async function readExistingPageId(outputPath) {
   try {
-    const existing = await readFile(outputPath, "utf8");
-    const match = existing.match(/<script[^>]+id="(?:review|product)-data"[^>]*>([\s\S]*?)<\/script>/i);
-    if (!match) return undefined;
-    const parsed = JSON.parse(match[1]);
+    const parsed = embeddedPayload(await readFile(outputPath, "utf8"));
     return typeof parsed?.pageId === "string" && parsed.pageId.trim() ? parsed.pageId.trim() : undefined;
   } catch {
     return undefined;
+  }
+}
+
+function embeddedPayload(html) {
+  const match = /<script\b[^>]*\s+id\s*=\s*(["'])(?:review|product)-data\1[^>]*>([\s\S]*?)<\/script\s*>/i.exec(html);
+  requireValue(match, "No embedded review-data or product-data script in the HTML");
+  return JSON.parse(match[2].trim());
+}
+
+async function writeAtomically(output, content) {
+  const tmp = path.join(path.dirname(output), "." + randomUUID() + ".tmp");
+  try {
+    await writeFile(tmp, content, { flag: "wx" });
+    await rename(tmp, output);
+  } finally {
+    await unlink(tmp).catch(error => { if (error.code !== "ENOENT") throw error; });
   }
 }
 
@@ -593,6 +608,15 @@ function collectWarnings(data, aliases, byteLength, { page, contextOnly }) {
 
 async function build() {
   const rawArgs = process.argv.slice(2);
+  if (rawArgs[0] === "--extract-data") {
+    const [, inputPage, outputJson] = rawArgs;
+    requireValue(rawArgs.length === 3 && /\.html$/iu.test(inputPage ?? "") && /\.json$/iu.test(outputJson ?? ""),
+      "Usage: node build-review.mjs --extract-data existing.html output.json");
+    const { data } = embeddedPayload(await readFile(inputPage, "utf8")) ?? {};
+    requireValue(data && typeof data === "object" && !Array.isArray(data), "Embedded payload has no data object");
+    await writeAtomically(outputJson, JSON.stringify(data, null, 2) + "\n");
+    return;
+  }
   const checkFlag = rawArgs.includes("--check") || rawArgs.includes("--check-only");
   const checkOnly = rawArgs.includes("--check-only");
   const positional = rawArgs.filter(arg => !arg.startsWith("--"));
@@ -643,13 +667,7 @@ async function build() {
   const bytes = Buffer.byteLength(html);
   requireValue(bytes <= PAGE_LIMIT, "Page exceeds 4 MiB");
   if (!checkOnly) {
-    const tmp = "." + randomUUID() + ".tmp";
-    try {
-      await writeFile(tmp, html, { flag: "wx" });
-      await rename(tmp, output);
-    } finally {
-      await unlink(tmp).catch(error => { if (error.code !== "ENOENT") throw error; });
-    }
+    await writeAtomically(output, html);
   }
   if (checkFlag) {
     const warnings = collectWarnings(data, aliases, bytes, stats);

@@ -354,6 +354,7 @@ it("includes soft preference focus, optional idea, and avoids referencing missin
   fireEvent.click(screen.getByRole("button", { name: /交给 Agent 生成/ }));
   fireEvent.click(screen.getByRole("radio", { name: "总结文档" }));
   expect(screen.getByRole("group", { name: "总结文档模板" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "排障记录" })).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "自由定制" })).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(screen.getByRole("button", { name: "学习笔记" }));
   expect(screen.getByText(/概念公式、卡点纠偏与代表母题/)).toBeVisible();
@@ -366,12 +367,60 @@ it("includes soft preference focus, optional idea, and avoids referencing missin
   fireEvent.click(screen.getByRole("button", { name: /交给 Agent 生成/ }));
   fireEvent.click(screen.getByRole("radio", { name: "两者都要" }));
   expect(screen.getByRole("group", { name: "统一生成模板" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "排障步骤" }));
+  expect(screen.queryByRole("button", { name: "排障步骤" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "产品全景" }));
   fireEvent.click(screen.getByRole("button", { name: /复制 Agent 指令/ }));
   await waitFor(() => expect(writeText).toHaveBeenCalledTimes(4));
   const bothPrompt = writeText.mock.calls[3][0] as string;
-  expect(bothPrompt).toContain("troubleshooting（排障与调试）");
-  expect(bothPrompt).toContain("procedure");
+  expect(bothPrompt).toContain("project（项目与产品）");
+  expect(bothPrompt).toContain("product");
+});
+
+it("forwards full cross-platform delta metadata into prompts and surfaces empty conversation notices", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  const onNotify = vi.fn();
+  const project = { ...projectSession(), sections: [], sidecarConversationIds: ["chatgpt:a", "claude:b", "claude:empty"] };
+  const onSyncWorkspace = vi.fn().mockResolvedValue({
+    folderRelativePath: "projects/cross-ai",
+    conversationsWritten: 2,
+    newMessagesCount: 15,
+    editedMessagesCount: 2,
+    removedMessagesCount: 1,
+    totalMessagesCount: 160,
+    addedConversations: [{ filename: "02-claude-b.md", title: "Claude 架构评审", platform: "claude", messageCount: 12 }],
+    updatedConversations: [{ filename: "01-chatgpt-a.md", title: "ChatGPT 初版方案", platform: "chatgpt", addedCount: 3, editedCount: 2, removedCount: 1 }],
+    emptyConversations: [{ id: "claude:empty", title: "待同步的 Claude 讨论", platform: "claude" }],
+    imagesExported: 0,
+    documentUpdated: false,
+    pages: [],
+    skippedPages: [],
+  });
+  render(
+    <ProjectContextCards
+      project={project}
+      zh
+      canInsert={false}
+      busy={false}
+      workspaceStatus={{ state: "ready", name: "SpecLeaf" }}
+      onSyncWorkspace={onSyncWorkspace}
+      onRead={vi.fn()}
+      onSave={vi.fn()}
+      onNotify={onNotify}
+    />,
+  );
+  fireEvent.click(screen.getByRole("radio", { name: "两者都要" }));
+  fireEvent.click(screen.getByRole("button", { name: /复制 Agent 指令/ }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+  const prompt = writeText.mock.calls[0][0] as string;
+  expect(prompt).toContain("本次新并入 1 条新对话");
+  expect(prompt).toContain("02-claude-b.md");
+  expect(prompt).toContain("已有对话新增 3 条 / 修改 2 条 / 分支移除 1 条消息");
+  expect(prompt).toContain("当前共有 160 条消息");
+  expect(onNotify).toHaveBeenCalledWith(expect.objectContaining({
+    kind: "info",
+    text: expect.stringContaining("另有 1 条对话暂无同步正文：待同步的 Claude 讨论"),
+  }));
 });
 
 it("auto-routes on chat switch: opens linked project, returns to My Projects for new chats, and creates+links in 1 click", async () => {

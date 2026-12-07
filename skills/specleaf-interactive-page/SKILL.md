@@ -1,6 +1,6 @@
 ---
 name: specleaf-interactive-page
-description: 将 SpecLeaf 项目的真实对话整理成可追溯的离线单文件 HTML。 Create or revise cited offline study, troubleshooting, comparison, and product pages from SpecLeaf conversations.
+description: 将 SpecLeaf 项目的真实对话整理成可追溯的离线单文件 HTML。 Create or revise cited offline study, comparison, procedure, and product pages from SpecLeaf conversations.
 ---
 
 # 把对话做成读者下次会用的网页
@@ -27,7 +27,6 @@ For English output, follow [the English guide](SKILL.en.md). 中文任务使用�
 | --- | --- |
 | 弄懂概念、公式速查、刷题自测、背闪卡 | `study`（`build-review.mjs` → `review.html`） |
 | 按阶段路线续学、知道现在在哪和下一关做什么 | `study` + **`path` 学习路线模式**（`review.html`） |
-| 接着排查一个故障、核对已尝试与排除依据 | `troubleshooting`（`review.html`） |
 | 按顺序重做一套已验证的操作步骤 | `procedure`（`review.html`） |
 | 在约束下横向比较多个方案 | `comparison`（`review.html`） |
 | 恢复产品规划、系统架构、选型演进与关键取舍 | `product`（`build-review.mjs` → `product.html`） |
@@ -81,6 +80,14 @@ function openCitation(button) {
 node "../../.agents/skills/specleaf-interactive-page/scripts/build-review.mjs" "<临时内容文件>.json" "<输出文件名>.html" --check-only
 ```
 
-从首屏实际完成一次读者的主要任务。练习应能找到完整题面和验收条件。排障应能看出已观察到什么、接下来需要核对什么。比较应能找到决定性约束与未知项。操作步骤应保留材料明确给出的前置条件和成功信号。用 `sources` 标出有意义的证据角色，例如作答或观察结果。
+从首屏实际完成一次读者的主要任务。练习应能找到完整题面和验收条件。比较应能找到决定性约束与未知项。操作步骤应保留材料明确给出的前置条件和成功信号。用 `sources` 标出有意义的证据角色，例如作答或观察结果。
 
-交付前抽查关键结论的引用、桌面与约 390px 窄屏可读性、亮暗主题和刷新后的进度。原地修订时保留稳定 `pageId`、条目 ID 和用户编辑。
+交付前抽查关键结论的引用、桌面与约 390px 窄屏可读性、亮暗主题和刷新后的进度。
+
+## 原地增量修订与多对话更新
+
+当用户补充了新对话、在原有对话中续聊或修改了消息，并要求原地修订已有 `.html` 时：
+
+1. **先解出已有数据，严禁从零重写**：先运行 `node "../../.agents/skills/specleaf-interactive-page/scripts/build-review.mjs" --extract-data "<现有文件名>.html" "existing-data.json"`（或读取该 `.html` 中 `<script id="review-data">` / `<script id="product-data">` 的 `data` 字段），拿到上一版完整的结构化数据。
+2. **只按增量打补丁**：对照 `state.json` 与 `conversations/index.md` 中的新增对话、新增/修改/移除锚点（`added` / `edited` / `removed`），在原 JSON 上增量补充、修订或替换受影响的卡片、题目、架构节点与转向记录；保留稳定 `pageId`、已有条目 ID、未受影响的内容与有效引用，不得因小增量把上一版打磨好的题库或模块重写丢掉。
+3. **跨平台多对话来源清晰**：当 `conversations/` 包含多个 AI 平台对话时，按时间脉络整合不同平台的方案演进与纠偏，保留各自原锚点；重新运行 `build-review.mjs ... --check` 原地覆盖输出。

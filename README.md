@@ -50,7 +50,7 @@
 ## v0.2.0 核心亮点
 
 - **🧭 原生侧边栏 + 本地工作区同步**：适配 ChatGPT、Claude、Gemini、DeepSeek、豆包、Kimi、通义千问等主流 AI 页面。项目文档、原始对话、资料附件与便利贴以明文形式与本地文件夹实时同步，数据完全归你所有。
-- **✨ 默认「自由定制」+ 分层 Skills 基底**：在侧栏直接用一句话描述你想把对话整理成什么（项目复盘、架构看板、面试题库、错题本、操作手册……），也可一键切换「项目进展 / 交互网页 / 一起整理」及「产品全景 / 学习复习 / 排障诊断 / 操作手册」预设。内置 [specleaf-summarize](skills/specleaf-summarize/SKILL.md) 与 [specleaf-interactive-page](skills/specleaf-interactive-page/SKILL.md) 两套 Skill，将基础契约与内容模板分层解耦。
+- **✨ 默认「自由定制」+ 分层 Skills 基底**：在侧栏直接用一句话描述你想把对话整理成什么（项目复盘、架构看板、面试题库、错题本、调研对比……），也可一键切换「互动网页 / 总结文档 / 两者都要」及「自由定制 / 产品全景 / 学习刷题」与「项目复盘 / 学习笔记 / 调研对比 / 写作构思」预设。内置 [specleaf-summarize](skills/specleaf-summarize/SKILL.md) 与 [specleaf-interactive-page](skills/specleaf-interactive-page/SKILL.md) 两套 Skill，将基础契约与内容模板分层解耦。
 - **🎨 把对话变成离线交互网页**：
   - **产品全景页**：交互式演进时间线、点击联动详情的系统架构图、坐标与定位直接标注在图上的四象限图、清晰的前后取舍对比卡。
   - **学习复习台**：极简双栏刷题工作室（左侧常驻题号矩阵与章节筛选）、支持精准对齐的 MathML 数学公式渲染、分步手写推导、闪卡自测与自动跟踪的学习路径。
