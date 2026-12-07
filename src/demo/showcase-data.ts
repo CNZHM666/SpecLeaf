@@ -1,3 +1,4 @@
+import rawFubianStudy from "./fubian-study.json";
 import rawShowcaseData from "./showcase-data.json";
 
 export type ShowcaseLocale = "zh" | "en";
@@ -28,7 +29,10 @@ export interface ShowcaseBundle {
   contexts: Record<string, ShowcaseContext>;
 }
 
-const bundles = rawShowcaseData as Record<`${ShowcaseKind}-${ShowcaseLocale}`, ShowcaseBundle>;
+const bundles: Record<`${ShowcaseKind}-${ShowcaseLocale}`, ShowcaseBundle> = {
+  ...(rawShowcaseData as Record<"product-zh" | "product-en" | "study-en", ShowcaseBundle>),
+  "study-zh": rawFubianStudy as ShowcaseBundle,
+};
 
 export function showcaseBundle(kind: ShowcaseKind, lang: ShowcaseLocale): ShowcaseBundle {
   return bundles[`${kind}-${lang}`];

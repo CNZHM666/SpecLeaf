@@ -119,6 +119,7 @@ export function MarkdownEvidenceDrawer({
   onPoint,
   onClose,
   onReader,
+  readSource = readSessionSource,
 }: {
   session: FocusSession;
   reference: FocusEvidence;
@@ -130,6 +131,7 @@ export function MarkdownEvidenceDrawer({
   onPoint?: (index: number) => void;
   onClose: () => void;
   onReader?: () => void;
+  readSource?: typeof readSessionSource;
 }) {
   const point = points && pointIndex !== undefined ? points[pointIndex] : undefined;
   const activeClaim = (point?.claim ?? claim ?? "").trim();
@@ -190,7 +192,7 @@ export function MarkdownEvidenceDrawer({
       return;
     }
     setLoading(true);
-    void readSessionSource(session, reference.conversationId, reference.messageId, version)
+    void readSource(session, reference.conversationId, reference.messageId, version)
       .then(result => {
         if (!alive) return;
         const ordered = [...result].sort((a, b) => a.messageIndex - b.messageIndex);
@@ -207,7 +209,7 @@ export function MarkdownEvidenceDrawer({
         if (alive) setLoading(false);
       });
     return () => { alive = false; };
-  }, [cacheKey, session, reference.conversationId, reference.messageId, version, zh, retryCount]);
+  }, [cacheKey, session, reference.conversationId, reference.messageId, version, zh, retryCount, readSource]);
 
   const matchIndex = useMemo(
     () => messages.findIndex(item => item.id === reference.messageId || item.platformMessageId === reference.messageId),

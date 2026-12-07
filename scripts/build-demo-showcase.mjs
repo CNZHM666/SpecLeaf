@@ -7,8 +7,9 @@ const assetsRoot = path.join(root, "skills", "specleaf-interactive-page", "asset
 const outDir = path.join(root, "dist-demo", "showcase");
 const SHOWCASE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
-const [rawData, productShell, reviewShell, componentStyles, componentScript, readingFonts] = await Promise.all([
+const [rawData, rawFubian, productShell, reviewShell, componentStyles, componentScript, readingFonts] = await Promise.all([
   readFile(path.join(root, "src", "demo", "showcase-data.json"), "utf8"),
+  readFile(path.join(root, "src", "demo", "fubian-study.json"), "utf8"),
   readFile(path.join(assetsRoot, "product.html"), "utf8"),
   readFile(path.join(assetsRoot, "review.html"), "utf8"),
   readFile(path.join(assetsRoot, "components.css"), "utf8"),
@@ -16,7 +17,10 @@ const [rawData, productShell, reviewShell, componentStyles, componentScript, rea
   readFile(path.join(assetsRoot, "reading-fonts.css"), "utf8"),
 ]);
 
-const bundles = JSON.parse(rawData);
+const bundles = {
+  ...JSON.parse(rawData),
+  "study-zh": JSON.parse(rawFubian),
+};
 await mkdir(outDir, { recursive: true });
 
 for (const [key, bundle] of Object.entries(bundles)) {

@@ -1,35 +1,33 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookMarked, Compass, Download, FolderKanban, Github, GraduationCap, Languages, LayoutDashboard, Moon, Settings, Sun, X } from "lucide-react";
-import { DocumentOverview } from "../canvas/components/DocumentOverview";
-import { KnowledgeLedger } from "../canvas/components/KnowledgeLedger";
+import { Compass, Download, FolderKanban, Github, GraduationCap, Languages, Moon, Settings, Sun, X } from "lucide-react";
 import { MapSidebar } from "../canvas/components/MapSidebar";
+import { MarkdownEvidenceDrawer } from "../canvas/components/MarkdownEvidenceDrawer";
 import { PanelBoundary } from "../canvas/components/PanelBoundary";
 import { ProjectExportDialog } from "../canvas/components/ProjectExportDialog";
+import { ProjectMarkdownDocument } from "../canvas/components/ProjectMarkdownDocument";
 import { ProjectNavigationLayout, ProjectNavigationOpen, useProjectNavigationLayout } from "../canvas/components/ProjectNavigationLayout";
 import { ProjectSourceList } from "../canvas/components/ProjectSourceList";
-import { ProjectWikiNavigation } from "../canvas/components/ProjectWikiNavigation";
 import { ReaderBackButton } from "../canvas/components/ReaderBackButton";
 import { ReaderConversation } from "../canvas/components/ReaderConversation";
 import { ReviewHome } from "../canvas/components/ReviewHome";
-import { WikiDocument } from "../canvas/components/WikiDocument";
-import { WorkspaceSourcePanel } from "../canvas/components/WorkspaceSourcePanel";
-import { documentEvidenceReview } from "../canvas/document-review";
+import { projectDocumentBlocks } from "../canvas/project-document-markdown";
 import { ProjectExampleContext } from "../canvas/project-example-context";
 import { ProjectReadingCacheContext } from "../canvas/project-reading-cache";
+import { wikiDocument } from "../canvas/wiki-document";
 import { WorkspaceEvidenceContext, type WorkspaceEvidenceOptions } from "../canvas/workspace-evidence-context";
 import { PreferencesProvider, usePreferences, type Locale, type Theme } from "../canvas/preferences";
 import { BrandMark } from "../shared/BrandMark";
 import { OVERVIEW_CANVAS_ID } from "../shared/constants";
-import type { FocusEvidence } from "../shared/focus-session";
+import type { FocusEvidence, FocusSession } from "../shared/focus-session";
 import { createProjectReadingCache } from "../shared/project-reading-cache";
-import { architectureChapter, demoProject, type DemoLocale } from "./project";
+import { demoProject, type DemoLocale } from "./project";
 import { showcaseBundle, type ShowcaseContext, type ShowcaseKind } from "./showcase-data";
 
 const SettingsPanel = lazy(() => import("../canvas/components/SettingsPanel").then(module => ({ default: module.SettingsPanel })));
 const repository = "https://github.com/CNZHM666/SpecLeaf";
 const installUrl = repository + "/releases/tag/v0.2.0";
 
-type GalleryMode = ShowcaseKind | "workbench";
+type GalleryMode = "workbench" | ShowcaseKind;
 
 function readPreference(key: string) {
   try { return window.localStorage.getItem("chatatlas-demo-" + key); } catch { return null; }
@@ -42,6 +40,12 @@ function initialLocale(): DemoLocale {
   if (requested === "zh" || requested === "en") return requested;
   const preferred = readPreference("lang");
   return preferred === "zh" || preferred === "en" ? preferred : "zh";
+}
+
+function scrollDocumentHeading(root: HTMLElement | null, headingTitle: string, headingIndex: number) {
+  const headings = Array.from(root?.querySelectorAll<HTMLElement>(".project-markdown-prose .reader-guide-prose > :is(h1,h2,h3,h4,h5,h6)") ?? []);
+  const byTitle = headings.find(item => item.textContent?.trim() === headingTitle.trim());
+  (byTitle ?? headings[headingIndex])?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 }
 
 function renderFormattedText(text: string) {
@@ -86,8 +90,7 @@ function DemoWorkspace() {
   const [routeHash, setRoute] = useState(() => location.hash.slice(1));
   const [source, setSource] = useState<{ reference: FocusEvidence; options: WorkspaceEvidenceOptions }>();
   const [fullSource, setFullSource] = useState(false);
-  const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
-  const [navigationTab, setNavigationTab] = useState<"chapters" | "sources">("chapters");
+  const [openConversationId, setOpenConversationId] = useState<string>();
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [settings, setSettings] = useState<"ai" | "data">();
@@ -95,25 +98,34 @@ function DemoWorkspace() {
   const [selectedIds, setSelectedIds] = useState(new Set<string>());
   const [showcaseCite, setShowcaseCite] = useState<{ alias: string; context: ShowcaseContext }>();
   const navigationLayout = useProjectNavigationLayout();
-  const [headingTarget, setHeadingTarget] = useState<{ title: string; revision: number }>();
-  const [autoReview, setAutoReview] = useState<{ sectionId: string; revision: number }>();
   const readingBody = useRef<HTMLElement>(null);
   const readingBase = useRef<HTMLDivElement>(null);
   const showcaseFrame = useRef<HTMLIFrameElement>(null);
   const zh = locale === "zh", tr = (cn: string, en: string) => zh ? cn : en;
-  const { knowledge, overview } = useMemo(() => demoProject(locale), [locale]);
+  const { knowledge } = useMemo(() => demoProject(locale), [locale]);
   const session = knowledge.session;
-  const defaultRoute = "/showcase/product";
+  const defaultRoute = "/overview";
   const route = ["/search", "/workbench/history"].includes(routeHash) ? "/workbench"
-    : ["/showcase/product", "/showcase/study", "/overview", "/ledger", "/workbench"].includes(routeHash)
-      || session.sections.some(section => "/wiki/" + section.id === routeHash)
-      ? routeHash : defaultRoute;
+    : ["/showcase/product", "/showcase/study", "/overview", "/workbench"].includes(routeHash)
+      ? routeHash : routeHash === "/ledger" || session.sections.some(section => "/wiki/" + section.id === routeHash)
+        ? "/overview" : defaultRoute;
   const activeMode: GalleryMode = route === "/showcase/product" ? "product"
     : route === "/showcase/study" ? "study" : "workbench";
   const activeShowcase = useMemo(
     () => (activeMode === "workbench" ? undefined : showcaseBundle(activeMode, locale)),
     [activeMode, locale],
   );
+  const documentHeadings = useMemo(() => {
+    let offset = 0;
+    const all = projectDocumentBlocks(session).flatMap(({ body }) => {
+      const local = wikiDocument(body).headings;
+      const result = local.map(heading => ({ ...heading, headingIndex: heading.headingIndex + offset }));
+      offset += local.length;
+      return result;
+    });
+    const main = all.filter(heading => heading.depth <= 2);
+    return main.length >= 2 ? main : all;
+  }, [session]);
   const canvases = useMemo(() => [
     { id: OVERVIEW_CANVAS_ID, name: "Workbench", type: "overview" as const, createdAt: session.createdAt, updatedAt: session.updatedAt },
     { id: session.canvasId ?? session.id, name: session.title, type: "topic" as const, createdAt: session.createdAt, updatedAt: session.updatedAt },
@@ -122,32 +134,36 @@ function DemoWorkspace() {
     message: (reference: FocusEvidence) => knowledge.messages.find(message => message.id === reference.messageId && message.conversationId === reference.conversationId),
     knowledge: () => knowledge,
   }), [knowledge]);
-  const chapter = session.sections.find(section => route === "/wiki/" + section.id) ?? session.sections.find(section => section.id === architectureChapter)!;
-  const isOverview = route === "/overview";
-  const isLedger = route === "/ledger";
+  const readDemoSource = useCallback(
+    async (_session: FocusSession, conversationId: string) =>
+      knowledge.messages.filter(message => message.conversationId === conversationId),
+    [knowledge.messages],
+  );
   const isHome = route === "/workbench";
-  const subpageTitle = isLedger ? tr("知识点账本", "Knowledge ledger") : isOverview ? tr("文档总览", "Overview") : chapter.wikiDisplayTitle || chapter.title;
-  const original = fullSource && source ? knowledge.conversations.find(chat => chat.id === source.reference.conversationId) : undefined;
+  const openConversation = openConversationId ? knowledge.conversations.find(chat => chat.id === openConversationId) : undefined;
+  const original = openConversation ?? (fullSource && source ? knowledge.conversations.find(chat => chat.id === source.reference.conversationId) : undefined);
   const open = (reference: FocusEvidence, options: WorkspaceEvidenceOptions = {}) => {
     setNavigationOpen(false);
+    setOpenConversationId(undefined);
     setFullSource(Boolean(options.reader));
     setSource({ reference, options });
   };
-  const close = () => { setFullSource(false); setSource(undefined); };
-  const navigate = (next: string, heading?: string) => {
+  const close = () => {
+    setFullSource(false);
+    setOpenConversationId(undefined);
+    setSource(undefined);
+  };
+  const navigate = (next: string) => {
     close();
     setShowcaseCite(undefined);
     setNavigationOpen(false);
     setExportOpen(false);
     setNeedsExtension(false);
-    setHeadingTarget(heading ? { title: heading, revision: performance.now() } : undefined);
-    if (!heading) readingBody.current?.scrollTo({ top: 0 });
+    readingBody.current?.scrollTo({ top: 0 });
     setRoute(next);
     if (location.hash.slice(1) !== next) history.pushState(null, "", "#" + next);
   };
-  const read = (id: string, heading?: string) => { setNavigationTab("chapters"); navigate("/wiki/" + id, heading); };
   const readOverview = () => navigate("/overview");
-  const readLedger = () => navigate("/ledger");
   const readHome = () => navigate("/workbench");
   const openGallery = (mode: GalleryMode) => {
     if (mode === "product") navigate("/showcase/product");
@@ -158,21 +174,12 @@ function DemoWorkspace() {
   const readConversation = (id: string, message?: (typeof knowledge.messages)[number]) => {
     const references = session.evidence.filter(ref => ref.conversationId === id);
     const reference = references.find(ref => ref.messageId === message?.id) ?? references[0];
-    if (!reference) return;
     navigate("/overview");
-    setNavigationTab("sources");
-    open(reference, { references, reader: true });
-  };
-  const startOverviewReview = () => {
-    const chapters = documentEvidenceReview(session, zh);
-    const target = chapters[0]?.sectionId ?? architectureChapter;
-    setAutoReview({ sectionId: target, revision: performance.now() });
-    read(target);
-  };
-  const review = () => {
-    const sourcePassages = (chapter.claims ?? []).flatMap(claim => claim.evidenceIds.map(referenceId => ({ referenceId, quote: claim.quote })));
-    const references = chapter.evidenceIds.flatMap(id => session.evidence.find(ref => ref.id === id) ?? []);
-    if (references[0]) open(references[0], { references, sourcePassages, sectionId: chapter.id, mode: "view" });
+    if (reference) {
+      open(reference, { references, reader: true });
+    } else {
+      setOpenConversationId(id);
+    }
   };
   const syncShowcaseTheme = useCallback(() => {
     showcaseFrame.current?.contentWindow?.postMessage({ type: "specleaf-theme", theme }, window.location.origin);
@@ -188,11 +195,11 @@ function DemoWorkspace() {
       const next = location.hash.slice(1);
       setRoute(next);
       setSource(undefined);
+      setOpenConversationId(undefined);
       setShowcaseCite(undefined);
       setFullSource(false);
       setExportOpen(false);
       setSettings(undefined);
-      setHeadingTarget(undefined);
       setNeedsExtension(false);
       setNavigationOpen(false);
     };
@@ -240,18 +247,18 @@ function DemoWorkspace() {
   return <div className={`app-shell demo-shell${activeMode === "workbench" && isHome ? " is-canvas-view" : ""}${activeMode !== "workbench" ? " is-showcase-view" : ""}`}>
     <header className="topbar">
       <div className="demo-topbar-left">
-        <button type="button" className="brand brand-home" onClick={() => openGallery("product")} aria-label={tr("SpecLeaf 在线体验馆", "SpecLeaf Live Showcase")}><BrandMark className="brand-mark" /><span>SpecLeaf</span></button>
+        <button type="button" className="brand brand-home" onClick={() => openGallery("workbench")} aria-label={tr("SpecLeaf 在线体验馆", "SpecLeaf Live Showcase")}><BrandMark className="brand-mark" /><span>SpecLeaf</span></button>
         <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("在线体验", "Live demo")}</span><small>v0.2.0</small></span>
       </div>
       <nav className="demo-gallery-tabs" role="tablist" aria-label={tr("体验模式切换", "Demo showcase modes")}>
+        <button type="button" role="tab" aria-selected={activeMode === "workbench"} className={activeMode === "workbench" ? "is-active" : undefined} onClick={() => openGallery("workbench")}>
+          <FolderKanban size={14} aria-hidden="true" /><span>{tr("项目工作台", "Workbench")}</span>
+        </button>
         <button type="button" role="tab" aria-selected={activeMode === "product"} className={activeMode === "product" ? "is-active" : undefined} onClick={() => openGallery("product")}>
           <Compass size={14} aria-hidden="true" /><span>{tr("产品全景", "Product Panorama")}</span>
         </button>
         <button type="button" role="tab" aria-selected={activeMode === "study"} className={activeMode === "study" ? "is-active" : undefined} onClick={() => openGallery("study")}>
-          <GraduationCap size={14} aria-hidden="true" /><span>{tr("学习刷题", "Study Studio")}</span>
-        </button>
-        <button type="button" role="tab" aria-selected={activeMode === "workbench"} className={activeMode === "workbench" ? "is-active" : undefined} onClick={() => openGallery("workbench")}>
-          <FolderKanban size={14} aria-hidden="true" /><span>{tr("扩展工作台", "Workbench")}</span>
+          <GraduationCap size={14} aria-hidden="true" /><span>{tr("学习刷题 · 复变", "Study Studio")}</span>
         </button>
       </nav>
       <div className="topbar-actions demo-actions">
@@ -272,7 +279,7 @@ function DemoWorkspace() {
           key={`${activeMode}-${locale}`}
           className="demo-showcase-frame"
           src={showcaseUrl}
-          title={activeMode === "product" ? tr("SpecLeaf 产品全景交互示例", "SpecLeaf Product Panorama Demo") : tr("高等数学无穷级数刷题工作室示例", "Calculus Infinite Series Study Studio Demo")}
+          title={activeMode === "product" ? tr("墨匣 LocalNote 产品全景交互示例", "LocalNote Product Panorama Demo") : tr("复变函数与积分变换学习刷题工作室", "Complex Analysis & Calculus Study Studio Demo")}
           onLoad={syncShowcaseTheme}
         />
         {showcaseCite && <aside className="demo-cite-drawer" aria-label={tr("原文依据", "Source citation")}>
@@ -319,78 +326,113 @@ function DemoWorkspace() {
                   requestAnimationFrame(() => document.getElementById("demo-project-navigation-open")?.focus());
                 }}>
                 <ProjectNavigationLayout layout={navigationLayout} zh={zh} navigationId="demo-project-navigation" onCloseMobile={() => setNavigationOpen(false)}>
-                  <ReaderBackButton onClick={readHome} label={tr("返回工作台", "Back to Workbench")} />
+                  <ReaderBackButton onClick={readHome} label={tr("返回知识库", "Back to library")} />
                 </ProjectNavigationLayout>
                 <h2>{session.title}</h2>
-                <button type="button" className="outline-item" aria-current={isOverview ? "page" : undefined} onClick={readOverview}><LayoutDashboard size={17} aria-hidden="true" /><strong>{tr("文档总览", "Document overview")}</strong></button>
-                <button type="button" className="outline-item" aria-current={isLedger ? "page" : undefined} onClick={readLedger}><BookMarked size={17} aria-hidden="true" /><strong>{tr("知识点账本", "Knowledge ledger")}</strong></button>
-                <div className="project-navigation-tabs" role="tablist" aria-label={tr("项目目录", "Project navigation")} onKeyDown={event => {
-                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-                  event.preventDefault();
-                  const next = event.key === "Home" ? "chapters" : event.key === "End" ? "sources" : navigationTab === "chapters" ? "sources" : "chapters";
-                  setNavigationTab(next);
-                  event.currentTarget.querySelector<HTMLButtonElement>("#demo-tab-" + next)?.focus();
-                }}>
-                  <button type="button" role="tab" id="demo-tab-chapters" aria-controls="demo-navigation-list" aria-selected={navigationTab === "chapters"} tabIndex={navigationTab === "chapters" ? 0 : -1} onClick={() => setNavigationTab("chapters")}>{tr("章节", "Chapters")}</button>
-                  <button type="button" role="tab" id="demo-tab-sources" aria-controls="demo-navigation-list" aria-selected={navigationTab === "sources"} tabIndex={navigationTab === "sources" ? 0 : -1} onClick={() => setNavigationTab("sources")}>{tr("来源", "Sources")}<small>{knowledge.conversations.length}</small></button>
-                </div>
-                <div id="demo-navigation-list" role="tabpanel" aria-labelledby={"demo-tab-" + navigationTab} className="project-navigation-list">
-                  {navigationTab === "chapters" ? <ProjectWikiNavigation session={session} activeId={isOverview || isLedger ? undefined : chapter.id} zh={zh} onRead={read} />
-                    : <ProjectSourceList ids={session.sourceConversationIds} conversations={knowledge.conversations} fallbackTitle={() => undefined} zh={zh} onOpen={id => {
-                      const references = session.evidence.filter(ref => ref.conversationId === id);
-                      if (references[0]) open(references[0], { references });
-                    }} />}
-                </div>
+                {documentHeadings.length > 0 && <section className="project-nav-section is-first" aria-label={tr("正文目录", "Document outline")}>
+                  <div className="project-document-sources-header">
+                    <h3>{tr("正文目录", "Contents")}</h3>
+                  </div>
+                  <div className="project-doc-toc">
+                    {documentHeadings.map(heading => (
+                      <button
+                        key={`${heading.headingIndex}-${heading.title}`}
+                        type="button"
+                        className={`project-doc-toc-item depth-${heading.depth}`}
+                        title={heading.title}
+                        onClick={() => {
+                          setNavigationOpen(false);
+                          scrollDocumentHeading(readingBody.current, heading.title, heading.headingIndex);
+                        }}
+                      >
+                        {heading.title}
+                      </button>
+                    ))}
+                  </div>
+                </section>}
+                <section className="project-document-sources project-nav-section" aria-label={tr("互动网页", "Interactive pages")}>
+                  <div className="project-document-sources-header">
+                    <h3>{tr("互动网页", "Interactive pages")}</h3>
+                  </div>
+                  <div className="project-navigation-list">
+                    <button type="button" className="outline-item project-page-nav-item" onClick={() => openGallery("product")}>
+                      <span className="project-page-badge" aria-hidden="true">HTML</span>
+                      <strong>{tr("墨匣 LocalNote · 产品全景", "LocalNote · Product Panorama")}</strong>
+                    </button>
+                    <button type="button" className="outline-item project-page-nav-item" onClick={() => openGallery("study")}>
+                      <span className="project-page-badge" aria-hidden="true">HTML</span>
+                      <strong>{tr("复变函数与积分变换 · 复习台", "Study Studio Demo")}</strong>
+                    </button>
+                  </div>
+                </section>
+                <section className="project-document-sources project-nav-section" aria-label={tr("对话来源", "Source conversations")}>
+                  <div className="project-document-sources-header">
+                    <h3>{tr("对话来源", "Source conversations")}</h3>
+                  </div>
+                  <div className="project-navigation-list">
+                    <ProjectSourceList ids={session.sourceConversationIds} conversations={knowledge.conversations} fallbackTitle={() => undefined} zh={zh} onOpen={id => {
+                      setNavigationOpen(false);
+                      setSource(undefined);
+                      setFullSource(false);
+                      setOpenConversationId(id);
+                    }} />
+                  </div>
+                </section>
               </nav>
               <div className="focus-reader-main">
                 <div className="focus-reader-toolbar">
                   <ProjectNavigationOpen layout={navigationLayout} zh={zh} navigationId="demo-project-navigation" mobile onOpenMobile={() => setNavigationOpen(true)} />
-                  <div className="focus-reader-location">
-                    <span>{session.title}</span>
-                    <span className="focus-reader-crumb" aria-hidden="true">/</span>
-                    <small className="focus-reader-subpage">{subpageTitle}</small>
-                  </div>
+                  <div className="focus-reader-location" />
                   <div className="focus-reader-toolbar-actions project-document-actions">
-                    <button type="button" aria-label={tr("导出", "Export")} title={tr("导出项目（精简 / 开发 / 审计）", "Export project (Brief / Handoff / Audit)")} onClick={() => setExportOpen(true)}><Download size={15} aria-hidden="true" /><span>{tr("导出", "Export")}</span></button>
+                    <button type="button" aria-label={tr("导出", "Export")} title={tr("导出项目（精简 / 开发 / 审计）", "Export project (Brief / Handoff / Audit)")} onClick={() => setExportOpen(true)}><Download size={15} aria-hidden="true" /><span>{tr("导出 Markdown", "Export Markdown")}</span></button>
                   </div>
                 </div>
-                <main className={isOverview || isLedger ? "focus-reading-body" : "focus-reading-body is-chapter-view"} ref={readingBody} key={route}>
+                <main className="focus-reading-body" ref={readingBody} key={`${locale}-${route}`}>
                   <div className="reader-content"><div className="project-reading-document">
-                    {isLedger ? <KnowledgeLedger key={locale} session={session} zh={zh} onLocate={open} />
-                      : isOverview ? <DocumentOverview key={locale} title={session.title} session={session} reviewSession={session} zh={zh} onLocate={open} onRead={read} onReview={startOverviewReview} toolsHost={source ? toolsHost : null} pageReading={{ workspace: overview }} />
-                        : <WikiDocument key={locale + chapter.id} section={chapter} session={session} zh={zh} structure={null}
-                          autoReview={autoReview?.sectionId === chapter.id ? autoReview.revision : undefined}
-                          onAutoReviewed={() => setAutoReview(undefined)}
-                          onLocate={open} onReviewEvidence={review} onCurrent={readOverview} persistSourceMarks={false}
-                          toolsHost={source ? toolsHost : null} scrollRef={readingBody} headingTarget={headingTarget} />}
+                    <ProjectMarkdownDocument
+                      session={session}
+                      projectName={session.title}
+                      zh={zh}
+                      scrollRef={readingBody}
+                      onEdit={requireExtension}
+                      onLocate={open}
+                    />
                   </div></div>
                 </main>
               </div>
             </div>
-            {original && source ? <section className="project-source-reader" aria-label={tr("来源对话", "Source conversation")}>
+            {original ? <section className="project-source-reader" aria-label={tr("来源对话", "Source conversation")}>
               <div className="original-reading">
                 <div className="source-reader-content">
                   <header className="source-reader-header">
-                    <ReaderBackButton onClick={() => setFullSource(false)} label={tr("返回文档", "Back to document")} />
-                    <h1>{source.reference.title}</h1>
+                    <ReaderBackButton onClick={() => { setFullSource(false); setOpenConversationId(undefined); }} label={tr("返回文档", "Back to document")} />
+                    <h1>{original.title}</h1>
                   </header>
                   <div className="original-reading-body"><div className="reader-content">
                     <ReaderConversation messages={knowledge.messages.filter(message => message.conversationId === original.id)} zh={zh}
-                      focusMessageId={source.reference.messageId} focusExcerpt={source.options.quote} focusPlacement="evidence" highlightTurn={false} />
+                      focusMessageId={source?.reference.conversationId === original.id ? source.reference.messageId : undefined}
+                      focusExcerpt={source?.reference.conversationId === original.id ? source.options.quote : undefined}
+                      focusPlacement="evidence" highlightTurn={false} />
                   </div></div>
                 </div>
               </div>
-            </section> : source && <WorkspaceSourcePanel key={locale} session={session} reference={source.reference} references={source.options.references} showSourceTitle
-              sectionId={source.options.sectionId} quote={source.options.quote} sourcePassages={source.options.sourcePassages}
-              claim={source.options.claim} tableTarget={source.options.tableTarget} zh={zh} mode="view" onClose={close}
-              onReader={() => setFullSource(true)} onToolsHost={setToolsHost} points={source.options.points} pointIndex={source.options.pointIndex}
+            </section> : source && <MarkdownEvidenceDrawer
+              key={locale}
+              session={session}
+              reference={source.reference}
+              conversationTitle={knowledge.conversations.find(chat => chat.id === source.reference.conversationId)?.title}
+              points={source.options.points}
+              pointIndex={source.options.pointIndex}
+              claim={source.options.claim}
+              zh={zh}
+              readSource={readDemoSource}
               onPoint={index => {
                 const point = source.options.points?.[index];
                 if (point) open(point.reference, { ...source.options, claim: point.claim, quote: point.quote, references: point.references, pointIndex: index });
               }}
-              locationRevision={source.options.locationRevision} onSelect={reference => open(reference, source.options.sourcePassages ? source.options : {
-                ...source.options, claim: undefined, quote: undefined,
-              })} />}
+              onClose={close}
+              onReader={() => setFullSource(true)}
+            />}
           </div>
         </WorkspaceEvidenceContext.Provider>
       </ProjectExampleContext.Provider>}
@@ -399,8 +441,8 @@ function DemoWorkspace() {
     {settings && <Suspense fallback={<div className="demo-action-notice" role="status">{tr("正在打开设置…", "Opening settings…")}</div>}>
       <SettingsPanel key={settings} initialTab={settings} onClose={() => setSettings(undefined)} installUrl={installUrl} />
     </Suspense>}
-    {needsExtension && <div className="demo-action-notice" role="status"><span>{tr("安装扩展后可操作自己的对话。", "Install the extension to work with your own conversations.")}</span>
-      <a href={installUrl} target="_blank" rel="noreferrer">{tr("安装扩展", "Install extension")}</a>
+    {needsExtension && <div className="demo-action-notice" role="status"><span>{tr("安装扩展后可编辑并同步自己的本地工作区与对话。", "Install the extension to edit and sync your own local workspace and chats.")}</span>
+      <a href={installUrl} target="_blank" rel="noreferrer">{tr("下载 v0.2.0", "Get v0.2.0")}</a>
       <button type="button" className="icon-button" onClick={() => setNeedsExtension(false)} aria-label={tr("关闭提示", "Dismiss notice")}>×</button>
     </div>}
   </div>;

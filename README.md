@@ -60,9 +60,9 @@
 
 **[🚀 在线交互体验馆（无需安装 / 无需 API Key）](https://cnzhm666.github.io/SpecLeaf/?lang=zh)** — 直接在浏览器里切换体验三个真实产物：
 
-1. **🧭 产品全景示例**：体验交互式架构图、图上直显坐标的四象限图与取舍演进卡。
-2. **📐 学习刷题示例**：体验双栏极简刷题台、MathML 数学公式、分步推导与闪卡记忆。
-3. **🗂️ 扩展工作台 Demo**：体验文档总览、知识点核对、来源原话抽屉与三模式导出。
+1. **🗂️ v0.2.0 项目工作台（墨匣 LocalNote 示例）**：体验新版连续 Markdown 正文、左侧「正文目录 / 互动网页 / 对话来源」、右侧原话核对抽屉与三模式导出。
+2. **🧭 产品全景交互页（墨匣 LocalNote）**：由同一组 7 段跨平台 AI 讨论编译而成，含交互式系统架构图、图上直显坐标的四象限图、M1 压测柱状图与架构转向对比卡。
+3. **📐 学习刷题工作室（复变函数与积分变换 · 368 题真实题库）**：体验双栏极简刷题台、精准对齐的离线 MathML 数学公式、分步推导、34 张闪卡与 104 处 `[1]` 原话回溯。
 
 <p align="center">
   <img src="docs/images/workbench-preview.png" alt="SpecLeaf 工作台：左侧正文目录与互动网页，中间可追溯 Markdown 文档，右侧原话核对抽屉" width="960">
@@ -98,24 +98,26 @@ flowchart LR
 
 **[⬇️ 下载 v0.2.0 扩展安装包（ZIP）](https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip)** · [查看 v0.2.0 发布说明](https://github.com/CNZHM666/SpecLeaf/releases/tag/v0.2.0)
 
-Chrome 和 Edge 共用同一个 ZIP，手动加载只需 3 步：
+Chrome 和 Edge 共用同一个扩展包。
 
-1. 下载并解压 ZIP 到一个 **长期保留** 的固定文件夹。
-2. 在地址栏打开 `chrome://extensions` 或 `edge://extensions`，启用右上角「开发者模式」。
-3. 点击「加载已解压的扩展程序」，选中直接包含 `manifest.json` 的文件夹。安装后可从扩展菜单固定 **SpecLeaf**。
+### 🤖 推荐：用 Claude Code / Codex 一句话安装
 
-<details>
-<summary>使用 Claude Code / Codex 一句话辅助下载与解压</summary>
-
-将下面这段提示词发给具备终端能力的 AI 助手，再按其返回的路径在浏览器中加载即可。
+> [!TIP]
+> 直接复制下面这段提示词发给 **Claude Code**、**Codex** 或任意具备终端能力的 AI 助手，它会自动完成下载、解压与目录校验，并告诉你浏览器里一步加载的路径：
 
 ```text
-请从以下地址下载 SpecLeaf v0.2.0 的扩展安装包：
-https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip
-解压到一个长期保留的固定文件夹里，确认目录内直接包含 manifest.json，然后告诉我该文件夹的绝对路径并引导我在 Chrome 或 Edge 中加载。
+请帮我安装 SpecLeaf v0.2.0 浏览器扩展：
+1. 下载扩展安装包：https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip
+2. 解压到一个长期保留的固定目录（Windows 推荐 %USERPROFILE%\SpecLeaf-extension，macOS/Linux 推荐 ~/SpecLeaf-extension；如果目录已存在请先备份或清空后覆盖）。
+3. 确认该目录根下直接包含 manifest.json，并检查其中 "version" 为 "0.2.0"；安装完成后可删除临时 zip。
+4. 最后把该目录的绝对路径发给我，并用 3 步引导我在 Chrome（chrome://extensions）或 Edge（edge://extensions）中开启开发者模式并「加载已解压的扩展程序」。
 ```
 
-</details>
+### 手动安装（3 步）
+
+1. 点击上方链接下载 `SpecLeaf-extension-v0.2.0.zip`，解压到一个 **长期保留** 的固定文件夹。
+2. 在地址栏打开 `chrome://extensions` 或 `edge://extensions`，启用右上角「开发者模式」。
+3. 点击「加载已解压的扩展程序」，选中直接包含 `manifest.json` 的文件夹。安装后可从扩展菜单固定 **SpecLeaf**。
 
 **从旧版升级**：建议先在「设置 → 本地数据」导出一次备份，再用新版文件覆盖原安装目录，最后在扩展管理页点击 SpecLeaf 的刷新按钮。
 

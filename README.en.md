@@ -60,9 +60,9 @@
 
 **[🚀 Open the Live Interactive Showcase (No install / No API key)](https://cnzhm666.github.io/SpecLeaf/?lang=en)** — switch between three real interactive demos right in your browser:
 
-1. **🧭 Product Panorama Demo**: clickable architecture graph, on-chart 2D quadrant positioning, and trade-off cards.
-2. **📐 Study Studio Demo**: two-column minimalist quiz studio, balanced MathML formulas, step-by-step reveals, and flashcards.
-3. **🗂️ Extension Workbench Demo**: document overview, knowledge ledger, original-quote drawer, and Brief / Handoff / Audit exports.
+1. **🗂️ v0.2.0 Project Workbench (LocalNote Sample)**: Try the continuous Markdown view, left sidebar (Contents / Interactive Pages / Source Conversations), right-hand original quote drawer, and 3-mode export.
+2. **🧭 Product Panorama (LocalNote)**: Compiled from the same 7 cross-platform AI discussions, featuring a clickable architecture graph, on-canvas 2D quadrant, M1 benchmark chart, and architecture pivots.
+3. **📐 Study Studio (Complex Analysis & Calculus Drills)**: Explore the two-column minimalist drill studio with balanced offline MathML formulas, step-by-step reveals, flashcards, and clickable `[1]` source provenance.
 
 <p align="center">
   <img src="docs/images/workbench-preview.png" alt="SpecLeaf workbench with chapter outline, interactive HTML pages, cited Markdown, and original quote verification drawer" width="960">
@@ -98,24 +98,26 @@ flowchart LR
 
 **[⬇️ Download v0.2.0 Extension (ZIP)](https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip)** · [View v0.2.0 release notes](https://github.com/CNZHM666/SpecLeaf/releases/tag/v0.2.0)
 
-Chrome and Edge share the same ZIP. Manual install takes 3 steps:
+Chrome and Edge share the same extension ZIP.
 
-1. Download and extract the ZIP to a permanent folder.
-2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. Pin **SpecLeaf** from your browser's Extensions menu.
+### 🤖 Recommended: One-Prompt Install with Claude Code / Codex
 
-<details>
-<summary>Download & unpack with Claude Code / Codex</summary>
-
-Paste this prompt into an AI coding agent with terminal access, then load the folder it returns in your browser.
+> [!TIP]
+> Copy and paste this prompt into **Claude Code**, **Codex**, or any AI coding agent with terminal access—it downloads, extracts, verifies `manifest.json`, and gives you the exact path to load in Chrome or Edge:
 
 ```text
-Download the SpecLeaf v0.2.0 extension ZIP from this URL:
-https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip
-Extract it to a permanent folder, verify that the folder directly contains manifest.json, then give me its absolute path and the steps to load it in Chrome or Edge.
+Please install the SpecLeaf v0.2.0 browser extension for me:
+1. Download the extension ZIP from: https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip
+2. Extract it to a permanent folder (use %USERPROFILE%\SpecLeaf-extension on Windows, or ~/SpecLeaf-extension on macOS/Linux; replace cleanly if an older copy exists).
+3. Verify that manifest.json sits directly inside that folder and its "version" is "0.2.0", then delete the temporary ZIP file.
+4. Print the exact absolute folder path and give me 3 concise steps to enable Developer mode and click "Load unpacked" in Chrome (chrome://extensions) or Edge (edge://extensions).
 ```
 
-</details>
+### Manual Install (3 steps)
+
+1. Download `SpecLeaf-extension-v0.2.0.zip` from the link above and extract it to a permanent folder.
+2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. Pin **SpecLeaf** from your browser's Extensions menu.
 
 **Upgrading from an earlier version**: Back up your data in **Settings → Local data**, overwrite the files in your extension folder with the new ZIP contents, and click reload on the Extensions page.
 
