@@ -52,13 +52,56 @@ export class WebChatAdapter implements CaptureAdapter {
     })??null;
   }
   scrollContainer(element:HTMLElement):HTMLElement|Window {
-    for(let parent=element.parentElement;parent;parent=parent.parentElement)if(/auto|scroll/u.test(getComputedStyle(parent).overflowY)&&parent.scrollHeight>parent.clientHeight)return parent;
+    for(let parent=element.parentElement;parent;parent=parent.parentElement)if(/auto|scroll|overlay/u.test(getComputedStyle(parent).overflowY)&&parent.scrollHeight>parent.clientHeight+2)return parent;
     return window;
   }
   stickyHeaderBottom(){return 0;}
   followingAssistant(element:HTMLElement){const rows=this.parseMessages(),index=rows.findIndex(row=>row.element===element);return index>=0&&rows[index+1]?.role==="assistant"?rows[index+1].element:null;}
   private revealRevision=0;
   cancelLocate(){this.revealRevision++;}
+  /** Scroll to the top of a lazy-loaded chat until earlier history stops growing, then restore the user's viewport. */
+  async loadFullHistory({ maxSteps = 30, stepDelayMs = 650, maxDurationMs = 20_000, onStep }: {
+    maxSteps?: number; stepDelayMs?: number; maxDurationMs?: number; onStep?: () => Promise<void> | void;
+  } = {}): Promise<void> {
+    const conversation = this.detectConversation()?.id;
+    const first = this.parseMessages()[0]?.element;
+    if (!conversation || !first) return;
+    const revision = ++this.revealRevision;
+    const container = this.scrollContainer(first);
+    const top = () => container === window ? window.scrollY : (container as HTMLElement).scrollTop;
+    const size = () => container === window ? document.documentElement.scrollHeight : (container as HTMLElement).scrollHeight;
+    const initial = top(), initialSize = size(), deadline = Date.now() + maxDurationMs;
+    let interrupted = false, stalled = 0, steps = 0;
+    const stop = () => { interrupted = true; };
+    const events = ["wheel", "touchstart", "keydown"] as const;
+    events.forEach(event => window.addEventListener(event, stop, { passive: true }));
+    const live = () => !interrupted && this.revealRevision === revision && this.detectConversation()?.id === conversation && !this.isStreaming();
+    try {
+      while (live() && steps < maxSteps && Date.now() < deadline && stalled < 2) {
+        steps++;
+        const beforeSize = size();
+        const beforeRows = this.parseMessages();
+        const beforeCount = beforeRows.length;
+        const beforeHead = beforeRows[0]?.text ?? "";
+        container.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+        if (container !== window) (container as HTMLElement).dispatchEvent(new Event("scroll"));
+        await new Promise(resolve => setTimeout(resolve, stepDelayMs));
+        if (!live()) return;
+        const afterSize = size();
+        const afterRows = this.parseMessages();
+        const grew = afterSize !== beforeSize || afterRows.length !== beforeCount || (afterRows[0]?.text ?? "") !== beforeHead;
+        if (grew) {
+          stalled = 0;
+          await onStep?.();
+        } else {
+          stalled++;
+        }
+      }
+      if (live()) container.scrollTo({ top: initial + Math.max(0, size() - initialSize), behavior: "instant" as ScrollBehavior });
+    } finally {
+      events.forEach(event => window.removeEventListener(event, stop));
+    }
+  }
   /** Long chats load earlier messages only when scrolled to the top. Scroll up in bounded steps until the question
    * appears, the history stops growing, the user scrolls or another request starts; restore the view on failure. */
   async revealMessage(identity:NativeMessageIdentity):Promise<HTMLElement|null> {
@@ -109,13 +152,27 @@ export class WebChatAdapter implements CaptureAdapter {
     const extra = this.platform === "kimi" ? ',.send-button-container.stop,svg[name="Stop"]' : '';
     return [...scope.querySelectorAll('[data-is-streaming="true"],[data-testid="stop-button"],[data-testid="stop-generation-button"],[data-testid="chat_input_stop_button"],button[aria-label="Stop generating"],button[aria-label="停止生成"],button[aria-label="停止回答"],model-response[aria-busy="true"]'+extra)].some(shown);
   }
-  parseMessages(): ParsedChatMessage[] {
+  private messageElements() {
     if (!this.detectConversation()) return [];
     const scope = document.querySelector("main") ?? document.body, selectors = SELECTORS[this.platform];
     const candidates = [...scope.querySelectorAll<HTMLElement>(`${selectors.user},${selectors.assistant}`)].filter(node => shown(node) && !(node.matches(selectors.assistant) && node.parentElement?.closest(selectors.user)));
     // Prefer one containing message over its nested Markdown, in original DOM order.
-    const roots = candidates.filter(node => !candidates.some(other => other !== node && other.contains(node) && other.matches(selectors.user) === node.matches(selectors.user)));
-    const messages=roots.flatMap((element): ParsedChatMessage[] => {
+    const roots = new Set(candidates);
+    return candidates.filter(node => {
+      const user = node.matches(selectors.user);
+      for (let parent = node.parentElement; parent && parent !== scope; parent = parent.parentElement) {
+        if (roots.has(parent) && parent.matches(selectors.user) === user) return false;
+      }
+      return true;
+    });
+  }
+  assistantElements() {
+    const { user } = SELECTORS[this.platform];
+    return this.messageElements().filter(element => !element.matches(user) && !element.querySelector(user));
+  }
+  parseMessages(): ParsedChatMessage[] {
+    const selectors = SELECTORS[this.platform];
+    const messages=this.messageElements().flatMap((element): ParsedChatMessage[] => {
       const role = element.matches(selectors.user) ? "user" : "assistant";
       if (role === "assistant" && element.querySelector(selectors.user)) return [];
       const body = element.querySelector('img,iframe,[data-artifact-content],[data-component-type="interactive"],[data-testid*="genui"],[data-testid*="widget"]') ? element : role === "assistant" && selectors.content ? element.querySelector<HTMLElement>(selectors.content) ?? element : this.platform === "gemini" && role === "user" ? element.querySelector<HTMLElement>(".query-text") ?? element : element;

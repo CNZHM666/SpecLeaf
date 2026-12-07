@@ -1,9 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
+import { afterEach,expect,it,vi } from "vitest";
 import { ProjectWikiNavigation } from "./ProjectWikiNavigation";
 import { projectSession } from "../../test/project-fixture";
-import { useState } from "react";
-import { saveRouteCard } from "../focus-route";
 
 afterEach(()=>{cleanup();localStorage.removeItem("atlas-wiki-categories:project-fixture");});
 it("expands subtopics inside one main chapter and navigates to its real heading",()=>{
@@ -44,16 +42,6 @@ it("uses one stable page number across groups instead of restarting each group",
   expect(screen.getByRole("button", { name: "2 发布条件" })).toBeVisible();
   expect(screen.getByRole("button", { name: "3 用户流程" })).toBeVisible();
   expect(screen.getByRole("button", { name: "3 用户流程" })).toBeVisible();
-});
-
-it("adds a real chapter from the bottom without directory adjustment and keeps failed drafts",async()=>{
- const original=fixture(),create=vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue("created"),read=vi.fn();
- function Harness(){const[session,setSession]=useState(original);return <ProjectWikiNavigation session={session} zh onRead={read} onCreatePage={async(title,body,group)=>{const id=await create(title,body,group);setSession({...session,sections:saveRouteCard(session.sections,{id,title,body,transition:""}).map(item=>item.id===id?{...item,wikiGroup:group,wikiGroupEdited:true}:item)});return id;}}/>;}
- const{container}=render(<Harness/>);expect(container.querySelector(".wiki-create-page")?.previousElementSibling).toHaveClass("wiki-directory-group");
- fireEvent.click(screen.getByRole("button",{name:"新增章节"}));fireEvent.change(screen.getByLabelText("章节标题"),{target:{value:"个人验证记录"}});fireEvent.change(screen.getByLabelText("章节内容（可选）"),{target:{value:"只验证预览，实物测试待完成。"}});
- fireEvent.click(screen.getByRole("button",{name:"创建"}));await screen.findByRole("alert");expect(screen.getByLabelText("章节标题")).toHaveValue("个人验证记录");
- fireEvent.click(screen.getByRole("button",{name:"创建"}));await waitFor(()=>expect(screen.queryByLabelText("章节标题")).toBeNull());expect(create).toHaveBeenLastCalledWith("个人验证记录","只验证预览，实物测试待完成。",expect.anything());expect(read).toHaveBeenCalledWith("created");
- expect(screen.getByRole("button",{name:/个人验证记录/})).toBeVisible();expect(container.querySelector(".wiki-group-toggle")).toBeNull();expect(original.sections).toHaveLength(3);
 });
 it("shows every chapter in saved order without group folding, and keeps original metadata on edit",()=>{
  const session=fixture();session.wikiOrder=["three","one","two"];const edit=vi.fn();

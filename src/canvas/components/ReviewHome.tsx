@@ -1,231 +1,460 @@
-import { DEFAULT_PROJECT_GOAL } from "../../shared/constants";
-import type { WikiWritingMode } from "../../shared/wiki-knowledge";
-import {focusTaskResult} from "../../shared/focus-task-result";
-import {isPendingOrganizationTask} from "./task-sidebar-visibility";
-import {experimentalHomeGoal} from "../../shared/home-experiments";
-import { HomeRecentProjects } from "./HomeRecentProjects";
-import { ArrowRight, ChevronDown, Search, BookOpen, CircleAlert, RotateCw, PanelRight, FileText, GitBranch } from "lucide-react";
-import { relativeDay } from "../relative-day";
-import type { AtlasCanvas, Conversation, ImportJob, OrganizationRun } from "../../shared/types";
-import type { FocusMode, FocusScope, FocusSession } from "../../shared/focus-session";
-import { isCurrentHydrationComplete } from "../../sync/import-state";
-import type { HomeTaskPlan } from "../../ai/home-task";
-import { HomeResultHistory } from "./HomeResultHistory";
-import type { HomeActivity, HomeAnswerResult } from "../../storage/home-results";
-import { HomeTaskWorkspace } from "./HomeTaskWorkspace";
-import { HomeTopicWorkspace } from "./HomeTopicWorkspace";
-import { HistoryWorkbench } from "./HistoryWorkbench";
-import { WorkbenchSyncPanel } from "./WorkbenchSyncPanel";
-import { linkConversationsToProject } from "../../storage/sidecar-links";
-import { usePreferences } from "../preferences";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { groupFocusVersions } from "../focus-versions";
-import { resumeContext } from "../review-presentation";
-import { FocusVersions } from "./FocusVersions";
-import { useStableCallback } from "../hooks/useStableCallback";
-import type { FocusGenerationTask } from "../../storage/focus-generation-tasks";
-import { platformName } from "../../shared/platforms";
+import { Check, ExternalLink, FileText, FolderOpen, Globe, Plus, Search, Sparkles, X } from "lucide-react";
+import type { FocusSession } from "../../shared/focus-session";
+import { LOCAL_WORKSPACE_SIGNAL, type WorkspaceRootStatus } from "../../shared/local-workspace";
+import type { MessageSourceRange, ReaderSearchContext } from "../../shared/message-location";
+import { PROJECT_PAGE_SIGNAL, type ProjectPage } from "../../shared/project-pages";
+import type { Conversation, ConversationMessage, ImportJob } from "../../shared/types";
+import { createLivingProject } from "../../storage/focus-sessions";
+import { countWorkspaceUnsyncedMessages, ensureWorkspacePermission, getWorkspaceRootStatus, pickWorkspaceRoot } from "../../storage/local-workspace";
+import { listProjectPages } from "../../storage/project-pages";
+import { linkConversationsToProject } from "../../storage/sidecar-links";
+import { groupFocusVersions, savedFocusProjects } from "../focus-versions";
+import { groupProjectPageVersions } from "../hooks/useProjectPages";
+import { usePreferences } from "../preferences";
+import { relativeDay } from "../relative-day";
+import { projectIdentity } from "../../shared/project-continuation";
+import { useAgentUpdates } from "../hooks/useAgentUpdates";
+import { AgentExportDialog } from "./AgentExportDialog";
+import { HomeRecentProjects } from "./HomeRecentProjects";
+import { WorkbenchDialog } from "./WorkbenchDialog";
+import { WorkbenchSyncPanel } from "./WorkbenchSyncPanel";
 import "../workbench-home.css";
 
-/** How many rows 继续上次 shows before 查看全部. */
-const CONTINUE_SHOWN = 4;
-const WELCOME_COMPLETED_KEY = "atlas-workbench-welcome-completed";
+interface HomeRecentPage {
+  page: ProjectPage;
+  projectTitle: string;
+}
 
-/** Passive DOM page capture (e.g. deepseek_dom or untagged ChatGPT page capture) should not skip first-run welcome. */
-const isExplicitImport = (conversation: Conversation) =>
-  Boolean(conversation.nativeHistorySourceId) || Boolean(conversation.source && !/_dom$/u.test(conversation.source));
-
-const readWelcomeDismissed = () => {
-  try { return window.localStorage.getItem(WELCOME_COMPLETED_KEY) === "1"; }
-  catch { return false; }
-};
-
-export function ReviewHome({ projectFirst = false, libraryReady = true, onOpenChapter, sessions, projectsReady = true, experimentalActions = false, conversations, organizationRuns = [], focusTasks = [], onContinueTask, onTask, importJob, importSource, selectedIds, onSelectedIds, syncSelectedIds, onSyncSelectedIds, onPrioritize, draft, onDraft, recentReading, onStart, onContinueProject, resumeTask, onSession, onResume, onScan, onHydrate, onZip, onPause, onResumeImport, onConnect, onConfigureAI, onDiscover, onReadConversation, onProjectsChanged, sourcesRequest, historyOpen = false, homeRequest, onHistoryChange, onPreviewAction }: {
-  projectFirst?: boolean;
-  libraryReady?: boolean;
-  /** Changes whenever the conversation list is asked for: the source materials open and come into view. */
-  sourcesRequest?: number;
-  onPreviewAction?: () => void;
-  /** Called after selected conversations joined a project from the source list. */
-  onProjectsChanged?: () => Promise<void> | void;
-  projectsReady?: boolean; experimentalActions?:boolean;
-  canvases: AtlasCanvas[]; sessions: FocusSession[]; conversations: Conversation[];
-  organizationRuns?: OrganizationRun[];
-  historyOpen?: boolean; homeRequest?: number; onHistoryChange: (open: boolean) => void;
-  focusTasks?: FocusGenerationTask[]; onContinueTask?: (task: FocusGenerationTask) => void; onTask?: (id: string) => void;
-  importJob: ImportJob | null; importSource: "web" | "zip";
-  syncSelectedIds?: Set<string>; onSyncSelectedIds?: (ids: Set<string>) => void;
-  selectedIds: Set<string>; onSelectedIds: (ids: Set<string>) => void; onPrioritize: (id: string) => void | Promise<boolean>;
-  draft?: { goal: string; mode: FocusMode; writingMode?: WikiWritingMode }; onDraft?: (draft: { goal: string; mode: FocusMode; writingMode?: WikiWritingMode }) => void;
-  recentReading: Array<{ canvasId: string; cardId: string; messageId?: string; title: string; spaceTitle: string }>;
-  onContinueProject?: (session: FocusSession, goal: string, poolIds: string[]) => void; resumeTask?: FocusGenerationTask;
-  onStart: (goal: string, mode: FocusMode, sourceIds: string[], scope?: FocusScope, poolIds?: string[], options?: { writingMode?: WikiWritingMode; organizationInstruction?: string }) => void; onSession: (id: string) => void; /** Opens one chapter of a saved project, from a search result. */ onOpenChapter?: (sessionId: string, sectionId: string) => void;
-  onResume: (entry: { canvasId: string; cardId: string; messageId?: string }) => void;
-  onSpace: (id: string) => void; onScan: () => void; onHydrate: (ids: string[], force?: boolean) => void | Promise<boolean>;
-  onZip: (file: File) => void; onPause: () => void; onResumeImport?: () => void; onConnect: () => void; onDiscover: () => void;
-  onConfigureAI?: () => void;
-  onReadConversation?: (id: string, message?: import("../../shared/types").ConversationMessage, sourceRange?: import("../../shared/message-location").MessageSourceRange, search?:import("../../shared/message-location").ReaderSearchContext) => void;
+export function ReviewHome({ sessions, conversations, importJob, importSource, selectedIds, sourcesRequest, createProjectRequest, onPreviewAction,
+  onSelectedIds, onReadConversation, onSession, onProjectCreated, onProjectsChanged, onScan, onHydrate, onZip, onPause, onResumeImport, onConnect, onPrioritize }: {
+  sessions: FocusSession[]; conversations: Conversation[]; importJob: ImportJob | null; importSource: "web" | "zip";
+  selectedIds: Set<string>; sourcesRequest?: number; createProjectRequest?: number; onSelectedIds: (ids: Set<string>) => void; onPreviewAction?: () => void;
+  onReadConversation: (id: string, message?: ConversationMessage, range?: MessageSourceRange, search?: ReaderSearchContext) => void;
+  onSession: (id: string) => void; onProjectCreated: (session: FocusSession) => void; onProjectsChanged: () => Promise<void>;
+  onScan: () => void; onHydrate: (ids: string[], force?: boolean) => void | Promise<boolean>; onZip: (file: File) => void;
+  onPause: () => void; onResumeImport: () => void; onConnect: () => void; onPrioritize: (id: string) => void | Promise<boolean>;
 }) {
   const { locale } = usePreferences();
   const zh = locale === "zh-CN";
-  const [task, setTask] = useState<{goal: string; poolIds: string[]; discovery?: boolean; action?: HomeTaskPlan["action"]; localSearch?: boolean; record?: HomeAnswerResult; activity?: HomeActivity; draft?: string; paused?: boolean}>();
-  useEffect(() => { setTask(undefined); }, [homeRequest]);
-  const [allSessions, setAllSessions] = useState(false);
-  const [currentDraft, setCurrentDraft] = useState<{ goal: string; mode: FocusMode; writingMode?: WikiWritingMode }>(() => draft ?? { goal: "", mode: "work", writingMode: "concise" });
-  const localDrafts = useRef(new WeakSet<typeof currentDraft>());
-  useEffect(() => {
-    if (draft && !localDrafts.current.has(draft)) setCurrentDraft(draft);
-  }, [draft]);
-  const [materialActions,setMaterialActions]=useState<HTMLElement|null>(null);
-  const [materialStatus,setMaterialStatus]=useState<HTMLElement|null>(null);
-  const [materialsOpen, setMaterialsOpen] = useState<boolean | null>(null);
-  const goalRef = useRef<HTMLDivElement>(null);
-  const sourcesRef = useRef<HTMLDivElement>(null);
-  const recentProjectsRef = useRef<HTMLDivElement>(null);
-  const continuedRef = useRef<HTMLElement>(null);
-  const [welcomeDismissed, setWelcomeDismissed] = useState(readWelcomeDismissed);
-  const readyConversations = useMemo(() => conversations.filter(isCurrentHydrationComplete), [conversations]);
-  const readyCount = readyConversations.length;
-  const hasWorkProjects = sessions.some(item => item.mode === "work");
-  const hasExplicitReady = useMemo(() => readyConversations.some(isExplicitImport), [readyConversations]);
-  useEffect(() => {
-    if (!projectFirst || (!hasWorkProjects && !hasExplicitReady) || welcomeDismissed) return;
-    setWelcomeDismissed(true);
-    try { window.localStorage.setItem(WELCOME_COMPLETED_KEY, "1"); } catch { /* Storage is optional. */ }
-  }, [projectFirst, hasWorkProjects, hasExplicitReady, welcomeDismissed]);
-  const importFirst = projectFirst
-    ? libraryReady && projectsReady && !hasWorkProjects && (readyCount === 0 || (!welcomeDismissed && !hasExplicitReady))
-    : readyCount === 0;
-  const pendingCount = conversations.length - readyCount;
-  const importJobRunning = Boolean(importJob && ["connecting", "discovering", "syncing", "reconciling", "paused"].includes(importJob.status));
-  const passiveWelcome = importFirst && readyCount > 0 && pendingCount === 0 && !importJobRunning;
-  const latestCapturedTitle = readyConversations[0]?.title?.trim();
-  const enterWorkbenchFromWelcome = () => {
-    setWelcomeDismissed(true);
-    try { window.localStorage.setItem(WELCOME_COMPLETED_KEY, "1"); } catch { /* Storage is optional. */ }
-    if (selectedIds.size === 0 && readyConversations.length > 0) {
-      onSelectedIds(new Set(readyConversations.map(item => item.id)));
-    }
-  };
-  const initiallyOpenMaterials = useRef(conversations.some((source) => selectedIds.has(source.id) && !isCurrentHydrationComplete(source)));
-  const updateDraft = (next: typeof currentDraft) => {
-    localDrafts.current.add(next);
-    setCurrentDraft(next);
-    onDraft?.(next);
-  };
-  const changeGoal = useStableCallback((goal: string) => updateDraft({ ...currentDraft, goal }));
-  const changeWritingMode = useStableCallback((writingMode: WikiWritingMode) => updateDraft({ ...currentDraft, writingMode }));
-  const directOrganize = useStableCallback(({ instruction, writingMode, sourceIds }: { instruction?: string; writingMode: WikiWritingMode; sourceIds: string[] }) => {
-    if (onPreviewAction) { onPreviewAction(); return; }
-    const goalText = instruction?.trim() || DEFAULT_PROJECT_GOAL[locale];
-    onStart(goalText, "work", sourceIds, { kind: "all", sourceConversationIds: sourceIds }, sourceIds, {
-      writingMode,
-      organizationInstruction: instruction?.trim() || undefined,
-    });
-  });
-  const sessionGroups = useMemo(() => groupFocusVersions(sessions), [sessions]);
-  const pendingFocus = projectsReady ? focusTasks.filter(task => task.mode!=="review" && task.status !== "preview" && !focusTaskResult(task,sessions)) : [];
-  const pendingOrganization = organizationRuns.filter(isPendingOrganizationTask);
-  const readingGroups=sessionGroups.filter(group=>group.latest.mode!=="work");
-  const showContinue=Boolean(onContinueTask&&pendingFocus.length||onTask&&pendingOrganization.length||readingGroups.length||recentReading.length);
+  const sources = useRef<HTMLDivElement>(null);
+  const projectName = useRef<HTMLInputElement>(null);
+  const [projectSources, setProjectSources] = useState<string[]>();
+  const [exportSelection, setExportSelection] = useState<Set<string>>();
+  const [exportHint, setExportHint] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceRootStatus>({ state: "unsupported" });
+  const [signalTick, setSignalTick] = useState(0);
+  const [pageCounts, setPageCounts] = useState<Map<string, number>>(() => new Map());
+  const [unsyncedCounts, setUnsyncedCounts] = useState<Map<string, number>>(() => new Map());
+  const [recentPages, setRecentPages] = useState<HomeRecentPage[]>([]);
+  const [globalQuery, setGlobalQuery] = useState("");
+  const saved = useMemo(() => sessions.filter(session => session.status !== "preview"), [sessions]);
+  const projects = useMemo(() => savedFocusProjects(saved), [saved]);
+  const agentUpdates = useAgentUpdates(!onPreviewAction);
+  const readyIds = useMemo(() => new Set(agentUpdates.filter(item => item.draft).map(item => item.id)), [agentUpdates]);
+  const reviewProjects = useMemo(() => projects.filter(project => readyIds.has(projectIdentity(project))), [projects, readyIds]);
+  const olderReading = useMemo(() => groupFocusVersions(saved).filter(group => group.latest.mode !== "work"), [saved]);
 
-  const materialsExpanded = importFirst || (materialsOpen ?? (!projectFirst && initiallyOpenMaterials.current));
-  const showSources = () => { setMaterialsOpen(true); window.requestAnimationFrame(() => sourcesRef.current?.scrollIntoView?.({ behavior: "auto", block: "start" })); };
-  const showRequested = useStableCallback(showSources);
-  useEffect(() => { if (sourcesRequest) showRequested(); }, [sourcesRequest, showRequested]);
-  const requestTask = (goal: string, ids?: string[], action?: HomeTaskPlan["action"], localSearch?: boolean) => {
-    if (onPreviewAction) { onPreviewAction(); return; }
-    if (!experimentalActions && experimentalHomeGoal(goal) && action !== "project" && !localSearch) return;
-    if (!ids && resumeTask && resumeTask.mode!=="review" && resumeTask.sourceIds.every(id => selectedIds.has(id)) && (!resumeTask.goal.trim() || resumeTask.goal.trim() === goal.trim())) {
-      onStart(goal, resumeTask.mode, resumeTask.sourceIds, resumeTask.scope ?? { kind: "all", sourceConversationIds: resumeTask.sourceIds }, [...selectedIds]); return;
+  useEffect(() => {
+    if (onPreviewAction) return;
+    let live = true;
+    void getWorkspaceRootStatus().then(next => { if (live) setWorkspaceStatus(next); }).catch(() => undefined);
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+      if (areaName !== "local") return;
+      if (LOCAL_WORKSPACE_SIGNAL in changes || PROJECT_PAGE_SIGNAL in changes) {
+        setSignalTick(tick => tick + 1);
+        void getWorkspaceRootStatus().then(next => { if (live) setWorkspaceStatus(next); }).catch(() => undefined);
+      }
+    };
+    const storageApi = typeof chrome !== "undefined" ? chrome.storage?.onChanged : undefined;
+    storageApi?.addListener(onChanged);
+    return () => {
+      live = false;
+      storageApi?.removeListener(onChanged);
+    };
+  }, [onPreviewAction]);
+
+  useEffect(() => {
+    if (onPreviewAction || !projects.length) {
+      setPageCounts(new Map());
+      setUnsyncedCounts(new Map());
+      setRecentPages([]);
+      return;
     }
-    setTask({ goal, poolIds: ids ?? [...selectedIds], action, localSearch });
+    let live = true;
+    const isWorkspaceReady = workspaceStatus.state === "ready";
+    void Promise.all(projects.map(async project => {
+      const id = projectIdentity(project);
+      const [pages, unsynced] = await Promise.all([
+        listProjectPages(id).catch(() => [] as ProjectPage[]),
+        isWorkspaceReady ? countWorkspaceUnsyncedMessages(project).catch(() => 0) : Promise.resolve(0),
+      ]);
+      const latestPages = groupProjectPageVersions(pages).map(group => ({
+        page: group.latest,
+        projectTitle: project.title,
+      }));
+      return { id, pageCount: latestPages.length, unsynced, latestPages };
+    })).then(results => {
+      if (!live) return;
+      const nextPages = new Map<string, number>();
+      const nextUnsynced = new Map<string, number>();
+      const allPages: HomeRecentPage[] = [];
+      for (const item of results) {
+        if (item.pageCount > 0) nextPages.set(item.id, item.pageCount);
+        if (item.unsynced > 0) nextUnsynced.set(item.id, item.unsynced);
+        allPages.push(...item.latestPages);
+      }
+      allPages.sort((a, b) => b.page.updatedAt - a.page.updatedAt);
+      setPageCounts(nextPages);
+      setUnsyncedCounts(nextUnsynced);
+      setRecentPages(allPages.slice(0, 6));
+    });
+    return () => { live = false; };
+  }, [onPreviewAction, projects, workspaceStatus.state, signalTick]);
+
+  useEffect(() => { if (sourcesRequest) sources.current?.scrollIntoView?.({ block: "start" }); }, [sourcesRequest]);
+  useEffect(() => {
+    if (!createProjectRequest || onPreviewAction) return;
+    setName("");
+    setError("");
+    setProjectSources([]);
+  }, [createProjectRequest, onPreviewAction]);
+
+  const start = (ids: string[]) => {
+    if (onPreviewAction) { onPreviewAction(); return; }
+    setName(""); setError(""); setProjectSources(ids);
   };
-  const history = historyOpen ? <HomeResultHistory readOnly={Boolean(onPreviewAction)} sessions={sessions} zh={zh} onSession={onSession} onResult={record => { onHistoryChange(false); setTask("answer" in record ? {goal:record.question,poolIds:record.poolIds,action:"answer",record} : {goal:record.question,poolIds:record.poolIds,discovery:record.kind==="discovery",localSearch:record.kind==="search",action:record.kind==="search"?"answer":undefined,activity:record}); }} /> : null;
-  if (task && history) return history;
-  if (!import.meta.env.VITE_ATLAS_STATIC_DEMO && task?.discovery) return <HomeTopicWorkspace readOnly={!experimentalActions} initialActivity={task.activity} onHistory={activity=>{setTask({...task,activity});onHistoryChange(true);}} goal={task.goal} poolIds={task.poolIds} conversations={conversations} zh={zh} onRead={onReadConversation} onConfigureAI={onConfigureAI} onSelectedIds={onSelectedIds} onRequest={requestTask} onBack={goal=>{changeGoal(goal);setTask(undefined);}}/>;
-  if (!import.meta.env.VITE_ATLAS_STATIC_DEMO && task) return <HomeTaskWorkspace readOnly={!experimentalActions&&Boolean(task.record)&&(experimentalHomeGoal(task.record!.topicGoal)||experimentalHomeGoal(task.record!.question))} localSearch={task.localSearch} initialRecord={task.record} initialActivity={task.activity} initialDraft={task.draft} initialPaused={task.paused} onHistory={(record, goal, draft, activity) => { setTask({ ...task, record, activity: activity ?? task.activity, goal: record?.question ?? goal ?? task.goal, draft, paused: !record }); onHistoryChange(true); }} requestedAction={task.action} onRead={onReadConversation} goal={task.goal} poolIds={task.poolIds} conversations={conversations} sessions={sessions} projectsReady={projectsReady} zh={zh} onStart={(goal, mode, ids, scope) => onStart(goal, mode, ids, scope, task.poolIds)} onContinue={onContinueProject} onOpenChapter={onOpenChapter} onHydrate={onHydrate} onConfigureAI={onConfigureAI} onBack={goal => { changeGoal(goal); setTask(undefined); }} />;
-  return <><main className={`review-home${importFirst ? " is-import-first" : ""}`} hidden={historyOpen}><div className="review-home-inner">
-    <div className="review-home-fixed">
-      <header><div className="review-home-title"><h1>{importFirst ? zh ? "让过去的 AI 对话，重新发挥价值" : "Make past AI conversations useful again" : projectFirst ? zh ? "项目工作台" : "Project workbench" : zh ? "今天想找回或继续什么？" : "What would you like to find or continue?"}</h1></div>
-        {!importFirst && projectFirst && !sessions.some(item => item.mode === "work") && projectsReady ? <p className="review-home-subtitle">{zh ? "在 AI 对话旁打开 SpecLeaf 侧栏，即可新建项目。" : "Open the SpecLeaf sidebar next to an AI chat to start a project."}</p> : null}
-        {importFirst ? <p className="review-home-subtitle">{zh ? "把跨对话讨论整理成可核对、可续写的项目章节。先导入历史对话，或在 AI 网页打开侧栏边聊边收。" : "Turn past AI chats into verifiable, resumable project chapters. Import chats below or use the side panel while chatting."}</p> : null}</header>
-      <div ref={goalRef} hidden={importFirst}><HistoryWorkbench projectOnly={projectFirst} writingMode={currentDraft.writingMode ?? "concise"} onWritingMode={changeWritingMode} onDirectOrganize={projectFirst ? directOrganize : undefined} readOnly={Boolean(onPreviewAction)} experimentalActions={experimentalActions} selectedIds={selectedIds} onSelectedIds={onSelectedIds} conversations={conversations} goal={currentDraft.goal} onGoal={changeGoal} onRequest={requestTask} onDiscoverGoal={(goal,poolIds)=>{if(experimentalActions)setTask({goal,poolIds,discovery:true});}} onSources={showSources} onRead={onReadConversation} onHydrate={onHydrate} onDiscover={onDiscover} onConfigureAI={onConfigureAI} /></div>
-    </div>
-    <div className="review-home-content">
-    <div className="review-home-content-inner">
-    <div ref={recentProjectsRef}><HomeRecentProjects sessions={sessions} zh={zh} onOpen={onSession}/></div>
-    <div ref={sourcesRef} className="home-section home-materials">
-      <header><div className="home-materials-heading"><h2>{importFirst ? zh ? "导入你的第一批对话" : "Import your first conversations" : <button type="button" className="home-materials-toggle" aria-expanded={materialsExpanded} aria-controls="home-source-materials" onClick={() => { const opening = !materialsExpanded; setMaterialsOpen(opening);
-        // Collapsing from inside the list would leave the reader below where the section now ends: bring its heading back.
-        if (!opening) window.setTimeout(() => { const box = sourcesRef.current; if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: "start" }); }, 0); }}><span>{onPreviewAction ? (zh ? "来源材料" : "Source materials") : (zh ? "来源材料与同步" : "Source materials and sync")}</span><ChevronDown size={16} aria-hidden="true" /></button>}</h2>
-        {importFirst && pendingCount > 0 ? <p className="home-import-pending">{zh ? `已发现 ${conversations.length} 条对话，同步正文后即可整理为项目章节、随时核对原话并跨 AI 续聊。` : `${conversations.length} conversations found. Sync messages to organize into project chapters, trace quotes, and continue across AIs.`}</p> : !importFirst ? <p className="home-source-inventory">
-          <span>{zh ? `${conversations.length} 条对话` : `${conversations.length} conversations`}</span>
-          {!onPreviewAction && pendingCount > 0 ? <span className="workbench-pending-dot">{zh ? `${pendingCount} 条待同步` : `${pendingCount} pending`}</span> : null}
-          {!materialsExpanded && zh ? <span>{[...new Set(conversations.map(source => platformName(source.platform, "zh-CN")))].join(" / ")}</span> : null}
-        </p> : null}
-      </div>{conversations.length && !passiveWelcome ? <span className="home-materials-actions" ref={setMaterialActions}/> : null}</header>
-      {passiveWelcome ? <div className="home-welcome-captured" role="region" aria-label={zh ? "已捕获的当前网页对话" : "Captured conversations"}>
-        <div className="home-welcome-captured-copy">
-          <strong>{zh ? `已自动捕获当前网页的 ${readyCount} 条对话` : `Captured ${readyCount} conversation${readyCount > 1 ? "s" : ""} from your open AI tab`}</strong>
-          <span>{latestCapturedTitle
-            ? zh ? `包含「${latestCapturedTitle}」${readyCount > 1 ? "等" : ""}，可直接进入工作台整理，或先批量导入更多历史对话。` : `Including "${latestCapturedTitle}". Jump straight into the workbench, or import more history below.`
-            : zh ? "可直接进入工作台整理，或先批量导入更多历史对话。" : "Jump straight into the workbench, or import more history below."}</span>
+  const exportSelected = () => {
+    if (onPreviewAction) { onPreviewAction(); return; }
+    const ids = conversations.filter(source => selectedIds.has(source.id)).map(source => source.id);
+    if (ids.length) { setExportSelection(new Set(ids)); setExportHint(false); return; }
+    setExportHint(true);
+    sources.current?.scrollIntoView?.({ block: "nearest" });
+    const firstSource = sources.current?.querySelector<HTMLElement>('.workbench-sync-item input[type="checkbox"]');
+    (firstSource ?? sources.current?.querySelector<HTMLElement>(".workbench-sync-controls button"))?.focus({ preventScroll: true });
+  };
+  const create = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const project = await createLivingProject(name, "", locale, projectSources);
+      setProjectSources(undefined);
+      onProjectCreated(project);
+    } catch { setError(zh ? "项目创建失败，请重试。" : "Could not create the project. Try again."); }
+    finally { setBusy(false); }
+  };
+  const handleWorkspaceAction = async () => {
+    const next = workspaceStatus.state === "needs_permission"
+      ? await ensureWorkspacePermission().catch(() => workspaceStatus)
+      : await pickWorkspaceRoot().catch(() => workspaceStatus);
+    setWorkspaceStatus(next);
+  };
+  const openPage = (pageId: string) => {
+    const url = `${chrome.runtime?.getURL?.("atlas.html") ?? location.pathname}#${new URLSearchParams({ page: pageId })}`;
+    window.open(url, "_blank", "noopener");
+  };
+
+  const normalizedQuery = globalQuery.trim().toLowerCase();
+  const isFirstVisit = projects.length === 0 && conversations.length === 0;
+  const filteredPages = useMemo(
+    () => normalizedQuery
+      ? recentPages.filter(({ page, projectTitle }) => `${page.title} ${projectTitle}`.toLowerCase().includes(normalizedQuery))
+      : recentPages,
+    [normalizedQuery, recentPages],
+  );
+  const recentDocs = useMemo(
+    () => projects
+      .filter(project => project.sections.some(sec => sec.body?.trim()))
+      .filter(project => !normalizedQuery || project.title.toLowerCase().includes(normalizedQuery))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 4),
+    [normalizedQuery, projects],
+  );
+  const filteredConversations = useMemo(
+    () => normalizedQuery
+      ? conversations.filter(item => `${item.title} ${item.platform}`.toLowerCase().includes(normalizedQuery))
+      : conversations,
+    [conversations, normalizedQuery],
+  );
+  const hasReviewItems = filteredPages.length > 0 || recentDocs.length > 0;
+
+  return (
+    <main className="review-home conversation-library home-minimal">
+      <div className="review-home-inner">
+        <div className="review-home-content">
+          <div className="review-home-content-inner">
+            <header className={`home-workspace-header${isFirstVisit ? " is-first-visit" : ""}`}>
+              {!isFirstVisit ? (
+                <label className="home-global-search">
+                  <Search size={14} aria-hidden="true" />
+                  <span className="sr-only">{zh ? "搜索项目、互动网页或对话" : "Search projects, pages, or chats"}</span>
+                  <input
+                    type="search"
+                    value={globalQuery}
+                    onChange={event => setGlobalQuery(event.target.value)}
+                    placeholder={zh ? "搜索项目、互动网页或对话标题…" : "Search projects, interactive pages, or chats…"}
+                  />
+                  {globalQuery ? (
+                    <button type="button" className="home-global-search-clear" aria-label={zh ? "清空搜索" : "Clear search"} onClick={() => setGlobalQuery("")}>
+                      <X size={13} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </label>
+              ) : null}
+              <div className="home-workspace-actions">
+                {!onPreviewAction && workspaceStatus.state !== "unsupported" ? (
+                  workspaceStatus.state === "unconfigured" ? (
+                    <button type="button" className="home-ws-bind" onClick={() => void handleWorkspaceAction()}>
+                      <FolderOpen size={13} aria-hidden="true" />
+                      <span>{zh ? "绑定默认工作区" : "Bind workspace"}</span>
+                    </button>
+                  ) : (
+                    <div className="home-ws-inline-pill" data-state={workspaceStatus.state} aria-label={zh ? "本地工作区" : "Local workspace"}>
+                      {workspaceStatus.state === "ready" ? (
+                        <>
+                          <i className="home-ws-dot is-ready" aria-hidden="true" />
+                          <span className="home-ws-pill-name" title={workspaceStatus.name}>{workspaceStatus.name}</span>
+                          <button type="button" className="home-ws-pill-btn" onClick={() => void pickWorkspaceRoot().then(setWorkspaceStatus).catch(() => undefined)}>
+                            {zh ? "更换" : "Change"}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <i className="home-ws-dot is-warn" aria-hidden="true" />
+                          <span className="home-ws-pill-name" title={workspaceStatus.name}>{zh ? `${workspaceStatus.name} · 需授权` : `${workspaceStatus.name} · Authorize`}</span>
+                          <button type="button" className="home-ws-pill-btn is-secondary" onClick={() => void handleWorkspaceAction()}>
+                            {zh ? "重新授权" : "Authorize"}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )
+                ) : null}
+                <button type="button" className="library-new-project" onClick={() => start([])}>
+                  <Plus size={14} aria-hidden="true" />
+                  <span>{zh ? "新建项目" : "New project"}</span>
+                </button>
+              </div>
+            </header>
+
+            {isFirstVisit ? (
+              <section className="home-onboarding" aria-labelledby="home-onboarding-title">
+                <h2 id="home-onboarding-title">{zh ? "三步开始整理你的 AI 知识" : "Organize your AI chats in 3 steps"}</h2>
+                <ol className="home-onboarding-steps">
+                  <li className={workspaceStatus.state === "ready" ? "is-done" : undefined}>
+                    <div className="home-onboarding-step-top">
+                      <span className="home-onboarding-num">{workspaceStatus.state === "ready" ? <Check size={12} aria-hidden="true" /> : "01"}</span>
+                      <strong>{zh ? "绑定默认本地工作区" : "Bind local workspace"}</strong>
+                    </div>
+                    <p>{zh ? "选一个本地文件夹，所有项目自动共用，方便本机 Agent 读写。" : "Pick one local folder shared across all projects for your local Agent."}</p>
+                    {!onPreviewAction && workspaceStatus.state !== "unsupported" ? (
+                      workspaceStatus.state === "ready" ? (
+                        <span className="home-onboarding-done-tag">{zh ? `已绑定 · ${workspaceStatus.name}` : `Linked · ${workspaceStatus.name}`}</span>
+                      ) : (
+                        <button type="button" className="home-onboarding-action" onClick={() => void handleWorkspaceAction()}>
+                          <FolderOpen size={13} aria-hidden="true" />
+                          <span>{workspaceStatus.state === "needs_permission" ? (zh ? "重新授权" : "Authorize") : (zh ? "选择文件夹" : "Choose folder")}</span>
+                        </button>
+                      )
+                    ) : null}
+                  </li>
+                  <li>
+                    <div className="home-onboarding-step-top">
+                      <span className="home-onboarding-num">02</span>
+                      <strong>{zh ? "在 AI 网页侧栏关联对话" : "Link chats in the sidebar"}</strong>
+                    </div>
+                    <p>{zh ? "打开 ChatGPT、Gemini、Claude 或 DeepSeek，在右侧 SpecLeaf 侧栏一键新建项目并关联多平台对话。" : "Open ChatGPT, Gemini, Claude, or DeepSeek and create or link a project in one click from the sidebar."}</p>
+                  </li>
+                  <li>
+                    <div className="home-onboarding-step-top">
+                      <span className="home-onboarding-num">03</span>
+                      <strong>{zh ? "交给本机 Agent 生成产出" : "Generate with your Agent"}</strong>
+                    </div>
+                    <p>{zh ? "一键复制指令发给 Codex / Claude Code，生成互动网页与 项目进展.md，之后随时回到这里复习。" : "Copy the prompt to Codex or Claude Code to build interactive pages and living docs, then review them here."}</p>
+                  </li>
+                </ol>
+              </section>
+            ) : null}
+
+            {reviewProjects.length ? (
+              <div className="home-drafts-ribbon" role="region" aria-label={zh ? "待核对的 Agent 草稿" : "Agent drafts ready to review"}>
+                <span className="home-drafts-ribbon-label">
+                  <Sparkles size={13} aria-hidden="true" />
+                  {zh ? `待核对草稿 (${reviewProjects.length})` : `Drafts ready (${reviewProjects.length})`}
+                </span>
+                <div className="home-action-chips">
+                  {reviewProjects.map(project => (
+                    <button type="button" key={project.id} onClick={() => onSession(project.id)}>
+                      <span>{project.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="home-single-col">
+              {hasReviewItems ? (
+                <section className="home-section home-recent-pages" aria-label={zh ? "继续复习" : "Continue reviewing"}>
+                  <header className="home-list-header">
+                    <div className="home-project-list-title">
+                      <h2>{zh ? "继续复习" : "Continue reviewing"}</h2>
+                      <span className="home-list-count">{filteredPages.length + recentDocs.length}</span>
+                    </div>
+                  </header>
+                  <div className="home-pages-grid">
+                    {filteredPages.map(({ page, projectTitle }) => (
+                      <button
+                        key={page.id}
+                        type="button"
+                        className="home-page-card"
+                        onClick={() => openPage(page.id)}
+                        title={`${page.title}.html`}
+                      >
+                        <div className="home-page-card-top">
+                          <span className="home-page-badge" aria-hidden="true">
+                            <Globe size={11} />
+                            HTML
+                          </span>
+                          <ExternalLink size={12} className="home-page-open-icon" aria-hidden="true" />
+                        </div>
+                        <strong className="home-page-card-title">{page.title}</strong>
+                        <div className="home-page-card-meta">
+                          <span>{projectTitle}</span>
+                          <small>{relativeDay(page.updatedAt, zh)}</small>
+                        </div>
+                      </button>
+                    ))}
+                    {recentDocs.map(docProject => (
+                      <button
+                        key={`doc-${docProject.id}`}
+                        type="button"
+                        className="home-page-card is-doc"
+                        onClick={() => onSession(docProject.id)}
+                        title={docProject.title}
+                      >
+                        <div className="home-page-card-top">
+                          <span className="home-page-badge is-doc" aria-hidden="true">
+                            <FileText size={11} />
+                            MD
+                          </span>
+                          <ExternalLink size={12} className="home-page-open-icon" aria-hidden="true" />
+                        </div>
+                        <strong className="home-page-card-title">{docProject.title}</strong>
+                        <div className="home-page-card-meta">
+                          <span>{zh ? "项目进展.md" : "Progress doc"}</span>
+                          <small>{relativeDay(docProject.updatedAt, zh)}</small>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              {projects.length > 0 ? (
+                <HomeRecentProjects
+                  sessions={saved}
+                  zh={zh}
+                  draftIds={readyIds}
+                  pageCounts={pageCounts}
+                  unsyncedCounts={unsyncedCounts}
+                  searchQuery={globalQuery}
+                  onOpen={onSession}
+                  onCreate={() => start([])}
+                />
+              ) : null}
+
+              <section ref={sources} className="home-section home-materials" aria-label={zh ? "对话材料" : "Conversation sources"}>
+                <header className="home-list-header">
+                  <div className="home-project-list-title">
+                    <h2>{zh ? "对话库" : "Conversation library"}</h2>
+                    <span className="home-list-count">{filteredConversations.length}</span>
+                  </div>
+                </header>
+                <div className="home-materials-surface">
+                    {exportHint && !selectedIds.size ? (
+                      <p role="status" className="library-export-hint">
+                        {conversations.length
+                          ? (zh ? "先勾选要导出的对话。选好后即可导出给 Agent。" : "Select the conversations you want to export for an agent.")
+                          : (zh ? "先同步或导入对话，再选中要导出的材料。" : "Sync or import conversations, then select what to export.")}
+                      </p>
+                    ) : null}
+                    <WorkbenchSyncPanel
+                      compact
+                      conversations={filteredConversations}
+                      sessions={saved}
+                      importJob={importJob}
+                      importSource={importSource}
+                      selectedIds={selectedIds}
+                      onSelectedIds={onSelectedIds}
+                      onPrioritize={onPrioritize}
+                      onScan={onScan}
+                      onHydrate={onHydrate}
+                      onZip={onZip}
+                      onPause={onPause}
+                      onResume={onResumeImport}
+                      onConnect={onConnect}
+                      onOpen={onReadConversation}
+                      onOpenProject={onSession}
+                      onUseSources={start}
+                      onExportAgent={exportSelected}
+                      onPreviewAction={onPreviewAction}
+                      onLinkProject={onPreviewAction ? undefined : async (id, ids) => {
+                        await linkConversationsToProject(id, ids);
+                        await onProjectsChanged();
+                      }}
+                    />
+                </div>
+              </section>
+
+              {olderReading.length ? (
+                <section className="home-section home-continue">
+                  <header className="home-list-header">
+                    <div className="home-project-list-title">
+                      <h2>{zh ? "已保存的阅读" : "Saved reading"}</h2>
+                      <span className="home-list-count">{olderReading.length}</span>
+                    </div>
+                  </header>
+                  <div className="home-list">
+                    {olderReading.map(group => (
+                      <button key={group.id} type="button" className="home-list-row" onClick={() => onSession(group.latest.id)}>
+                        {group.latest.title}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          </div>
         </div>
-        <button type="button" className="primary" onClick={enterWorkbenchFromWelcome}>
-          <span>{zh ? "直接进入工作台" : "Open workbench"}</span>
-          <ArrowRight size={15} aria-hidden="true" />
-        </button>
-      </div> : null}
-      {importFirst && conversations.length && !passiveWelcome ? <div className="home-import-meta" ref={setMaterialStatus}/> : null}
-      <div id="home-source-materials" className="workbench-materials"><WorkbenchSyncPanel titleOnly={projectFirst} forceIntroductory={passiveWelcome} onPreviewAction={onPreviewAction} controlsHost={conversations.length && !passiveWelcome ? materialActions : null} statusHost={importFirst && conversations.length && !passiveWelcome ? materialStatus : null} initialImport={importFirst} expanded={materialsExpanded} compact conversations={conversations} importJob={importJob} importSource={importSource} selectedIds={syncSelectedIds ?? selectedIds} onSelectedIds={onSyncSelectedIds ?? onSelectedIds} onUseSources={ids => { onSelectedIds(new Set([...selectedIds, ...ids])); goalRef.current?.scrollIntoView?.({ block: "center" }); }} onPrioritize={onPrioritize} onScan={onScan} onHydrate={onHydrate} onZip={onZip} onPause={onPause} onResume={onResumeImport} onConnect={onConnect} sessions={sessions} onOpen={onReadConversation ? (id, message, sourceRange) => onReadConversation(id, message, sourceRange) : undefined} onOpenProject={onSession} onLinkProject={onPreviewAction ? undefined : async (projectId, ids) => { await linkConversationsToProject(projectId, ids); await onProjectsChanged?.(); }} /></div>
-    </div>
-    {importFirst ? <div className="home-value-path">
-      <p>{zh ? "三步开始使用" : "How it works"}</p>
-      <div className="home-onboarding-steps">
-        <div className="home-onboarding-step">
-          <span className="home-onboarding-badge">01</span>
-          <div className="home-onboarding-icon" aria-hidden="true"><PanelRight size={18} /></div>
-          <strong>{zh ? "边聊边收，或批量导入" : "Capture live or import"}</strong>
-          <small>{zh ? "在 AI 网页点右上角图标开侧栏沉淀，或在上方同步历史对话。" : "Open the side panel next to any AI chat, or sync past history above."}</small>
-        </div>
-        <div className="home-onboarding-step">
-          <span className="home-onboarding-badge">02</span>
-          <div className="home-onboarding-icon" aria-hidden="true"><FileText size={18} /></div>
-          <strong>{zh ? "自动整理为结构化章节" : "Organize into chapters"}</strong>
-          <small>{zh ? "按主题梳理结论、约束与待决问题，可选精简定稿或开发规格。" : "Group decisions, constraints, and open questions in your chosen style."}</small>
-        </div>
-        <div className="home-onboarding-step">
-          <span className="home-onboarding-badge">03</span>
-          <div className="home-onboarding-icon" aria-hidden="true"><GitBranch size={18} /></div>
-          <strong>{zh ? "随时溯源原话并继续聊" : "Trace quotes and continue"}</strong>
-          <small>{zh ? "每句结论一键定位原对话高亮，导出文档后换个 AI 也能无缝续写。" : "Jump to exact source highlights and carry context into your next AI session."}</small>
-        </div>
+
+        {projectSources ? (
+          <WorkbenchDialog title={zh ? "新建项目" : "New project"} closeLabel={zh ? "关闭" : "Close"} className="workbench-form-dialog new-project-dialog" initialFocus={projectName} onClose={() => { if (!busy) setProjectSources(undefined); }}>
+            <form className="workbench-dialog-form" onSubmit={event => { event.preventDefault(); void create(); }}>
+              <div className="workbench-form-body">
+                <label className="workbench-form-field">
+                  <span>{zh ? "项目名称" : "Project name"}</span>
+                  <input ref={projectName} value={name} placeholder={zh ? "输入项目名称" : "Enter a project name"} onChange={event => setName(event.target.value)} required disabled={busy} />
+                </label>
+                {projectSources.length ? <p className="workbench-form-help">{zh ? `创建后将加入 ${projectSources.length} 条对话` : `Adds ${projectSources.length} conversations to the new project`}</p> : null}
+                {error ? <p className="workbench-form-error" role="alert">{error}</p> : null}
+              </div>
+              <footer className="workbench-form-footer">
+                <button type="button" disabled={busy} onClick={() => setProjectSources(undefined)}>{zh ? "取消" : "Cancel"}</button>
+                <button type="submit" className="primary" disabled={!name.trim() || busy}>{busy ? (zh ? "正在创建…" : "Creating…") : (zh ? "创建项目" : "Create project")}</button>
+              </footer>
+            </form>
+          </WorkbenchDialog>
+        ) : null}
+
+        {exportSelection ? (
+          <AgentExportDialog conversations={conversations} selectedIds={exportSelection} projects={projects} zh={zh} onProjectsChanged={onProjectsChanged}
+            onOpenProject={id => { setExportSelection(undefined); onSession(id); }} onClose={() => setExportSelection(undefined)} />
+        ) : null}
       </div>
-    </div> : null}
-    {showContinue ? (() => {
-      // One list, unfinished work first: each row names what it is, where it stands, and when it was last touched.
-      const rows = [
-        ...(onContinueTask ? pendingFocus.map(task => { const failed = task.status === "failed"; return <div key={`task:${task.id}`} className="home-list-item"><button type="button" className="home-list-row is-task" onClick={() => onContinueTask(task)}>{failed ? <CircleAlert size={16} aria-hidden="true" /> : <RotateCw size={16} aria-hidden="true" />}<strong title={task.goal}>{task.goal || (zh ? "未完成整理" : "Unfinished organization")}</strong><span className="home-list-meta"><small className={`home-list-state ${failed ? "is-failed" : "is-pending"}`}>{task.needsConfirmation ? zh ? "需确认需求与来源" : "Confirm goal and sources" : failed ? zh ? "生成失败" : "Generation failed" : zh ? "生成未完成" : "Generation unfinished"}{task.progress ? ` · ${task.progress.processedSegments}/${task.progress.totalSegments}` : ""}</small><small className="home-list-action">{task.needsConfirmation ? zh ? "继续" : "Continue" : zh ? "继续生成" : "Continue generation"}</small></span></button></div>; }) : []),
-        ...(onTask ? pendingOrganization.map(run => { const failed = run.status === "failed"; return <div key={`run:${run.id}`} className="home-list-item"><button type="button" className="home-list-row is-task" onClick={() => onTask(run.id)}>{failed ? <CircleAlert size={16} aria-hidden="true" /> : <RotateCw size={16} aria-hidden="true" />}<strong title={run.title}>{run.title}</strong><span className="home-list-meta"><small className={`home-list-state ${failed ? "is-failed" : "is-pending"}`}>{run.status === "waiting_review" ? zh ? "待确认预览" : "Preview ready" : failed ? zh ? "生成失败" : "Generation failed" : zh ? "生成未完成" : "Generation unfinished"}</small><small className="home-list-action">{zh ? "继续" : "Continue"}</small></span></button></div>; }) : []),
-        ...readingGroups.map((group) => {
-          const session = group.latest, resume = resumeContext(session), updated = Math.max(...group.versions.map(item => item.updatedAt));
-          const lastChapter = session.status !== "preview" ? resume.section?.title : undefined, total = session.sections.length, done = session.completedSectionIds.length;
-          return <div key={group.id} className={`home-list-item${group.versions.length > 1 ? " has-history" : ""}`}>
-            <button type="button" className="home-list-row" onClick={() => onSession(session.id)}>{session.mode === "answer" ? <Search size={16} aria-hidden="true" /> : <BookOpen size={16} aria-hidden="true" />}<strong title={session.title}>{session.title}</strong>
-              <span className="home-list-meta">{lastChapter ? <small className="home-list-place" title={`${zh ? "上次读到：" : "Last chapter: "}${lastChapter}`}>{lastChapter}</small> : null}{session.status === "preview" ? <small className="home-list-state is-pending">{zh ? "待确认" : "Preview ready"}</small> : total ? <small className="home-list-progress" title={zh ? `已读 ${done}/${total} 章` : `${done} of ${total} chapters read`}><i aria-hidden="true"><span style={{ width: `${Math.round(done / total * 100)}%` }} /></i>{done}/{total}</small> : null}<small className="home-list-time" title={new Date(updated).toLocaleString(zh ? "zh-CN" : "en")}>{relativeDay(updated, zh)}</small></span></button>
-            <FocusVersions compact group={group} zh={zh} onOpen={onSession} />
-          </div>;
-        }),
-        ...recentReading.slice(0, 3).map((entry) => <div key={`card:${entry.canvasId}:${entry.cardId}`} className="home-list-item"><button type="button" className="home-list-row" onClick={() => onResume(entry)}><BookOpen size={16} aria-hidden="true" /><strong title={entry.title}>{entry.title}</strong><span className="home-list-meta"><small className="home-list-place">{entry.spaceTitle}</small></span></button></div>),
-      ];
-      return <section ref={continuedRef} className="home-section home-continue">
-        <header className="home-list-header"><h2>{zh ? "继续上次" : "Continue where you left off"}</h2><span className="home-list-count">{rows.length}</span>
-          {rows.length > CONTINUE_SHOWN ? <button type="button" className="home-list-toggle" onClick={() => setAllSessions(!allSessions)}>{allSessions ? zh ? "收起" : "Show less" : zh ? `查看全部 ${rows.length} 条` : `View all ${rows.length}`}</button> : null}</header>
-        <div className={`home-list${allSessions ? " is-all" : ""}`}>{allSessions ? rows : rows.slice(0, CONTINUE_SHOWN)}</div>
-      </section>;
-    })() : null}
-    </div>
-    </div>
-  </div></main>{history}</>;
+    </main>
+  );
 }

@@ -10,13 +10,13 @@ export class PageCapture {
   private active = true;
   private fingerprint = "";
   private revision = 0;
-  constructor(private read: () => Promise<ConversationCapture | null>, private save: (capture: ConversationCapture) => Promise<CaptureCommandResponse>) {}
+  constructor(private read: () => Promise<ConversationCapture | null>, private save: (capture: ConversationCapture, manual: boolean) => Promise<CaptureCommandResponse>) {}
   schedule(delay = 650) {
     if (!this.active) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => { void this.capture().catch(() => undefined); }, delay);
   }
-  async capture(force = false): Promise<CaptureCommandResponse> {
+  async capture(force = false, manual = force): Promise<CaptureCommandResponse> {
     if (!this.active) return { ok: false, error: "Capture paused" };
     if (this.flight) {
       this.rerun = true;
@@ -24,7 +24,7 @@ export class PageCapture {
       // An automatic no-op has no persistence receipt. Explicit sync must read
       // the current conversation and receive its own acknowledgement.
       try{await this.flight;}catch{/* Explicit sync retries a failed automatic read. */}
-      return this.capture(true);
+      return this.capture(true, manual);
     }
     const revision = this.revision;
     this.flight = (async () => {
@@ -33,7 +33,7 @@ export class PageCapture {
       if (!capture?.messages.length) return { ok: false, error: "No completed conversation messages are available" };
       const fingerprint = captureFingerprint(capture);
       if (!force && fingerprint === this.fingerprint) return { ok: true };
-      const response = await this.save(capture);
+      const response = await this.save(capture, manual);
       if (response.ok && this.active && revision === this.revision) this.fingerprint = fingerprint;
       return response;
     })();

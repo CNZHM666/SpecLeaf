@@ -5,6 +5,10 @@ import type { WikiClaimSource } from "../shared/wiki-chapter-status";
 
 /** One checkable point: a claim in the prose and only the originals that support it. */
 export interface EvidencePoint { key: string; claimId?: string; claim: string; quote?: string; source: WikiClaimSource; label?: string; reference: FocusEvidence; references: FocusEvidence[]; placed: boolean;
+  tableTarget?: string;
+  citationLabel?: string;
+  /** Identifies the prose block containing this citation so sibling citations on the same sentence can switch together. */
+  blockGroup?: string;
   /** Named items in the bound Wiki sentence, even when the saved conclusion paraphrases the list. */
   listedItems?: string[];
   /** Stable source bindings survive read-time changes to the wording. */

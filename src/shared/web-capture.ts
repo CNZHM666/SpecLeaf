@@ -1,7 +1,7 @@
 export const WEB_CAPTURE_KEY = "atlas-web-capture-platforms";
 export const WEB_CAPTURE_PLATFORMS = [
   { id: "claude", name: "Claude", origin: "https://claude.ai", pattern: "https://claude.ai/*", path: /^\/chat\/([\w-]+)\/?$/u },
-  { id: "gemini", name: "Gemini", origin: "https://gemini.google.com", pattern: "https://gemini.google.com/*", path: /^\/app\/([\w-]+)\/?$/u },
+  { id: "gemini", name: "Gemini", origin: "https://gemini.google.com", pattern: "https://gemini.google.com/*", path: /^\/(?:u\/\d+\/)?app\/([\w-]+)\/?$/u },
   { id: "deepseek", name: "DeepSeek", origin: "https://chat.deepseek.com", pattern: "https://chat.deepseek.com/*", path: /^\/(?:a\/chat\/s|chat)\/([\w-]+)\/?$/u },
   { id: "doubao", name: "豆包", origin: "https://www.doubao.com", pattern: "https://www.doubao.com/*", path: /^\/chat\/(\d+)\/?$/u },
   { id: "kimi", name: "Kimi", origin: "https://www.kimi.com", pattern: "https://www.kimi.com/*", path: /^\/chat\/([\w-]+)\/?$/u },
@@ -29,7 +29,9 @@ export function webConversation(url: string) {
   if (!nativeId || /^(new|new-chat|new-thread|login|share)$/iu.test(nativeId)) return undefined;
   // Regional Qwen and international Qwen use independent accounts/ID spaces.
   const prefix = site.id === "qwen" && site.origin !== "https://chat.qwen.ai" ? "qwen:cn" : site.id;
-  return { site, id: `${prefix}:${nativeId}`, url: `${site.origin}${address.pathname}${site.id === "kimi" ? "?chat_enter_method=history" : ""}` };
+  const slot = site.id === "gemini" ? address.searchParams.get("authuser") : null;
+  const query = site.id === "kimi" ? "?chat_enter_method=history" : slot && /^\d+$/u.test(slot) ? `?authuser=${slot}` : "";
+  return { site, id: `${prefix}:${nativeId}`, url: `${site.origin}${address.pathname}${query}` };
 }
 export function webCapturePlatform(value: unknown) { return WEB_CAPTURE_PLATFORMS.find(item => item.id === value); }
 export function enabledWebCapturePlatforms(value: unknown): WebCapturePlatform[] {

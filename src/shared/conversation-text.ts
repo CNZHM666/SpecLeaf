@@ -87,22 +87,94 @@ function unescapedPaste(value: string): string {
   return value.replace(/\\\r?\n/gu, "\n").replace(/\\$/gmu, "").replace(/\\([\\`*_{}[\]()#+\-.!>|~<])/gu, "$1");
 }
 
-/** Layout markup some ChatGPT exports keep in a reply: <box>, <row> and <text …> wrappers, and <Entity … value="…"/>
- * for a named thing. The words stay, the markup goes, and lines indented only by the wrappers lose the indent that
- * would show them as a code block. Fenced and inline code are left as they are; citations are removed elsewhere. */
-const LAYOUT_TAG = /(?:<|&lt;)\/?(?:box|row|col|column|stack|text|card)\b[^<>\n]*?\/?(?:>|&gt;)/giu;
+/** Layout and Study-Mode DIL widget markup some ChatGPT exports keep in a reply: <box>, <row>, <text>, <title>,
+ * <list-item>, <radio>, <button>, {@body ...}, {#if ...}, {#each ...}, and <Entity … value="…"/>. The readable prose
+ * stays, the markup goes, and lines indented only by the wrappers lose the indent that would show them as a code block.
+ * Fenced and inline code are left as they are; citations are removed elsewhere. */
+const LAYOUT_TAG = /(?:<|&lt;)\/?(?:box|row|col|column|stack|text|card|grid|grid-item|list|radio-group|caption|badge)\b[^<>\n]*?\/?(?:>|&gt;)/giu;
+const DIL_DROP_SELF = /(?:<|&lt;)(?:input|textarea|icon|spacer|asyncimage|checkbox|memorycite|filecite|cite|math)\b[^<>\n]*?\/(?:>|&gt;)/giu;
+const DIL_BUTTON = /(?:<|&lt;)button\b[^<>\n]*?(?:>|&gt;)[^<\n]*?(?:<|&lt;)\/button(?:>|&gt;)/giu;
+const DIL_DIVIDER = /(?:<|&lt;)divider\b[^<>\n]*?\/?(?:>|&gt;)/giu;
+const DIL_TITLE = /(?:<|&lt;)title\b[^<>\n]*?(?:>|&gt;)([^<\n]*?)(?:<|&lt;)\/title(?:>|&gt;)/giu;
+const DIL_LIST_OPEN = /(?:<|&lt;)list-item\b[^<>\n]*?(?:>|&gt;)/giu;
+const DIL_LIST_CLOSE = /(?:<|&lt;)\/list-item(?:>|&gt;)/giu;
+const DIL_RADIO = /(?:<|&lt;)radio\b[^<>\n]*?(?:>|&gt;)([^<\n]*?)(?:<|&lt;)\/radio(?:>|&gt;)/giu;
+const DIL_DIRECTIVE_LINE = /^\s*\{(?:@body\b|#if\b|:else\b|\/if\b|#each\b|\/each\b)[\s\S]*$/u;
 const ENTITY_TAG = /(?:<|&lt;)Entity\b[^<>\n]*?\bvalue\s*=\s*(?:"([^"]*)"|'([^']*)'|&quot;(.*?)&quot;)[^<>\n]*?\/?(?:>|&gt;)/gu;
+
+function stripBalancedDilBlocks(value: string): string {
+  // Remove {#each ...}...{/each} dynamic interactive loops, <svg>...</svg>, and <learningviz>...</learningviz> outside fenced code.
+  const segments = value.split(/(^|\n)(```[\s\S]*?(?:\n```|$))/gu);
+  return segments.map(segment => {
+    if (/^\s*```/u.test(segment)) return segment;
+    let out = segment
+      .replace(/\{#each\b[^}]*\}[\s\S]*?\{\/each\}/gu, "")
+      .replace(/<svg\b[\s\S]*?<\/svg>/giu, "")
+      .replace(/<learningviz\b[\s\S]*?<\/learningviz>/giu, "");
+    // Strip multi-line {@body ...} blocks by brace matching
+    let idx = 0;
+    let rebuilt = "";
+    while (idx < out.length) {
+      const start = out.indexOf("{@body", idx);
+      if (start < 0) { rebuilt += out.slice(idx); break; }
+      rebuilt += out.slice(idx, start);
+      let depth = 0, pos = start, quoted = "";
+      while (pos < out.length) {
+        const ch = out[pos];
+        if (quoted) {
+          if (ch === "\\" && pos + 1 < out.length) { pos += 2; continue; }
+          if (ch === quoted) quoted = "";
+        } else if (ch === '"' || ch === "'" || ch === "`") {
+          quoted = ch;
+        } else if (ch === "{") {
+          depth++;
+        } else if (ch === "}") {
+          depth--;
+          if (depth === 0) { pos++; break; }
+        }
+        pos++;
+      }
+      idx = pos;
+    }
+    out = rebuilt;
+    return out;
+  }).join("");
+}
+
 export function readablePlatformMarkup(value: string): string {
-  if (!/(?:<|&lt;)(?:\/?(?:box|row|col|column|stack|text|card)\b|Entity\b)/iu.test(value)) return value;
-  const wrapped = new RegExp(LAYOUT_TAG.source, "iu").test(value);
+  if (!/(?:<|&lt;)(?:\/?(?:box|row|col|column|stack|text|card|grid|grid-item|list|list-item|title|divider|button|input|textarea|radio|radio-group|checkbox|badge|caption|svg|learningviz|asyncimage|icon|spacer|memorycite|filecite)\b|Entity\b)|\{(?:@body|#if|#each|:else|\/if|\/each)\b/iu.test(value)) {
+    return value;
+  }
+  const withoutBlocks = stripBalancedDilBlocks(value);
+  const wrapped = /(?:<|&lt;)\/?(?:box|row|col|column|stack|text|card|grid|list)\b/iu.test(value);
   let fenced = false;
-  return value.split("\n").map(line => {
+  return withoutBlocks.split("\n").map(line => {
     if (/^\s*(?:`{3,}|~{3,})/u.test(line)) { fenced = !fenced; return line; }
     if (fenced) return line;
+    if (DIL_DIRECTIVE_LINE.test(line)) return "";
     // Inline code spans (odd pieces between backticks) keep their text.
-    const cleaned = line.split(/(`[^`]*`)/u).map((piece, index) => index % 2 ? piece : piece.replace(ENTITY_TAG, (_raw: string, a?: string, b?: string, c?: string) => a ?? b ?? c ?? "").replace(LAYOUT_TAG, "")).join("");
-    return wrapped ? cleaned.replace(/^[ \t]{4,}/u, "") : cleaned;
-  }).join("\n").replace(/\n{3,}/gu, "\n\n");
+    const cleaned = line.split(/(`[^`]*`)/u).map((piece, index) => index % 2 ? piece : piece
+      .replace(ENTITY_TAG, (_raw: string, a?: string, b?: string, c?: string) => a ?? b ?? c ?? "")
+      .replace(DIL_TITLE, (_raw: string, titleText: string) => {
+        const t = titleText.trim();
+        return !t || /^\{[\s\S]*\}$/u.test(t) ? "" : `### ${t}`;
+      })
+      .replace(DIL_RADIO, (_raw: string, optText: string) => {
+        const t = optText.trim();
+        return !t || /\{[^}]+\}/u.test(t) ? "" : `- ${t}`;
+      })
+      .replace(DIL_LIST_OPEN, "- ")
+      .replace(DIL_LIST_CLOSE, "")
+      .replace(DIL_DIVIDER, "\n---\n")
+      .replace(DIL_BUTTON, "")
+      .replace(DIL_DROP_SELF, "")
+      .replace(LAYOUT_TAG, "")
+    ).join("");
+    const stripped = wrapped ? cleaned.replace(/^[ \t]{1,}/u, "") : cleaned;
+    // Drop residual reactive template lines like "{ans[i]===q.c ? ...}"
+    if (/^\s*\{[^}\n]*(?:===|!==|=>|\?.*:|\.\w+\()[^}\n]*\}\s*$/u.test(stripped)) return "";
+    return stripped;
+  }).join("\n").replace(/\n{3,}/gu, "\n\n").trim();
 }
 
 /** Render exported platform links without a DOM dependency or executable HTML. */

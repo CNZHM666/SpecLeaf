@@ -40,4 +40,22 @@ describe("ChatGPT history normalization", () => {
     await expect(adapter.fetchConversation("rate-limited")).rejects.toMatchObject({ retryable: true, category: "rate_limit", retryAfterMs: 2000 });
     await expect(adapter.fetchConversation("network-dropped")).rejects.toMatchObject({ retryable: true, category: "network" } satisfies Partial<ChatGPTSyncError>);
   });
+
+  it("returns the current transcript without awaiting attachment requests in text-first mode", async () => {
+    const snapshot = {
+      id: "text-first", current_node: "question",
+      mapping: { question: { id: "question", message: {
+        id: "question", author: { role: "user" },
+        content: { parts: ["Read this.", { content_type: "image_asset_pointer", asset_pointer: "sediment://file_demo" }] },
+      } } },
+    };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ accessToken: "test" })))
+      .mockResolvedValueOnce(new Response(JSON.stringify(snapshot)));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await new ChatGPTSyncAdapter().getConversation("text-first", true);
+    expect(result.messages[0].content).toContain("Read this.");
+    expect(result.messages[0].content).toContain("atlas-image:");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

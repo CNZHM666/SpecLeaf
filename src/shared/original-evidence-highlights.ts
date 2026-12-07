@@ -142,21 +142,27 @@ export function originalEvidenceClaims(session:FocusSession,ref:FocusEvidence,me
   return [...claims,...records.map(item=>({...item,text:"text" in item?item.text:item.title}))].filter(item=>item.evidenceIds.some(id=>ids.has(id)));
 }
 
-export function originalEvidenceHighlights(session:FocusSession,ref:FocusEvidence,message:ConversationMessage,explicit?:string,scope?:HighlightScope & { allowStale?: boolean }):EvidenceHighlight[]{
+export function originalEvidenceHighlights(session:FocusSession,ref:FocusEvidence,message:ConversationMessage,explicit?:string,scope?:HighlightScope & { allowStale?: boolean; visibleStart?: number }):EvidenceHighlight[]{
   const identities=[message.id,message.platformMessageId];
   const expected=ref.sourceSignature??(!ref.sourceVersionId||ref.sourceVersionId===session.sourceVersionIds?.[ref.conversationId]?session.sourceSignatures?.[ref.conversationId]?.[ref.messageId]:undefined);
   if(ref.conversationId!==message.conversationId||!identities.includes(ref.messageId)||!scope?.allowStale&&expected&&expected!==sourceMessageSignature(message.content))return [];
   if(scope?.sectionId){const section=session.sections.find(item=>item.id===scope.sectionId);if(!section||!chapterEvidence(session,section).some(item=>evidenceSnapshotKey(session,item)===evidenceSnapshotKey(session,ref)&&identities.includes(item.messageId)))return [];}
   const claims=originalEvidenceClaims(session,ref,message,scope);
   const anchors=explicit!==undefined?[{quote:explicit,claimIndex:claims.findIndex(item=>item.quote===explicit)}]:claims.map((item,claimIndex)=>({quote:item.quote,claimIndex}));
+  const visibleStart = scope?.visibleStart ?? 0;
+  const visible = message.content.slice(visibleStart);
+  const locate = (quote: string) => evidenceQuoteRange(visible, quote, ref.excerpt);
   const result:EvidenceHighlight[]=[];
-  for(const anchor of anchors){const range=evidenceQuoteRange(message.content,anchor.quote,ref.excerpt);if(!range)continue;
-    if(sourceQuoteText(anchor.quote).length<12){const context=sentenceContext(message.content,range);if(context.start<range.start)result.push({start:context.start,end:range.start,kind:"context",claimIndex:anchor.claimIndex});if(context.end>range.end)result.push({start:range.end,end:context.end,kind:"context",claimIndex:anchor.claimIndex});}
+  for(const anchor of anchors){const range=locate(anchor.quote);if(!range)continue;
+    if(sourceQuoteText(anchor.quote).length<12){const context=sentenceContext(visible,range);if(context.start<range.start)result.push({start:context.start,end:range.start,kind:"context",claimIndex:anchor.claimIndex});if(context.end>range.end)result.push({start:range.end,end:context.end,kind:"context",claimIndex:anchor.claimIndex});}
     result.push({...range,kind:"quote",claimIndex:anchor.claimIndex});
   }
-  if(explicit!==undefined||claims.length)return result;
   // Lexical suggestions remain available only as unverified reading hints.
-  return originalEvidenceHighlightTexts(session,ref,message,undefined,scope).flatMap(text=>{const range=evidenceQuoteRange(message.content,text,ref.excerpt);return range?[{...range,kind:"related" as const}]:[];});
+  if (explicit === undefined && !claims.length) for (const text of originalEvidenceHighlightTexts(session,ref,message,undefined,scope)) {
+    const range = locate(text);
+    if (range) result.push({ ...range, kind: "related" });
+  }
+  return visibleStart ? result.map(mark => ({ ...mark, start: mark.start + visibleStart, end: mark.end + visibleStart })) : result;
 }
 
 export function evidenceRoleWarnings(claim:EvidenceClaim,messages:ConversationMessage[],refs:FocusEvidence[],accepted=false):Array<"assistant-decision"|"pasted-ai"|"unproven-completion">{

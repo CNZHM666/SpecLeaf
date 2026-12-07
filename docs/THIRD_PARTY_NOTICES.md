@@ -1,4 +1,4 @@
-# ChatAtlas third-party notices
+# SpecLeaf third-party notices
 
 Generated from the locked runtime dependency tree and selected bundled assets using `npm run notices`. Development tools are not bundled as runtime dependencies. Each component retains its own copyright and license. Full distributed license texts are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). This inventory is not a claim that every installed module is shipped in every bundle.
 

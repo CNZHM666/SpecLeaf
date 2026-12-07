@@ -18,8 +18,8 @@ export default defineConfig({
     // shared CI runner; 5 s failed a different one on different runs. A hang still fails, at 15 s.
     testTimeout: 15_000,
     projects: [
-      { extends: true, test: { name: "unit", environment: "node", include: ["src/**/*.test.ts"], exclude: [...DOM_TESTS, ...SLOW_TESTS] } },
-      { extends: true, test: { name: "dom", environment: "jsdom", include: DOM_TESTS, exclude: SLOW_TESTS } },
+      { extends: true, test: { name: "unit", environment: "node", include: ["src/**/*.test.ts", "scripts/md-audit.test.mjs"], exclude: [...DOM_TESTS, ...SLOW_TESTS] } },
+      { extends: true, test: { name: "dom", environment: "jsdom", include: [...DOM_TESTS, "scripts/review-templates.test.mjs"], exclude: SLOW_TESTS } },
     ],
   },
 });

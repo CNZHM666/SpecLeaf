@@ -17,6 +17,29 @@ afterEach(()=>{cleanup();vi.clearAllMocks();vi.restoreAllMocks();vi.unstubAllGlo
 const markedRanges=(marks:Map<string,Set<Range>>)=>[...(marks.get("atlas-original-proof")??[]),...(marks.get("atlas-original-similar")??[])];
 const original:ConversationMessage = {id:"message",conversationId:"source",role:"user",content:"首版支持预览。后续再考虑实物控制。",messageIndex:2,createdAt:1_700_000_000_000,updatedAt:1_800_000_000_000,contentHash:"",preview:""};
 
+it("hides both Gemini speaker headings and highlights the question in the visible original", async () => {
+  const session = projectSession(), conversationId = "gemini:old";
+  const prefix = "其实我以后可以在侧边栏加一点图集，我感觉也蛮好玩的";
+  const question = `${prefix}，这样在跨对话整理项目资料时会更方便。`, reply = "可以先准备一份测试计划。";
+  const reference = { ...session.evidence[0], conversationId, excerpt: question, sourceSignature: undefined };
+  session.evidence = [reference];
+  const messages: ConversationMessage[] = [
+    { ...original, conversationId, content: `###### **你说** ${prefix}…\n\n${question}` },
+    { ...original, id: "reply", conversationId, role: "assistant", messageIndex: 3, content: `###### Gemini 说\n\n${reply}` },
+  ];
+  vi.mocked(readSessionSource).mockResolvedValue(messages);
+  const marks = new Map<string, Set<Range>>();
+  vi.stubGlobal("CSS", { ...globalThis.CSS, highlights: marks });
+  vi.stubGlobal("Highlight", class extends Set<Range> { constructor(...ranges: Range[]) { super(ranges); } });
+  const { container } = render(<WorkspaceSourcePanel session={session} reference={reference} quote={question}
+    claim={question} zh onSelect={vi.fn()} onClose={vi.fn()}/>);
+  const turn = container.querySelector(".workspace-source-body") as HTMLElement;
+  expect(await within(turn).findByText(reply)).toBeVisible();
+  expect(within(turn).getAllByText(question, { exact: true })).toHaveLength(1);
+  expect(within(turn).queryByText(/你说|Gemini 说/u)).not.toBeInTheDocument();
+  await waitFor(() => expect([...(marks.get("atlas-original-proof") ?? [])].map(range => range.toString())).toEqual([question]));
+});
+
 it("anchors on the exact original table and leaves nearby prose and similar tables unmarked",async()=>{
  const session=projectSession(),excerpt="以下对比候选消息的排序。";
  const table="| 候选消息 | 排名 |\n| --- | ---: |\n| 矩阵问题 | 3 |";

@@ -11,7 +11,7 @@ export function respondAsync(sendResponse: (response: unknown) => void, operatio
     try { void chrome.runtime.getPlatformInfo?.().catch(() => undefined); } catch { /* Extension context was invalidated. */ }
   }, 20_000);
   const deadline = setTimeout(() => finish({ ok: false, code: "RESPONSE_TIMEOUT", error: "操作等待超时，已保存的内容保留。请核对当前对话后重试。" }), timeoutMs);
-  const fail = (error: unknown) => finish({ ok: false, error: error instanceof Error ? error.message : "ChatAtlas 操作未完成，请重试。" });
+  const fail = (error: unknown) => finish({ ok: false, error: error instanceof Error ? error.message : "SpecLeaf 操作未完成，请重试。" });
   // Start immediately so queued commands capture the cancellation revision at receipt.
   try { void Promise.resolve(operation()).then(finish, fail); } catch (error) { fail(error); }
   return true;

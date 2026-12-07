@@ -1,4 +1,4 @@
-# ChatAtlas product principles
+# SpecLeaf product principles
 
 [简体中文](../../PRODUCT_PRINCIPLES.md) · **English**
 
@@ -12,13 +12,13 @@ Help users continue the same project across AI chats and trace decisions back to
 
 ## Responsibilities
 
-- Sidecar handles project creation, context insertion and review of changes from the current chat. Project files and sticky notes are kept separate from the document.
+- Sidecar handles project creation, linking the current conversation, and access to project material. Project files and sticky notes stay separate from the document.
 - Conversation Canvas/library: source material and continuous discussion in original question/answer order.
 - Knowledge Space: user intent and confirmed Source Scope define the space. AI proposes; the user owns the knowledge.
 - Reader: the intended reading path is Knowledge Graph → Reader → continuous context → previous/next knowledge. Native-platform navigation is a source-tracing fallback.
 - Overview: brief document description, chapter reading order and sources; lasting detail belongs in Wiki.
 
-Start a project in the side panel, discuss it on an AI site, review and apply changes, and bring the latest project context into another AI chat. The workbench lists projects and provides full documents, source checks, versions and export. The source materials entry can still organize existing conversations. Local backups preserve saved records.
+Start in the conversation library. Import, find, and read conversations, then select the ones for a project. Export selected sources to an external agent and import its Markdown into the same project. Preview the document and review the original sources in the workspace. Local backups preserve saved records.
 
 ## Knowledge and provenance
 
@@ -32,14 +32,14 @@ Never overwrite or silently truncate personal edits, drafts, snapshots, original
 
 ## Producing and consuming knowledge
 
-The side panel reads new and edited messages in the current conversation. The user chooses which changes to write. A saved update keeps its sources and version. Confirmed decisions and proposals retain distinct statuses.
+The workbench displays imported Markdown as one continuous document with its original headings, tables and code. A citation can open its original message when it matches the project's recorded source export.
 
-Edit chapters and export saved Markdown in the sidebar. Use the workbench to choose which chapters and citations to export.
+The native sidebar shows the current chat and project sources above the Handoff, Files, and Notes tabs. When switching AI platforms, use Handoff to drag in the full document or the changes between its two most recently saved versions. Use the workbench to adopt an agent draft and see the full version history.
 
-Ordinary reading, keyword search and basic packing do not invoke models. Semantic/embedding controls are advanced; experiments are secondary and existing history remains readable. Native insertion never sends automatically or overwrites an existing draft.
+Reading, keyword search, and Markdown export and import run without model calls. Users can configure and test an AI connection. Native insertion leaves sending to the user and preserves their existing draft.
 
 ## Development and release
 
 Respect the explicit task scope. Product discussion alone does not authorize implementation. Reuse analysis and successful requests; renaming does not clear caches. Keep concurrency/recovery bounded, and never discard original conditions merely to reduce a bill. Automated simulation is not live-model validation.
 
-Use **ChatAtlas** as the visible product name. Retain legacy `AtlasAI`, `atlas-*`, database and backup identifiers where needed for compatibility. Historical implementation notes cannot override current product direction or explicit user scope.
+Use **SpecLeaf** as the visible product name. Retain legacy `AtlasAI`, `atlas-*`, database and backup identifiers where needed for compatibility. Historical implementation notes cannot override current product direction or explicit user scope.

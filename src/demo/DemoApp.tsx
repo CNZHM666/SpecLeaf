@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { BookMarked, Download, Github, Languages, LayoutDashboard, Moon, Settings, Sun } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BookMarked, Compass, Download, FolderKanban, Github, GraduationCap, Languages, LayoutDashboard, Moon, Settings, Sun, X } from "lucide-react";
 import { DocumentOverview } from "../canvas/components/DocumentOverview";
 import { KnowledgeLedger } from "../canvas/components/KnowledgeLedger";
 import { MapSidebar } from "../canvas/components/MapSidebar";
@@ -23,10 +23,13 @@ import { OVERVIEW_CANVAS_ID } from "../shared/constants";
 import type { FocusEvidence } from "../shared/focus-session";
 import { createProjectReadingCache } from "../shared/project-reading-cache";
 import { architectureChapter, demoProject, type DemoLocale } from "./project";
+import { showcaseBundle, type ShowcaseContext, type ShowcaseKind } from "./showcase-data";
 
 const SettingsPanel = lazy(() => import("../canvas/components/SettingsPanel").then(module => ({ default: module.SettingsPanel })));
 const repository = "https://github.com/CNZHM666/SpecLeaf";
-const installUrl = repository + "/releases/tag/v0.1.8";
+const installUrl = repository + "/releases/tag/v0.2.0";
+
+type GalleryMode = ShowcaseKind | "workbench";
 
 function readPreference(key: string) {
   try { return window.localStorage.getItem("chatatlas-demo-" + key); } catch { return null; }
@@ -39,6 +42,21 @@ function initialLocale(): DemoLocale {
   if (requested === "zh" || requested === "en") return requested;
   const preferred = readPreference("lang");
   return preferred === "zh" || preferred === "en" ? preferred : "zh";
+}
+
+function renderFormattedText(text: string) {
+  return text.split("\n").map((line, lineIndex) => {
+    const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/gu);
+    return <p key={lineIndex}>{parts.map((part, partIndex) => {
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+        return <strong key={partIndex}>{part.slice(2, -2)}</strong>;
+      }
+      if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
+        return <code key={partIndex}>{part.slice(1, -1)}</code>;
+      }
+      return part;
+    })}</p>;
+  });
 }
 
 export function DemoApp() {
@@ -75,18 +93,27 @@ function DemoWorkspace() {
   const [settings, setSettings] = useState<"ai" | "data">();
   const [needsExtension, setNeedsExtension] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set<string>());
+  const [showcaseCite, setShowcaseCite] = useState<{ alias: string; context: ShowcaseContext }>();
   const navigationLayout = useProjectNavigationLayout();
   const [headingTarget, setHeadingTarget] = useState<{ title: string; revision: number }>();
   const [autoReview, setAutoReview] = useState<{ sectionId: string; revision: number }>();
   const readingBody = useRef<HTMLElement>(null);
   const readingBase = useRef<HTMLDivElement>(null);
+  const showcaseFrame = useRef<HTMLIFrameElement>(null);
   const zh = locale === "zh", tr = (cn: string, en: string) => zh ? cn : en;
   const { knowledge, overview } = useMemo(() => demoProject(locale), [locale]);
   const session = knowledge.session;
-  const defaultRoute = "/overview";
+  const defaultRoute = "/showcase/product";
   const route = ["/search", "/workbench/history"].includes(routeHash) ? "/workbench"
-    : ["/overview", "/ledger", "/workbench"].includes(routeHash) || session.sections.some(section => "/wiki/" + section.id === routeHash)
+    : ["/showcase/product", "/showcase/study", "/overview", "/ledger", "/workbench"].includes(routeHash)
+      || session.sections.some(section => "/wiki/" + section.id === routeHash)
       ? routeHash : defaultRoute;
+  const activeMode: GalleryMode = route === "/showcase/product" ? "product"
+    : route === "/showcase/study" ? "study" : "workbench";
+  const activeShowcase = useMemo(
+    () => (activeMode === "workbench" ? undefined : showcaseBundle(activeMode, locale)),
+    [activeMode, locale],
+  );
   const canvases = useMemo(() => [
     { id: OVERVIEW_CANVAS_ID, name: "Workbench", type: "overview" as const, createdAt: session.createdAt, updatedAt: session.updatedAt },
     { id: session.canvasId ?? session.id, name: session.title, type: "topic" as const, createdAt: session.createdAt, updatedAt: session.updatedAt },
@@ -109,6 +136,7 @@ function DemoWorkspace() {
   const close = () => { setFullSource(false); setSource(undefined); };
   const navigate = (next: string, heading?: string) => {
     close();
+    setShowcaseCite(undefined);
     setNavigationOpen(false);
     setExportOpen(false);
     setNeedsExtension(false);
@@ -121,6 +149,11 @@ function DemoWorkspace() {
   const readOverview = () => navigate("/overview");
   const readLedger = () => navigate("/ledger");
   const readHome = () => navigate("/workbench");
+  const openGallery = (mode: GalleryMode) => {
+    if (mode === "product") navigate("/showcase/product");
+    else if (mode === "study") navigate("/showcase/study");
+    else navigate("/overview");
+  };
   const requireExtension = () => setNeedsExtension(true);
   const readConversation = (id: string, message?: (typeof knowledge.messages)[number]) => {
     const references = session.evidence.filter(ref => ref.conversationId === id);
@@ -141,6 +174,9 @@ function DemoWorkspace() {
     const references = chapter.evidenceIds.flatMap(id => session.evidence.find(ref => ref.id === id) ?? []);
     if (references[0]) open(references[0], { references, sourcePassages, sectionId: chapter.id, mode: "view" });
   };
+  const syncShowcaseTheme = useCallback(() => {
+    showcaseFrame.current?.contentWindow?.postMessage({ type: "specleaf-theme", theme }, window.location.origin);
+  }, [theme]);
   useEffect(() => {
     if (routeHash && routeHash !== route && location.hash.slice(1) === routeHash) {
       history.replaceState(history.state, "", "#" + route);
@@ -152,6 +188,7 @@ function DemoWorkspace() {
       const next = location.hash.slice(1);
       setRoute(next);
       setSource(undefined);
+      setShowcaseCite(undefined);
       setFullSource(false);
       setExportOpen(false);
       setSettings(undefined);
@@ -163,8 +200,29 @@ function DemoWorkspace() {
     return () => { window.removeEventListener("hashchange", onHash); };
   }, []);
   useEffect(() => {
-    document.title = zh ? "SpecLeaf · 在线演示" : "SpecLeaf · Live demo";
+    document.title = zh ? "SpecLeaf · 在线交互体验馆" : "SpecLeaf · Interactive Live Showcase";
   }, [zh]);
+  useEffect(() => {
+    if (activeMode !== "workbench") syncShowcaseTheme();
+  }, [activeMode, locale, syncShowcaseTheme]);
+  useEffect(() => {
+    if (!activeShowcase) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== showcaseFrame.current?.contentWindow) return;
+      if (event.data?.type !== "specleaf-cite" || typeof event.data.alias !== "string") return;
+      const context = activeShowcase.contexts[event.data.alias];
+      if (context) setShowcaseCite({ alias: event.data.alias, context });
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowcaseCite(undefined);
+    };
+    window.addEventListener("message", onMessage);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [activeShowcase]);
   useEffect(() => {
     const base = readingBase.current;
     if (!original || !base) return;
@@ -174,15 +232,31 @@ function DemoWorkspace() {
   const changeLanguage = () => {
     setLocale(zh ? "en" : "zh-CN");
     close();
+    setShowcaseCite(undefined);
   };
+  const showcaseUrl = activeMode === "workbench" ? undefined
+    : `${import.meta.env.BASE_URL}showcase/${activeMode}-${locale}.html`;
 
-  return <div className={`app-shell demo-shell${isHome ? " is-canvas-view" : ""}`}>
+  return <div className={`app-shell demo-shell${activeMode === "workbench" && isHome ? " is-canvas-view" : ""}${activeMode !== "workbench" ? " is-showcase-view" : ""}`}>
     <header className="topbar">
-      <button type="button" className="brand brand-home" onClick={readHome} aria-label={tr("SpecLeaf 工作台", "SpecLeaf Workbench")}><BrandMark className="brand-mark" /><span>SpecLeaf</span></button>
-      <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("只读演示", "Read-only demo")}</span><small>v0.1.8</small></span>
+      <div className="demo-topbar-left">
+        <button type="button" className="brand brand-home" onClick={() => openGallery("product")} aria-label={tr("SpecLeaf 在线体验馆", "SpecLeaf Live Showcase")}><BrandMark className="brand-mark" /><span>SpecLeaf</span></button>
+        <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("在线体验", "Live demo")}</span><small>v0.2.0</small></span>
+      </div>
+      <nav className="demo-gallery-tabs" role="tablist" aria-label={tr("体验模式切换", "Demo showcase modes")}>
+        <button type="button" role="tab" aria-selected={activeMode === "product"} className={activeMode === "product" ? "is-active" : undefined} onClick={() => openGallery("product")}>
+          <Compass size={14} aria-hidden="true" /><span>{tr("产品全景", "Product Panorama")}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={activeMode === "study"} className={activeMode === "study" ? "is-active" : undefined} onClick={() => openGallery("study")}>
+          <GraduationCap size={14} aria-hidden="true" /><span>{tr("学习刷题", "Study Studio")}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={activeMode === "workbench"} className={activeMode === "workbench" ? "is-active" : undefined} onClick={() => openGallery("workbench")}>
+          <FolderKanban size={14} aria-hidden="true" /><span>{tr("扩展工作台", "Workbench")}</span>
+        </button>
+      </nav>
       <div className="topbar-actions demo-actions">
         <a className="demo-link demo-github" href={repository} target="_blank" rel="noreferrer"><Github size={15} aria-hidden="true" /><span>GitHub</span></a>
-        <a className="demo-link demo-install" href={installUrl} target="_blank" rel="noreferrer"><Download size={14} aria-hidden="true" /><span>{tr("安装扩展", "Install extension")}</span></a>
+        <a className="demo-link demo-install" href={installUrl} target="_blank" rel="noreferrer"><Download size={14} aria-hidden="true" /><span>{tr("下载 v0.2.0", "Get v0.2.0")}</span></a>
         <span className="demo-divider" aria-hidden="true" />
         <button type="button" className="icon-button" onClick={() => setSettings("ai")} aria-label={tr("设置", "Settings")} title={tr("设置", "Settings")}><Settings size={16} aria-hidden="true" /></button>
         <button type="button" className="icon-button" onClick={changeLanguage} aria-label={tr("切换为英文", "Switch to Chinese")} title={tr("切换为英文", "Switch to Chinese")}><Languages size={16} aria-hidden="true" /></button>
@@ -192,15 +266,45 @@ function DemoWorkspace() {
       </div>
     </header>
     <div className="workspace-shell">
-      {isHome ? <>
+      {activeMode !== "workbench" && showcaseUrl ? <div className={showcaseCite ? "demo-showcase-stage has-cite-drawer" : "demo-showcase-stage"}>
+        <iframe
+          ref={showcaseFrame}
+          key={`${activeMode}-${locale}`}
+          className="demo-showcase-frame"
+          src={showcaseUrl}
+          title={activeMode === "product" ? tr("SpecLeaf 产品全景交互示例", "SpecLeaf Product Panorama Demo") : tr("高等数学无穷级数刷题工作室示例", "Calculus Infinite Series Study Studio Demo")}
+          onLoad={syncShowcaseTheme}
+        />
+        {showcaseCite && <aside className="demo-cite-drawer" aria-label={tr("原文依据", "Source citation")}>
+          <header className="demo-cite-header">
+            <div className="demo-cite-heading">
+              <span className="demo-cite-eyebrow">{tr("原文依据", "Source Quote")} · <code>{showcaseCite.alias}</code></span>
+              <h2>{showcaseCite.context.title}</h2>
+              <span className="demo-cite-platform">{showcaseCite.context.platform}</span>
+            </div>
+            <button type="button" className="icon-button" onClick={() => setShowcaseCite(undefined)} aria-label={tr("关闭原文抽屉", "Close source drawer")}><X size={16} aria-hidden="true" /></button>
+          </header>
+          <div className="demo-cite-body">
+            {showcaseCite.context.turns.map(turn => {
+              const text = showcaseCite.context[turn.field];
+              if (!text) return null;
+              return <article key={turn.field} className={turn.role === "user" ? "demo-cite-turn is-user" : "demo-cite-turn is-assistant"}>
+                <span className="demo-cite-role">{turn.label}</span>
+                <div className="demo-cite-bubble">{renderFormattedText(text)}</div>
+              </article>;
+            })}
+          </div>
+          <footer className="demo-cite-footer">
+            <span>{tr("在 SpecLeaf 扩展中，点击任意 [1] 可直接定位到浏览器内保存的完整对话。", "In the SpecLeaf extension, clicking any [1] opens the full saved conversation in your browser.")}</span>
+            <a href={installUrl} target="_blank" rel="noreferrer">{tr("获取扩展 →", "Get extension →")}</a>
+          </footer>
+        </aside>}
+      </div> : isHome ? <>
         <MapSidebar canvases={canvases} activeId={OVERVIEW_CANVAS_ID} onSelect={id => id === OVERVIEW_CANVAS_ID ? readHome() : readOverview()} />
-        <div className="workspace"><ReviewHome projectFirst
-          canvases={canvases} sessions={[session]} conversations={knowledge.conversations}
-          selectedIds={selectedIds} onSelectedIds={setSelectedIds} importJob={null} importSource="web" recentReading={[]}
-          onHistoryChange={readHome} onSession={readOverview}
-          onReadConversation={readConversation} onPreviewAction={requireExtension} onConfigureAI={() => setSettings("ai")}
-          onStart={requireExtension} onResume={readOverview} onSpace={readOverview} onPrioritize={requireExtension} onScan={requireExtension}
-          onHydrate={requireExtension} onZip={requireExtension} onPause={requireExtension} onConnect={requireExtension} onDiscover={requireExtension}
+        <div className="workspace"><ReviewHome sessions={[session]} conversations={knowledge.conversations}
+          selectedIds={selectedIds} onSelectedIds={setSelectedIds} importJob={null} importSource="web" onSession={readOverview}
+          onReadConversation={readConversation} onPreviewAction={requireExtension} onProjectCreated={requireExtension} onProjectsChanged={async () => undefined}
+          onPrioritize={requireExtension} onScan={requireExtension} onHydrate={requireExtension} onZip={requireExtension} onPause={requireExtension} onResumeImport={requireExtension} onConnect={requireExtension}
         /></div>
       </> : <ProjectExampleContext.Provider value={readers}>
         <WorkspaceEvidenceContext.Provider value={{ open, close, active: source && !original ? { ...source.options, shown: source.reference } : undefined }}>

@@ -1,14 +1,11 @@
 import {modelUsageCostCny} from "../shared/model-pricing";
 import type { AISettings, AITaskType } from "../shared/types";
-import { requestBudget, requestMessages, validateProviderOutput } from "./request-policy";
 import { AIProviderResponseError, AIProviderValidationError } from "./provider-errors";
 import { providerResponse, readSse, type ProviderRequestDiagnostics } from "./provider-transport";
 import { providerModelLimits, rememberProviderModelLimits, reportedModelLimits, type ModelTokenLimits } from "./provider-model-limits";
 import { readClaudeResponse, readGeminiResponse, type ClaudePayload, type GeminiPayload } from "./provider-native-streams";
-import { generationProfile } from "../shared/atlas/policy.js";
+import { generationProfile, taskPolicy } from "../shared/atlas/policy.js";
 import { parseStructuredJson } from "../shared/atlas/tasks.js";
-import {applyFocusLanguageRepair,focusLanguageRepairFields} from "./focus-language-repair";
-import {taskData} from "./request-policy";
 import { providerConcurrencyCeiling } from "./model-routing";
 import { cacheablePrefix, officialHost, prefixSeenRecently, promptCacheKey, splitCacheablePrefix } from "./prompt-cache";
 export { AIProviderHttpError, AIProviderResponseError, AIProviderValidationError } from "./provider-errors";
@@ -110,13 +107,6 @@ export const AI_PROVIDER_PRESETS: AIProviderPreset[] = [
   { id: "openai-compatible", label: "OpenAI Compatible", baseUrl: "", protocol: "openai" },
 ];
 
-/** An embedding model each provider documents for its OpenAI-compatible /embeddings endpoint, offered as a
- * one-click choice; providers without a known one leave the field for the user to fill. */
-const RECOMMENDED_EMBEDDING: Partial<Record<AIProviderId, string>> = { openai: "text-embedding-3-small", qwen: "text-embedding-v4", siliconflow: "BAAI/bge-m3", zhipu: "embedding-3" };
-export const recommendedEmbeddingModel = (provider: AIProviderId) => RECOMMENDED_EMBEDDING[provider];
-/** Listed models that are embedding models, by their usual names. */
-export const embeddingModelsOf = (models: AvailableAIModel[]) => models.filter(model => /embed|bge|e5-|m3e/iu.test(model.id));
-
 const cachedTokens = (value?: number) => Number.isFinite(value) && value! >= 0 ? value : undefined;
 
 function endpoint(baseUrl: string, path: string): string {
@@ -159,35 +149,25 @@ function authHeaders(settings: AISettings, protocol = presetFor(settings.provide
   return { "Content-Type": "application/json", Authorization: `Bearer ${settings.apiKey}` };
 }
 
-function parseJsonText(content: string): unknown {
-  return parseStructuredJson(content);
+function requestMessages(request: Pick<StructuredAIRequest<unknown>, "system" | "prompt">) {
+  return [{ role: "system" as const, content: `${request.system}\nReturn strict JSON.` }, { role: "user" as const, content: request.prompt }];
+}
+
+function outputLimit(request: Pick<StructuredAIRequest<unknown>, "maxOutputTokens" | "prompt" | "taskType">, model: string, baseUrl: string) {
+  if (request.maxOutputTokens !== undefined) return request.maxOutputTokens;
+  let data: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(request.prompt);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) data = parsed as Record<string, unknown>;
+  } catch { /* Plain text prompts use the default budget. */ }
+  return taskPolicy(request.taskType ?? "other", data, model, baseUrl).maxOutputTokens;
 }
 
 function structuredContent<T>(request: StructuredAIRequest<T>, content: string): T {
-  if (request.taskType !== "focus_session") {
-    let parsed: unknown;
-    try { parsed = parseJsonText(content); }
-    catch { throw new AIProviderValidationError("invalid_json"); }
-    return validateProviderOutput(request, parsed);
-  }
   let parsed: unknown;
-  try {
-    parsed = parseJsonText(content);
-    if(request.repairFields?.length&&request.repairContent) parsed=applyFocusLanguageRepair(parseJsonText(request.repairContent),request.repairFields,parsed);
-    return validateProviderOutput(request, parsed);
-  }
-  catch (cause) {
-    const error = cause instanceof AIProviderValidationError ? cause : new AIProviderValidationError("invalid_json");
-    if (error.code === "PROVIDER_SCHEMA_missing_section_text" && parsed && typeof parsed === "object" && "sections" in parsed && Array.isArray(parsed.sections)) {
-      error.fieldPaths = parsed.sections.flatMap((section, index) => ["title", "body"].filter(field => !section || typeof section[field] !== "string" || !section[field].trim()).map(field => `sections[${index}].${field}`));
-    }
-    // Never repair invented citations or absent support by guessing evidence.
-    if(error.code==="PROVIDER_SCHEMA_wrong_output_language"&&!request.repairContent){
-      const fields=focusLanguageRepairFields(parsed,taskData(request.prompt)??{});
-      if(fields.length){error.repairContent=content;error.repairFields=fields;}
-    } else if (content.length <= 16000 && /_(?:invalid_json|invalid_section_type|wiki_owner_missing_or_unknown|wiki_owner_evidence_mismatch)$/u.test(error.code)) error.repairContent = content;
-    throw error;
-  }
+  try { parsed = parseStructuredJson(content); }
+  catch { throw new AIProviderValidationError("invalid_json"); }
+  return request.validate(parsed);
 }
 
 function normalizeModels(payload: unknown, protocol: ProviderProtocol): AvailableAIModel[] {
@@ -348,7 +328,7 @@ export class OpenAICompatibleProvider implements AtlasAIProvider {
   }
 
   async generateStructured<T>(request: StructuredAIRequest<T>): Promise<T> {
-    const content = await this.complete(requestMessages(request), request.signal, request.maxOutputTokens ?? requestBudget(request, this.modelId, this.settings.baseUrl).maxOutputTokens, request.temperature, request.onUsage, request.onDiagnostics, true, request.priority, request.onResponseText);
+    const content = await this.complete(requestMessages(request), request.signal, outputLimit(request, this.modelId, this.settings.baseUrl), request.temperature, request.onUsage, request.onDiagnostics, true, request.priority, request.onResponseText);
     request.onResponseText?.(content);
     return structuredContent(request, content);
   }
@@ -405,7 +385,7 @@ class AnthropicProvider implements AtlasAIProvider {
 
   async generateStructured<T>(request: StructuredAIRequest<T>): Promise<T> {
     const messages = requestMessages(request);
-    const content = await this.complete(messages[0].content, messages[1].content, request.signal, request.maxOutputTokens ?? requestBudget(request, this.modelId, this.settings.baseUrl).maxOutputTokens, request.onUsage, request.onDiagnostics, request.priority, request.onResponseText);
+    const content = await this.complete(messages[0].content, messages[1].content, request.signal, outputLimit(request, this.modelId, this.settings.baseUrl), request.onUsage, request.onDiagnostics, request.priority, request.onResponseText);
     request.onResponseText?.(content);
     return structuredContent(request, content);
   }
@@ -458,7 +438,7 @@ class GeminiProvider implements AtlasAIProvider {
 
   async generateStructured<T>(request: StructuredAIRequest<T>): Promise<T> {
     const messages = requestMessages(request);
-    const content = await this.complete(messages[0].content, messages[1].content, true, request.signal, request.maxOutputTokens ?? requestBudget(request, this.modelId, this.settings.baseUrl).maxOutputTokens, request.onUsage, request.onDiagnostics, request.priority, request.onResponseText);
+    const content = await this.complete(messages[0].content, messages[1].content, true, request.signal, outputLimit(request, this.modelId, this.settings.baseUrl), request.onUsage, request.onDiagnostics, request.priority, request.onResponseText);
     request.onResponseText?.(content);
     return structuredContent(request, content);
   }

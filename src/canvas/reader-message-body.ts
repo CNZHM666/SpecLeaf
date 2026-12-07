@@ -20,6 +20,12 @@ export function readerMessageBodyStart(message: Pick<ConversationMessage, "conte
   if (message.role === "assistant") return geminiLabel.test(heading) ? start : 0;
   if (message.role !== "user" || !userLabel.test(heading)) return 0;
   const repeated = comparableLine(heading.replace(userLabel, ""));
-  if (repeated) return repeated === comparableLine(nextLine) ? start : 0;
+  if (repeated) {
+    const body = comparableLine(nextLine);
+    if (repeated === body) return start;
+    // Some old captures stored a shortened preview of a long question in the speaker heading.
+    const prefix = repeated.replace(/\.{3,}$/u, "").trimEnd();
+    return raw !== heading && prefix !== repeated && prefix.length >= 24 && body.startsWith(prefix) ? start : 0;
+  }
   return raw !== heading ? start : 0;
 }

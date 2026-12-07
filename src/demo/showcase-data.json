@@ -1,0 +1,1942 @@
+{
+  "product-zh": {
+    "kind": "product",
+    "lang": "zh",
+    "pageId": "demo-product-zh",
+    "projectId": "demo-specleaf-v020",
+    "handoffMarker": "<!-- chatatlas-handoff:v1 demo-specleaf-v020 -->",
+    "contexts": {
+      "m0101": {
+        "title": "产品定位与核心痛点讨论",
+        "platform": "ChatGPT",
+        "question": "我用 ChatGPT、Claude、Gemini 聊同一个项目好几天，回头想复习和继续推进时，聊天记录早就沉底了，根本记不清最后到底拍板了什么。",
+        "answer": "核心痛点不是缺少聊天入口，而是对话结束后的「理解恢复」。与其再造一个重云端知识库，不如做成贴在网页 AI 旁边的本地优先扩展：边聊边收进项目，把零散对话沉淀为持续更新的 Markdown 与离线交互网页。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 痛点描述"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 方案收敛"
+          }
+        ]
+      },
+      "m0102": {
+        "title": "默认自由定制与 Skills 分层架构",
+        "platform": "Claude",
+        "question": "侧边栏的「智能」按钮太黑盒了，我想改成默认选中「自由定制」，让用户直接写提示词自由发挥，同时给一套扎实的基础 Skills，以后还能做创意工坊让大家分享模板。",
+        "answer": "非常清晰的分层方案：\n1. 基础契约层（Base Contract）：统一约束原话追溯 `[1]`、离线渲染、排版与可访问性；\n2. 自由定制层（默认）：用户直接输入多行意图，留空时自动匹配最佳形式；\n3. 模板预设层（可扩展）：产品全景、学习复习、排障诊断、操作手册作为首批官方模板，后续无缝对接创意工坊。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 确认或决定"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 架构拆解"
+          }
+        ]
+      },
+      "m0103": {
+        "title": "本地工作区与原话追溯机制",
+        "platform": "Gemini",
+        "question": "我不希望把私人对话传到第三方服务器。能不能直接同步到我电脑上的本地工作区文件夹，让 Codex 或 Claude Code 本地读取和生成？",
+        "answer": "完全可行。扩展通过浏览器文件系统访问把选中对话导出为带 `m0001` 编号锚点的 Markdown，并自动写入 `.agents/skills` 与 `.claude/skills`。无论生成的文档还是 HTML 网页，点击 `[1]` 都能通过锚点精确定位回原始问答。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 确认或决定"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 本地机制"
+          }
+        ]
+      },
+      "m0104": {
+        "title": "单文件离线交互网页选型",
+        "platform": "ChatGPT",
+        "question": "为什么不把交互看板放在云端后端渲染，而是编译成单个本地 HTML 文件？",
+        "answer": "单文件离线 HTML 有三个不可替代的优势：\n- 零服务依赖：断网双击也能直接打开、刷题、看架构图；\n- 数据主权：随项目文件夹一起备份或发给同事，不依赖账号体系；\n- 安全隔离：扩展侧栏和工作台通过沙箱 iframe 加载，既能自由交互又不会泄露宿主权限。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 澄清"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 选型分析"
+          }
+        ]
+      },
+      "m0105": {
+        "title": "竞品定位与差异化象限",
+        "platform": "Claude",
+        "question": "市面上已经有 ChatGPT Projects、Mem0 和各种剪藏插件，SpecLeaf 的不可替代性到底在哪里？",
+        "answer": "可以放在两个维度看：\n- 横轴：单一平台/碎片剪藏 → 跨多网页 AI 协同；\n- 纵轴：扁平记忆条目 → 可持续维护、可查原话的项目文档与交互页面。\nChatGPT/Claude Projects 绑定单一平台，Mem0 偏向黑盒向量记忆，而 SpecLeaf 专注「跨平台 + 人类可读可交互 + 原话可核对」。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 定位追问"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 竞品分析"
+          }
+        ]
+      },
+      "m0106": {
+        "title": "v0.2.0 之后与创意工坊规划",
+        "platform": "ChatGPT",
+        "question": "v0.2.0 把基础打扎实之后，下一步最值得做的是什么？",
+        "answer": "基于已经解耦的 Skills 与模板层，推出「SpecLeaf 创意工坊」：让社区上传并一键导入自定义交互网页模板和 Skills（例如面试复盘台、论文精读页、旅行攻略看板），同时推进 Chrome / Edge 商店上架，降低安装门槛。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 路线规划"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 后续建议"
+          }
+        ]
+      }
+    },
+    "data": {
+      "kind": "product",
+      "lang": "zh",
+      "pageId": "demo-product-zh",
+      "title": "SpecLeaf v0.2.0 · 产品全景示例",
+      "subtitle": "把你聊过的 AI 对话变废为宝：从跨平台零散讨论，到可查原话的 Markdown 文档与单文件离线交互网页。",
+      "subtitleCite": [
+        "m0101"
+      ],
+      "badges": [
+        "本地优先",
+        "默认自由定制",
+        "单文件离线 HTML",
+        "原话可追溯 [1]"
+      ],
+      "primaryAction": {
+        "label": "体验交互式系统架构",
+        "section": "sec-arch"
+      },
+      "sectionOrder": [
+        "sec-anchors",
+        "sec-journey",
+        "sec-arch",
+        "sec-matrix",
+        "sec-pivots",
+        "sec-tensions",
+        "sec-next"
+      ],
+      "anchorsTitle": "三句话看懂 SpecLeaf",
+      "anchors": [
+        {
+          "label": "核心价值",
+          "title": "聊过的不再沉底，学过的随时能复习",
+          "body": "直接贴在 ChatGPT、Claude、Gemini、DeepSeek 等网页 AI 旁，将同一主题的多轮讨论收拢到本地项目工作区。",
+          "status": "live",
+          "statusText": "已实现",
+          "cite": [
+            "m0101"
+          ]
+        },
+        {
+          "label": "默认自由定制",
+          "title": "一句话自由发挥，底层由分层 Skills 托底",
+          "body": "侧边栏默认选中「自由定制」，输入任何整理目标即可交由 Codex / Claude Code 生成，同时也内置产品全景、学习复习、排障与操作手册预设。",
+          "status": "live",
+          "statusText": "v0.2.0 新增",
+          "cite": [
+            "m0102"
+          ]
+        },
+        {
+          "label": "可验证的离线产物",
+          "title": "Markdown 与离线交互网页都能点回原话 [1]",
+          "body": "所有讨论快照、文档与交互网页以明文存于本地；点击页面内任意 [1] 角标即可核对当时的原始问答。",
+          "status": "live",
+          "statusText": "点此页 [1] 体验",
+          "cite": [
+            "m0103",
+            "m0104"
+          ]
+        }
+      ],
+      "journey": {
+        "title": "用户如何使用 SpecLeaf",
+        "subtitle": "全程本地运行、零云端上传，4 步把一次零散对话变成可反复复用的知识资产",
+        "items": [
+          {
+            "label": "01 边聊边收",
+            "tag": "原生侧边栏",
+            "note": "在 ChatGPT / Claude / Gemini / DeepSeek 页面右侧一键关联项目，自动采集最新问答，不打断思考节奏。",
+            "cite": [
+              "m0101"
+            ]
+          },
+          {
+            "label": "02 同步本地工作区",
+            "tag": "明文存储",
+            "note": "将所选对话导出为带 m0001 编号锚点的本地 Markdown，并自动写入内置 Skills 到 .agents/skills 与 .claude/skills。",
+            "cite": [
+              "m0103"
+            ]
+          },
+          {
+            "label": "03 自由定制或选预设",
+            "tag": "Codex · Claude Code",
+            "note": "在默认「自由定制」框描述想要的产物形态，或一键选择产品全景 / 学习刷题等预设，交给本地 Agent 执行。",
+            "cite": [
+              "m0102"
+            ]
+          },
+          {
+            "label": "04 交互复习与原话核对",
+            "tag": "单文件离线 HTML",
+            "note": "在侧边栏或工作台直接打开交互网页，看架构图、做题刷卡，并随时点击 [1] 核对原始上下文。",
+            "cite": [
+              "m0104"
+            ]
+          }
+        ]
+      },
+      "architecture": {
+        "title": "系统架构与数据流",
+        "subtitle": "点击任意节点查看职责与原话依据，或点击下方路径按钮高亮端到端流转",
+        "legend": {
+          "solid": "主数据流",
+          "dashed": "引用追溯 / 配置同步"
+        },
+        "nodes": [
+          {
+            "id": "web-ai",
+            "label": "多平台网页 AI",
+            "sub": "ChatGPT · Claude · Gemini · DeepSeek",
+            "layer": 0,
+            "status": "live",
+            "statusText": "已适配",
+            "summary": "在用户日常对话的浏览器页面直接采集结构化问答，无需手工复制粘贴。",
+            "details": [
+              "保留原始提问、回复、代码块、公式与图片引用",
+              "支持跨平台将多个对话归入同一个项目"
+            ],
+            "cite": [
+              "m0101"
+            ]
+          },
+          {
+            "id": "sidecar",
+            "label": "原生侧边栏 Sidecar",
+            "sub": "收录 · 自由定制 · 资料与便利贴",
+            "layer": 1,
+            "status": "live",
+            "statusText": "核心入口",
+            "summary": "常驻 AI 页面右侧，负责对话归类、默认「自由定制」提示词编排以及轻量阅读。",
+            "details": [
+              "默认选中自由定制，Enter 提交 / Shift+Enter 换行",
+              "一键切换项目进展 / 交互网页 / 一起整理"
+            ],
+            "cite": [
+              "m0102"
+            ]
+          },
+          {
+            "id": "workspace",
+            "label": "本地工作区目录",
+            "sub": "conversations/ · pages/ · skills/",
+            "layer": 1,
+            "status": "live",
+            "statusText": "本地明文",
+            "summary": "将对话与产物以标准文件保存在你选定的本地目录，彻底摆脱平台锁定。",
+            "details": [
+              "每条消息分配稳定锚点（如 m0103）用于原话核对",
+              "同步内置 Skills 供 Codex 与 Claude Code 自动发现"
+            ],
+            "cite": [
+              "m0103"
+            ]
+          },
+          {
+            "id": "skills",
+            "label": "分层 Skills 与本地 Agent",
+            "sub": "Base Contract + Custom / Presets",
+            "layer": 2,
+            "status": "live",
+            "statusText": "可扩展",
+            "summary": "将通用质量契约与模板能力解耦，既支持自由发挥也保障输出稳定。",
+            "details": [
+              "specleaf-summarize 负责可追溯的项目 Markdown",
+              "specleaf-interactive-page 负责编译单文件离线 HTML"
+            ],
+            "cite": [
+              "m0102"
+            ]
+          },
+          {
+            "id": "artifacts",
+            "label": "Markdown + 离线交互网页",
+            "sub": "product.html · review.html",
+            "layer": 3,
+            "status": "live",
+            "statusText": "单文件离线",
+            "summary": "输出既可长期版本演进的文档，也输出断网双击即可交互的可视化网页与刷题台。",
+            "details": [
+              "内置离线 MathML 公式渲染与 SVG 交互组件",
+              "无第三方 CDN 或云端依赖"
+            ],
+            "cite": [
+              "m0104"
+            ]
+          },
+          {
+            "id": "provenance",
+            "label": "沙箱阅读器与 [1] 溯源",
+            "sub": "Sandbox iframe · postMessage",
+            "layer": 3,
+            "status": "live",
+            "statusText": "安全隔离",
+            "summary": "扩展通过沙箱渲染交互网页，点击任意 [1] 标号即刻弹出对应原始问答抽屉。",
+            "details": [
+              "明暗主题通过 postMessage 自动同步",
+              "区分用户确认、AI 建议与粘贴资料"
+            ],
+            "cite": [
+              "m0103",
+              "m0104"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "web-ai",
+            "to": "sidecar",
+            "label": "采集问答",
+            "style": "solid"
+          },
+          {
+            "from": "sidecar",
+            "to": "workspace",
+            "label": "写入锚点与 Skills",
+            "style": "solid"
+          },
+          {
+            "from": "workspace",
+            "to": "skills",
+            "label": "本地读取",
+            "style": "solid"
+          },
+          {
+            "from": "skills",
+            "to": "artifacts",
+            "label": "编译产物",
+            "style": "solid"
+          },
+          {
+            "from": "artifacts",
+            "to": "provenance",
+            "label": "沙箱展示",
+            "style": "solid"
+          },
+          {
+            "from": "provenance",
+            "to": "workspace",
+            "label": "[1] 查原话",
+            "style": "dashed"
+          }
+        ],
+        "routes": [
+          {
+            "id": "r-capture",
+            "label": "端到端整理链路",
+            "nodes": [
+              "web-ai",
+              "sidecar",
+              "workspace",
+              "skills",
+              "artifacts"
+            ]
+          },
+          {
+            "id": "r-verify",
+            "label": "原话追溯闭环",
+            "nodes": [
+              "artifacts",
+              "provenance",
+              "workspace"
+            ]
+          }
+        ]
+      },
+      "matrix": {
+        "title": "定位象限与工具对比",
+        "subtitle": "点击图上定位点或下方紧凑标签，查看各类工具在跨平台整理与可验证复习上的差异",
+        "xAxis": [
+          "单一平台 / 碎片剪藏",
+          "跨多网页 AI 协同"
+        ],
+        "yAxis": [
+          "扁平记忆条目",
+          "可持续维护文档 + 交互页"
+        ],
+        "quadrantPoints": [
+          {
+            "id": "specleaf",
+            "name": "SpecLeaf",
+            "x": 84,
+            "y": 86,
+            "highlight": true,
+            "note": "跨主流网页 AI 采集 + 本地明文工作区 + 可查原话的 Markdown 与离线交互网页。",
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "id": "projects",
+            "name": "ChatGPT / Claude Projects",
+            "x": 24,
+            "y": 58,
+            "note": "单平台内组织上下文顺手，但无法跨平台合并讨论，也缺乏离线交互复习形态。",
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "id": "memory",
+            "name": "Mem0 / Supermemory",
+            "x": 78,
+            "y": 26,
+            "note": "擅长给模型注入跨会话隐式记忆，但不面向人类系统复习与逐条原话审计。",
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "id": "clippers",
+            "name": "传统网页剪藏 / 笔记",
+            "x": 34,
+            "y": 30,
+            "note": "容易变成只存不看的静态快照堆，难以随后续新对话增量更新。",
+            "cite": [
+              "m0101"
+            ]
+          }
+        ],
+        "columns": [
+          {
+            "id": "c1",
+            "name": "SpecLeaf"
+          },
+          {
+            "id": "c2",
+            "name": "平台原生 Projects"
+          },
+          {
+            "id": "c3",
+            "name": "向量记忆工具"
+          }
+        ],
+        "rows": [
+          {
+            "label": "跨多平台 AI 合并",
+            "values": [
+              "支持（ChatGPT / Claude 等）",
+              "仅限单一平台",
+              "支持"
+            ],
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "label": "原话 [1] 精确核对",
+            "values": [
+              "逐条回跳原问答",
+              "需手动翻找历史",
+              "多为隐式召回"
+            ],
+            "cite": [
+              "m0103"
+            ]
+          },
+          {
+            "label": "离线交互网页 / 刷题台",
+            "values": [
+              "内置单文件编译",
+              "无",
+              "无"
+            ],
+            "cite": [
+              "m0104"
+            ]
+          },
+          {
+            "label": "数据本地自主掌控",
+            "values": [
+              "明文工作区 + 浏览器本地",
+              "云端托管",
+              "云端服务为主"
+            ],
+            "cite": [
+              "m0103"
+            ]
+          }
+        ]
+      },
+      "pivotsTitle": "关键路线演进",
+      "pivotsDefaultOpen": "first",
+      "pivots": [
+        {
+          "id": "p1",
+          "step": "演进 01",
+          "title": "从「黑盒智能按钮」升级为「默认自由定制 + 分层 Skills」",
+          "status": "live",
+          "statusText": "v0.2.0 已落地",
+          "oldAssumption": "早期假设提供一个统一的「智能」入口就能覆盖所有整理场景。",
+          "painPoint": "用户每次聊完想要的结果千差万别（架构复盘、刷题矩阵、排障清单），固定入口束手束脚，也不利于后续社区扩展。",
+          "decision": "侧栏默认选中「自由定制」多行输入框，把引用契约与排版规则沉淀为 Base Contract，产品全景/学习复习等作为可插拔预设。",
+          "takeaway": "AI 提建议，用户掌控输出形态；同时天然铺平了创意工坊的扩展路径。",
+          "cite": [
+            "m0102"
+          ]
+        },
+        {
+          "id": "p2",
+          "step": "演进 02",
+          "title": "从「单一长 Markdown」扩展为「Markdown + 单文件离线交互页」",
+          "status": "live",
+          "statusText": "v0.2.0 已落地",
+          "oldAssumption": "把对话总结成结构清晰的 Markdown 就足以支撑项目推进与考前复习。",
+          "painPoint": "复杂系统演进、竞品象限与数学题库在纯文本里复习效率低，缺少交互反馈与分步自测体验。",
+          "decision": "新增 specleaf-interactive-page Skill，将项目与学习内容直接编译为单文件离线 HTML，并内置 MathML 公式与 SVG 交互组件。",
+          "takeaway": "同一批原始对话，既能交付给团队/Agent 当规格书，也能变成顺手好用的个人复习工作台。",
+          "cite": [
+            "m0104"
+          ]
+        },
+        {
+          "id": "p3",
+          "step": "演进 03",
+          "title": "坚持本地工作区明文同步，零第三方服务器依赖",
+          "status": "live",
+          "statusText": "核心原则",
+          "oldAssumption": "早期曾考虑提供托管后端来统一处理整理与同步。",
+          "painPoint": "用户高度在意隐私对话安全，且本地 Codex / Claude Code 已经具备极强的长上下文整理能力。",
+          "decision": "彻底转向 Local-First：扩展专注采集、锚点映射与交互阅读，通过本地工作区无缝对接用户自己的编码 Agent。",
+          "takeaway": "既保护隐私，又让 SpecLeaf 自动吃满最新一代模型的红利。",
+          "cite": [
+            "m0103"
+          ]
+        }
+      ],
+      "tensionsTitle": "核心设计权衡",
+      "tensions": [
+        {
+          "id": "t1",
+          "title": "自由发挥 vs 预设模板",
+          "status": "decided",
+          "statusText": "已拍板",
+          "optionA": {
+            "label": "方案 A · 完全自由提示词",
+            "summary": "上限高，但容易丢失引用规范与离线排版一致性。",
+            "points": [
+              "用户想做什么都能写",
+              "缺少基础契约时 HTML 质量波动大"
+            ]
+          },
+          "optionB": {
+            "label": "方案 B · 基础契约 + 默认自由定制 + 预设",
+            "summary": "用 Skills 基础契约兜底质量，前端默认开放自由定制，并保留常用一键预设。",
+            "points": [
+              "新手零门槛一键上手",
+              "高阶用户自由发挥不设限",
+              "平滑衔接后续创意工坊"
+            ]
+          },
+          "verdict": "采用方案 B：将「自由定制」设为默认入口，同时把原话引用、离线体积与可访问性收进 Base Contract。",
+          "cite": [
+            "m0102"
+          ]
+        },
+        {
+          "id": "t2",
+          "title": "单文件离线 HTML vs 在线后端渲染",
+          "status": "decided",
+          "statusText": "已拍板",
+          "optionA": {
+            "label": "方案 A · 云端动态页面服务",
+            "summary": "便于在线分享链接，但引入账号、隐私托管与断网不可用问题。",
+            "points": [
+              "需要维护后端与存储",
+              "私密项目对话存在上传顾虑"
+            ]
+          },
+          "optionB": {
+            "label": "方案 B · 单文件离线编译 + 沙箱预览",
+            "summary": "编译为自包含 HTML，双击即开，扩展内通过沙箱 iframe 安全展示并联动原话。",
+            "points": [
+              "永久可读，零服务依赖",
+              "可直接随 Git / 本地文件夹备份"
+            ]
+          },
+          "verdict": "采用方案 B，并通过本 GitHub Pages 体验馆为新用户提供零安装在线试玩。",
+          "cite": [
+            "m0104"
+          ]
+        }
+      ],
+      "nextSteps": [
+        "上线「SpecLeaf 创意工坊」：支持社区分享、发现与一键导入自定义 HTML 模板和 Skills。",
+        "推进 Chrome Web Store 与 Edge Add-ons 商店上架，提供一键安装与自动更新。",
+        "持续增强更多网页 AI 平台的原生采集体验与图文混合复习能力。"
+      ]
+    }
+  },
+  "product-en": {
+    "kind": "product",
+    "lang": "en",
+    "pageId": "demo-product-en",
+    "projectId": "demo-specleaf-v020",
+    "handoffMarker": "<!-- chatatlas-handoff:v1 demo-specleaf-v020 -->",
+    "contexts": {
+      "m0101": {
+        "title": "Product positioning & core pain points",
+        "platform": "ChatGPT",
+        "question": "After days of discussing one project across ChatGPT, Claude, and Gemini, the key decisions sink to the bottom of old chats and I cannot recall what we actually finalized.",
+        "answer": "The real problem is restoring understanding after a chat ends. Instead of another cloud wiki, build a local-first sidecar extension right beside web AIs that turns scattered transcripts into living Markdown docs and offline interactive pages.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Observation"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Synthesis"
+          }
+        ]
+      },
+      "m0102": {
+        "title": "Default Custom Mode & layered Skills",
+        "platform": "Claude",
+        "question": "A generic 'Smart' button feels too opaque. Let's make Custom Mode the default so users can describe any output freely, backed by solid base Skills that can later power a community Workshop.",
+        "answer": "Clean 3-layer separation:\n1. Base Contract: enforces `[1]` source provenance, offline rendering, typography, and accessibility;\n2. Custom Mode (default): multi-line user intent (blank falls back to auto-pick);\n3. Pluggable Presets: Product Panorama, Study Studio, Troubleshooting, and Procedure—ready for a future Template & Skill Workshop.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Decision"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Architecture"
+          }
+        ]
+      },
+      "m0103": {
+        "title": "Local workspace & citation provenance",
+        "platform": "Gemini",
+        "question": "I don't want private chats uploaded to a third-party server. Can SpecLeaf sync directly to a local folder so Codex or Claude Code can read and build artifacts locally?",
+        "answer": "Yes. Selected chats export as plain Markdown with stable `m0001` message anchors alongside built-in Skills in `.agents/skills` and `.claude/skills`. Clicking `[1]` in any generated doc or HTML page resolves straight back to that original Q&A.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Decision"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Local design"
+          }
+        ]
+      },
+      "m0104": {
+        "title": "Why single-file offline HTML pages",
+        "platform": "ChatGPT",
+        "question": "Why compile interactive views into standalone local HTML files instead of hosting a backend renderer?",
+        "answer": "Single-file offline HTML wins on three fronts:\n- Zero server dependency: opens offline anytime for diagrams, drills, and flashcards;\n- Data ownership: backs up or shares cleanly with your project folder;\n- Sandboxed safety: loads inside a sandboxed iframe in the extension without exposing host privileges.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Clarification"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Trade-off"
+          }
+        ]
+      },
+      "m0105": {
+        "title": "Positioning & competitive quadrant",
+        "platform": "Claude",
+        "question": "With ChatGPT Projects, Mem0, and web clippers already out there, where does SpecLeaf truly stand apart?",
+        "answer": "Plot two axes:\n- X-axis: single platform or terminal -> cross-platform web AI chats;\n- Y-axis: flat snippets or black-box memory -> living, verifiable project docs & interactive pages.\nSpecLeaf owns the top-right quadrant: multi-AI capture + human-readable interactive outputs + exact quote verification.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Strategy"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Positioning"
+          }
+        ]
+      },
+      "m0106": {
+        "title": "Post-v0.2.0 Workshop roadmap",
+        "platform": "ChatGPT",
+        "question": "Once the v0.2.0 foundation ships, what unlocks the most leverage next?",
+        "answer": "Launch the SpecLeaf Template & Skill Workshop on top of the layered architecture so users can share and install custom interactive page templates (interview prep, paper breakdowns, travel boards), alongside Chrome & Edge store listings.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Roadmap"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Next steps"
+          }
+        ]
+      }
+    },
+    "data": {
+      "kind": "product",
+      "lang": "en",
+      "pageId": "demo-product-en",
+      "title": "SpecLeaf v0.2.0 · Product Panorama Demo",
+      "subtitle": "Turn scattered AI chats into lasting treasure: from multi-platform conversations to verifiable Markdown docs and single-file offline interactive pages.",
+      "subtitleCite": [
+        "m0101"
+      ],
+      "badges": [
+        "Local-First",
+        "Custom Mode Default",
+        "Offline Interactive HTML",
+        "Traceable [1] Citations"
+      ],
+      "primaryAction": {
+        "label": "Explore System Architecture",
+        "section": "sec-arch"
+      },
+      "sectionOrder": [
+        "sec-anchors",
+        "sec-journey",
+        "sec-arch",
+        "sec-matrix",
+        "sec-pivots",
+        "sec-tensions",
+        "sec-next"
+      ],
+      "anchorsTitle": "SpecLeaf in Three Cards",
+      "anchors": [
+        {
+          "label": "Core Value",
+          "title": "Never lose a discussion—review what you learned anytime",
+          "body": "Sits quietly beside ChatGPT, Claude, Gemini, and DeepSeek to pull related chats into one local workspace.",
+          "status": "live",
+          "statusText": "Live",
+          "cite": [
+            "m0101"
+          ]
+        },
+        {
+          "label": "Custom by Default",
+          "title": "Describe any output freely on top of layered Skills",
+          "body": "Custom Mode is selected by default so you can guide Codex or Claude Code in plain words, backed by built-in Product, Study, Troubleshooting, and Procedure presets.",
+          "status": "live",
+          "statusText": "New in v0.2.0",
+          "cite": [
+            "m0102"
+          ]
+        },
+        {
+          "label": "Verifiable Artifacts",
+          "title": "Click any [1] badge to inspect the original Q&A",
+          "body": "Transcripts, Markdown specs, and interactive HTML pages live locally as plain files—click any [1] badge on this page to test source provenance right now.",
+          "status": "live",
+          "statusText": "Try clicking [1]",
+          "cite": [
+            "m0103",
+            "m0104"
+          ]
+        }
+      ],
+      "journey": {
+        "title": "How SpecLeaf Works",
+        "subtitle": "100% local-first with zero cloud upload—four steps from messy chats to reusable interactive assets",
+        "items": [
+          {
+            "label": "01 Capture Beside Chat",
+            "tag": "Native Sidecar",
+            "note": "Attach multi-platform conversations to a project right next to ChatGPT, Claude, Gemini, or DeepSeek without breaking flow.",
+            "cite": [
+              "m0101"
+            ]
+          },
+          {
+            "label": "02 Sync Local Workspace",
+            "tag": "Plain Files",
+            "note": "Export selected chats with stable m0001 anchors and sync built-in Skills automatically to .agents/skills and .claude/skills.",
+            "cite": [
+              "m0103"
+            ]
+          },
+          {
+            "label": "03 Customize or Pick Preset",
+            "tag": "Codex · Claude Code",
+            "note": "Type your goal in Custom Mode or switch to a preset like Product Panorama or Study Studio, then hand off to your local coding agent.",
+            "cite": [
+              "m0102"
+            ]
+          },
+          {
+            "label": "04 Interact & Verify",
+            "tag": "Offline HTML",
+            "note": "Open clickable diagrams, drill banks, and flashcards offline—and verify any claim via [1] source citations.",
+            "cite": [
+              "m0104"
+            ]
+          }
+        ]
+      },
+      "architecture": {
+        "title": "System Architecture & Data Flow",
+        "subtitle": "Click any node to inspect its role and citations, or use route buttons to highlight end-to-end flows",
+        "legend": {
+          "solid": "Primary pipeline",
+          "dashed": "Provenance / skill sync"
+        },
+        "nodes": [
+          {
+            "id": "web-ai",
+            "label": "Multi-Platform Web AIs",
+            "sub": "ChatGPT · Claude · Gemini · DeepSeek",
+            "layer": 0,
+            "status": "live",
+            "statusText": "Supported",
+            "summary": "Captures structured turns directly from web AI pages without manual copy-paste.",
+            "details": [
+              "Preserves code blocks, math formulas, and image references",
+              "Combines multiple platforms into a single project"
+            ],
+            "cite": [
+              "m0101"
+            ]
+          },
+          {
+            "id": "sidecar",
+            "label": "Native Sidecar",
+            "sub": "Capture · Custom Mode · Notes",
+            "layer": 1,
+            "status": "live",
+            "statusText": "Primary Entry",
+            "summary": "Lives beside your chat for quick project capture, default Custom Mode prompting, and focused reading.",
+            "details": [
+              "Multi-line Custom Mode prompt (Enter submits, Shift+Enter newline)",
+              "Quick toggle for Progress / Interactive Page / Both"
+            ],
+            "cite": [
+              "m0102"
+            ]
+          },
+          {
+            "id": "workspace",
+            "label": "Local Workspace Folder",
+            "sub": "conversations/ · pages/ · skills/",
+            "layer": 1,
+            "status": "live",
+            "statusText": "Local Plaintext",
+            "summary": "Stores transcripts, docs, and pages as plain local files you own forever.",
+            "details": [
+              "Stable message anchors (e.g. m0103) power citation lookups",
+              "Auto-syncs Skills for Codex and Claude Code"
+            ],
+            "cite": [
+              "m0103"
+            ]
+          },
+          {
+            "id": "skills",
+            "label": "Layered Skills + Agent",
+            "sub": "Base Contract + Custom / Presets",
+            "layer": 2,
+            "status": "live",
+            "statusText": "Extensible",
+            "summary": "Separates universal provenance/layout contracts from pluggable output templates.",
+            "details": [
+              "specleaf-summarize maintains source-cited Markdown",
+              "specleaf-interactive-page compiles self-contained offline HTML"
+            ],
+            "cite": [
+              "m0102"
+            ]
+          },
+          {
+            "id": "artifacts",
+            "label": "Markdown + Offline HTML",
+            "sub": "product.html · review.html",
+            "layer": 3,
+            "status": "live",
+            "statusText": "Zero Backend",
+            "summary": "Produces both versionable project specs and standalone interactive pages.",
+            "details": [
+              "Built-in offline MathML formulas and interactive SVG charts",
+              "Zero external CDN or server dependencies"
+            ],
+            "cite": [
+              "m0104"
+            ]
+          },
+          {
+            "id": "provenance",
+            "label": "Sandboxed Viewer & [1]",
+            "sub": "Sandbox iframe · postMessage",
+            "layer": 3,
+            "status": "live",
+            "statusText": "Isolated",
+            "summary": "Renders interactive pages inside a strict sandbox while resolving [1] citations to the original transcript drawer.",
+            "details": [
+              "Syncs light/dark theme automatically via postMessage",
+              "Distinguishes user decisions from AI suggestions"
+            ],
+            "cite": [
+              "m0103",
+              "m0104"
+            ]
+          }
+        ],
+        "edges": [
+          {
+            "from": "web-ai",
+            "to": "sidecar",
+            "label": "Capture turns",
+            "style": "solid"
+          },
+          {
+            "from": "sidecar",
+            "to": "workspace",
+            "label": "Sync anchors & Skills",
+            "style": "solid"
+          },
+          {
+            "from": "workspace",
+            "to": "skills",
+            "label": "Local read",
+            "style": "solid"
+          },
+          {
+            "from": "skills",
+            "to": "artifacts",
+            "label": "Compile outputs",
+            "style": "solid"
+          },
+          {
+            "from": "artifacts",
+            "to": "provenance",
+            "label": "Sandboxed view",
+            "style": "solid"
+          },
+          {
+            "from": "provenance",
+            "to": "workspace",
+            "label": "Resolve [1]",
+            "style": "dashed"
+          }
+        ],
+        "routes": [
+          {
+            "id": "r-capture",
+            "label": "End-to-End Pipeline",
+            "nodes": [
+              "web-ai",
+              "sidecar",
+              "workspace",
+              "skills",
+              "artifacts"
+            ]
+          },
+          {
+            "id": "r-verify",
+            "label": "Citation Verification Loop",
+            "nodes": [
+              "artifacts",
+              "provenance",
+              "workspace"
+            ]
+          }
+        ]
+      },
+      "matrix": {
+        "title": "Positioning Quadrant & Comparison",
+        "subtitle": "Click any point on the chart or chip below to compare how tools handle multi-AI synthesis and review",
+        "xAxis": [
+          "Single platform / static clip",
+          "Cross-platform web AI"
+        ],
+        "yAxis": [
+          "Flat memory snippets",
+          "Living docs + interactive pages"
+        ],
+        "quadrantPoints": [
+          {
+            "id": "specleaf",
+            "name": "SpecLeaf",
+            "x": 84,
+            "y": 86,
+            "highlight": true,
+            "note": "Cross-platform capture + local plaintext workspace + verifiable Markdown & offline interactive pages.",
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "id": "projects",
+            "name": "ChatGPT / Claude Projects",
+            "x": 24,
+            "y": 58,
+            "note": "Handy inside one vendor, but locked to a single platform with no offline interactive study or architecture views.",
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "id": "memory",
+            "name": "Mem0 / Supermemory",
+            "x": 78,
+            "y": 26,
+            "note": "Great for implicit model recall, not built for human-facing docs, interactive drills, or quote verification.",
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "id": "clippers",
+            "name": "Web Clippers / Notes",
+            "x": 34,
+            "y": 30,
+            "note": "Quick static archives that quickly go stale as discussions evolve across new chats.",
+            "cite": [
+              "m0101"
+            ]
+          }
+        ],
+        "columns": [
+          {
+            "id": "c1",
+            "name": "SpecLeaf"
+          },
+          {
+            "id": "c2",
+            "name": "Vendor Projects"
+          },
+          {
+            "id": "c3",
+            "name": "Vector Memory"
+          }
+        ],
+        "rows": [
+          {
+            "label": "Multi-AI synthesis",
+            "values": [
+              "ChatGPT, Claude, Gemini, etc.",
+              "Single platform",
+              "Supported"
+            ],
+            "cite": [
+              "m0105"
+            ]
+          },
+          {
+            "label": "Exact [1] quote audit",
+            "values": [
+              "One-click original Q&A",
+              "Manual scrolling",
+              "Implicit recall"
+            ],
+            "cite": [
+              "m0103"
+            ]
+          },
+          {
+            "label": "Offline interactive HTML",
+            "values": [
+              "Built-in compiler",
+              "None",
+              "None"
+            ],
+            "cite": [
+              "m0104"
+            ]
+          },
+          {
+            "label": "Local file ownership",
+            "values": [
+              "Plain local folder",
+              "Cloud hosted",
+              "Mostly cloud"
+            ],
+            "cite": [
+              "m0103"
+            ]
+          }
+        ]
+      },
+      "pivotsTitle": "Key Product Pivots",
+      "pivotsDefaultOpen": "first",
+      "pivots": [
+        {
+          "id": "p1",
+          "step": "Pivot 01",
+          "title": "From opaque 'Smart' button to default Custom Mode + layered Skills",
+          "status": "live",
+          "statusText": "Shipped in v0.2.0",
+          "oldAssumption": "A single automatic 'Smart' mode would cover most synthesis needs.",
+          "painPoint": "Users want wildly different outputs from their chats—architecture reviews, quiz banks, runbooks—and rigid templates block creativity.",
+          "decision": "Made Custom Mode the default multi-line prompt input while moving provenance and layout guarantees into a Base Contract plus pluggable presets.",
+          "takeaway": "Users steer the output freely while laying a clean foundation for a future community Workshop.",
+          "cite": [
+            "m0102"
+          ]
+        },
+        {
+          "id": "p2",
+          "step": "Pivot 02",
+          "title": "Expanding from Markdown specs to single-file offline interactive pages",
+          "status": "live",
+          "statusText": "Shipped in v0.2.0",
+          "oldAssumption": "Well-structured Markdown alone is enough for project reviews and exam prep.",
+          "painPoint": "Complex system trade-offs, quadrant positioning, and math drills are far easier to internalize when interactive.",
+          "decision": "Introduced specleaf-interactive-page with offline MathML rendering, clickable SVG diagrams, flashcards, and step-by-step drills.",
+          "takeaway": "The same chats now yield both handoff-ready specs and engaging personal review studios.",
+          "cite": [
+            "m0104"
+          ]
+        },
+        {
+          "id": "p3",
+          "step": "Pivot 03",
+          "title": "Committing to local-first plaintext workspaces",
+          "status": "live",
+          "statusText": "Core Principle",
+          "oldAssumption": "A hosted backend might simplify syncing and generation.",
+          "painPoint": "Users care deeply about chat privacy, and local agents like Codex and Claude Code already excel at long-context synthesis.",
+          "decision": "Keep capture, anchor mapping, and viewing 100% local, synced cleanly to a plain workspace folder.",
+          "takeaway": "Maximum privacy plus instant compatibility with every new local coding model.",
+          "cite": [
+            "m0103"
+          ]
+        }
+      ],
+      "tensionsTitle": "Key Trade-Offs",
+      "tensions": [
+        {
+          "id": "t1",
+          "title": "Freeform Custom Prompts vs. Fixed Presets",
+          "status": "decided",
+          "statusText": "Decided",
+          "optionA": {
+            "label": "Option A · Unconstrained prompts",
+            "summary": "Maximum flexibility, but citations and layout polish drift easily.",
+            "points": [
+              "Users can ask for anything",
+              "Inconsistent offline formatting"
+            ]
+          },
+          "optionB": {
+            "label": "Option B · Base Contract + Default Custom + Presets",
+            "summary": "Guarantee provenance and polish at the base layer, open Custom Mode by default, and keep one-click presets.",
+            "points": [
+              "Zero friction for newcomers",
+              "Unlimited creative freedom",
+              "Workshop-ready modularity"
+            ]
+          },
+          "verdict": "Adopted Option B: Custom Mode is default, backed by the SpecLeaf Base Contract.",
+          "cite": [
+            "m0102"
+          ]
+        },
+        {
+          "id": "t2",
+          "title": "Single-File Offline HTML vs. Hosted Web App",
+          "status": "decided",
+          "statusText": "Decided",
+          "optionA": {
+            "label": "Option A · Hosted renderer",
+            "summary": "Easy link sharing, but introduces accounts, cloud privacy concerns, and downtime.",
+            "points": [
+              "Requires backend hosting",
+              "Private chats must leave the device"
+            ]
+          },
+          "optionB": {
+            "label": "Option B · Offline HTML + Sandboxed Viewer",
+            "summary": "Compiles into a portable HTML file that opens anywhere and links back to local quotes.",
+            "points": [
+              "Works offline forever",
+              "Lives cleanly inside your project folder"
+            ]
+          },
+          "verdict": "Adopted Option B, paired with this static GitHub Pages gallery for zero-install live previews.",
+          "cite": [
+            "m0104"
+          ]
+        }
+      ],
+      "nextSteps": [
+        "Launch the SpecLeaf Workshop so users can share and import custom HTML templates and Skills.",
+        "Publish to Chrome Web Store and Edge Add-ons for one-click installation.",
+        "Expand capture fidelity and multimodal review across more web AI platforms."
+      ]
+    }
+  },
+  "study-zh": {
+    "kind": "study",
+    "lang": "zh",
+    "pageId": "demo-study-zh",
+    "projectId": "demo-calculus-series",
+    "handoffMarker": "<!-- chatatlas-handoff:v1 demo-calculus-series -->",
+    "contexts": {
+      "m0201": {
+        "title": "正项级数判别法选择策略",
+        "platform": "ChatGPT",
+        "question": "做无穷级数收敛判别时，比值判别法、根值判别法和比较判别法总是混，有没有一套清晰的第一眼判断顺序？",
+        "answer": "建议按通项结构分三步看：\n1. 先看必要条件：若 $\\lim_{n \\to \\infty} u_n \\ne 0$ 直接发散；\n2. 见到阶乘 $n!$、指数 $a^n$ 优先用比值判别法 $\\lim |u_{n+1}/u_n|$；见到整体 $n$ 次方优先用根值判别法；\n3. 见到有理分式或根式（如 $\\frac{1}{n^2+1}$）优先抓主部与 $p$-级数做极限比较。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 提问"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 判别顺序"
+          }
+        ]
+      },
+      "m0202": {
+        "title": "交错级数与绝对收敛、条件收敛",
+        "platform": "Claude",
+        "question": "莱布尼茨判别法证明了 $\\sum \\frac{(-1)^{n-1}}{n}$ 收敛，那它为什么只是条件收敛而不是绝对收敛？",
+        "answer": "对通项取绝对值后得到调和级数 $\\sum_{n=1}^{\\infty} \\frac{1}{n}$（即 $p=1$ 的 $p$-级数），它发散。因此原级数收敛但绝对值级数发散，属于典型的**条件收敛**；而当 $p > 1$ 时 $\\sum \\frac{1}{n^p}$ 收敛，此时交错 $p$-级数是**绝对收敛**的。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 澄清"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 概念区分"
+          }
+        ]
+      },
+      "m0203": {
+        "title": "Cauchy–Hadamard 收敛半径公式",
+        "platform": "ChatGPT",
+        "question": "如果幂级数的系数 $a_n$ 出现缺项或者正负震荡导致比值极限不存在，收敛半径该怎么求？",
+        "answer": "当普通比值极限不存在时，使用最一般的 Cauchy–Hadamard 公式：\n$$R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}$$\n其中规定 $0^{-1} = +\\infty$，$(+\\infty)^{-1} = 0$。若通项缺项（如只有偶次项），直接对完整通项 $|a_k x^{2k}|$ 做根值或比值检验往往更不易出错。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 提问"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 公式推导"
+          }
+        ]
+      },
+      "m0204": {
+        "title": "收敛区间端点必须单独检验",
+        "platform": "DeepSeek",
+        "question": "算出幂级数 $\\sum_{n=1}^{\\infty} \\frac{x^n}{n}$ 的收敛半径 $R=1$ 后，能直接写成收敛域 $(-1, 1)$ 吗？",
+        "answer": "千万不能省略端点检验！比值/根值法在端点处极限恒为 $1$，失效了：\n- 代入 $x = 1$ 得调和级数 $\\sum \\frac{1}{n}$，发散；\n- 代入 $x = -1$ 得交错调和级数 $\\sum \\frac{(-1)^n}{n}$，由莱布尼茨判别法收敛。\n所以完整收敛域是 $[-1, 1)$。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 易错尝试"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 纠偏解析"
+          }
+        ]
+      },
+      "m0205": {
+        "title": "用已知展开式快速求幂级数和函数",
+        "platform": "Claude",
+        "question": "遇到 $\\sum_{n=1}^{\\infty} n x^{n-1}$ 这种带系数的幂级数，怎么快速求它的和函数？",
+        "answer": "利用收敛区间内的逐项求导/逐项积分定理！注意到 $n x^{n-1} = (x^n)'$，在 $|x| < 1$ 内直接对几何级数 $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$ 逐项求导，立刻得到和函数 $\\frac{1}{(1-x)^2}$。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 提问"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 逐项求导"
+          }
+        ]
+      },
+      "m0206": {
+        "title": "比值法极限等于 1 时的典型陷阱",
+        "platform": "ChatGPT",
+        "question": "为什么 $\\sum \\frac{1}{n}$ 和 $\\sum \\frac{1}{n^2}$ 用比值法算出来都是 $\\rho = 1$，一个发散一个收敛？",
+        "answer": "因为比值法只能刻画**指数级**衰减（如 $q^n$），对于多项式级别（$1/n^p$）的衰减，相邻两项之比 $\\frac{n^p}{(n+1)^p} \\to 1$，无法分辨收敛与否。见到 $\\rho = 1$ 必须立刻换用比较判别法、积分判别法或 $p$-级数结论。",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "用户 · 追问"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · 边界说明"
+          }
+        ]
+      }
+    },
+    "data": {
+      "kind": "study",
+      "lang": "zh",
+      "pageId": "demo-study-zh",
+      "title": "高等数学 · 无穷级数收敛判别复习台",
+      "intro": "由多轮 AI 答疑对话自动编译而成的双栏离线刷题工作室：左侧常驻题号矩阵与章节筛选，支持离线 MathML 数学公式、分步手写推导、闪卡自测与 [1] 原话回溯。",
+      "introCite": [
+        "m0201"
+      ],
+      "items": [
+        {
+          "id": "t-pos",
+          "group": "正项级数判别",
+          "title": "三步首选判别顺序（必要条件 → 比值/根值 → 比较）",
+          "body": "拿到正项级数 $\\sum u_n$ 先看 $\\lim_{n \\to \\infty} u_n$ 是否为 $0$；含阶乘 $n!$ 或 $a^n$ 优先比值法 $\\rho = \\lim_{n \\to \\infty} \\left|\\frac{u_{n+1}}{u_n}\\right|$；含整体 $n$ 次方优先根值法；有理分式直接抓最高次幂与 $p$-级数 $\\sum \\frac{1}{n^p}$ 做极限比较。",
+          "tags": [
+            "高频考点",
+            "判别顺序"
+          ],
+          "status": "practiced",
+          "cite": [
+            "m0201"
+          ]
+        },
+        {
+          "id": "t-alt",
+          "group": "正项级数判别",
+          "title": "交错级数、绝对收敛与条件收敛",
+          "body": "对于交错级数 $\\sum_{n=1}^{\\infty} (-1)^{n-1} u_n$（$u_n > 0$），若 $u_n$ 单调递减且 $\\lim_{n \\to \\infty} u_n = 0$，则必收敛（莱布尼茨判别法）。若 $\\sum |u_n|$ 也收敛称为**绝对收敛**；否则称为**条件收敛**（如交错调和级数）。",
+          "tags": [
+            "莱布尼茨",
+            "易混概念"
+          ],
+          "status": "taught",
+          "cite": [
+            "m0202"
+          ]
+        },
+        {
+          "id": "t-radius",
+          "group": "幂级数与收敛域",
+          "title": "Cauchy–Hadamard 收敛半径与端点检验",
+          "body": "一般幂级数 $\\sum_{n=0}^{\\infty} a_n x^n$ 的收敛半径满足 $R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}$。算出 $R$ 后，**必须把端点 $x = \\pm R$ 单独代回原级数检验**，因为比值与根值法在端点处恒给出 $\\rho = 1$。",
+          "tags": [
+            "收敛半径",
+            "端点必检"
+          ],
+          "status": "next",
+          "cite": [
+            "m0203",
+            "m0204"
+          ]
+        },
+        {
+          "id": "t-sum",
+          "group": "幂级数与收敛域",
+          "title": "逐项求导与逐项积分求和函数",
+          "body": "在收敛区间 $(-R, R)$ 内，幂级数可逐项求导与逐项积分且收敛半径不变。常以几何级数 $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$ 为母函数，通过乘 $x$、求导或积分快速还原和函数。",
+          "tags": [
+            "和函数",
+            "核心技巧"
+          ],
+          "status": "taught",
+          "cite": [
+            "m0205"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "q1",
+          "topic": "t-pos",
+          "prompt": "判断级数 $\\sum_{n=1}^{\\infty} \\frac{n!}{n^n}$ 的敛散性时，最顺手的判别法与结论是？",
+          "formula": "\\sum_{n=1}^{\\infty} \\frac{n!}{n^n}",
+          "options": [
+            "比值判别法：极限 $\\rho = \\frac{1}{e} < 1$，收敛",
+            "比值判别法：极限 $\\rho = e > 1$，发散",
+            "比值判别法：极限 $\\rho = 1$，无法判断",
+            "通项不趋于 $0$，直接发散"
+          ],
+          "correct": 0,
+          "hint": "计算 $\\frac{u_{n+1}}{u_n} = \\frac{n^n}{(n+1)^n} = \\frac{1}{(1 + 1/n)^n}$。",
+          "explanation": "见到阶乘优先使用比值判别法：$\\lim_{n \\to \\infty} \\frac{u_{n+1}}{u_n} = \\lim_{n \\to \\infty} \\frac{1}{(1 + \\frac{1}{n})^n} = \\frac{1}{e} < 1$，故级数收敛。",
+          "cite": [
+            "m0201"
+          ]
+        },
+        {
+          "id": "q2",
+          "topic": "t-pos",
+          "prompt": "对于正项级数 $\\sum \\frac{1}{n}$ 与 $\\sum \\frac{1}{n^2}$，使用比值判别法算出的 $\\rho$ 均为 $1$，这说明什么？",
+          "options": [
+            "两者都必定收敛",
+            "比值判别法在 $\\rho = 1$ 时失效，需改用 $p$-级数或比较判别法",
+            "两者都必定发散",
+            "说明通项极限不存在"
+          ],
+          "correct": 1,
+          "hint": "想想比值判别法为什么只能识别指数级衰减。",
+          "explanation": "多项式衰减 $\\frac{1}{n^p}$ 的相邻项比值恒趋于 $1$，因此 $\\rho = 1$ 是比值法的失效边界，必须切换至 $p$-级数（$p > 1$ 收敛，$p \\le 1$ 发散）或比较判别法。",
+          "cite": [
+            "m0206"
+          ]
+        },
+        {
+          "id": "q3",
+          "topic": "t-alt",
+          "prompt": "级数 $\\sum_{n=1}^{\\infty} \\frac{(-1)^{n-1}}{n^p}$ 在什么范围内是「条件收敛」？",
+          "formula": "\\sum_{n=1}^{\\infty} \\frac{(-1)^{n-1}}{n^p}",
+          "options": [
+            "$p > 1$",
+            "$0 < p \\le 1$",
+            "$p \\le 0$",
+            "对一切实数 $p$ 均条件收敛"
+          ],
+          "correct": 1,
+          "hint": "同时检查原级数（莱布尼茨）与绝对值级数（$p$-级数）。",
+          "explanation": "当 $0 < p \\le 1$ 时，$\\frac{1}{n^p}$ 单调趋于 $0$ 故原级数由莱布尼茨判别法收敛；但绝对值级数 $\\sum \\frac{1}{n^p}$ 发散，因此恰为条件收敛。当 $p > 1$ 时为绝对收敛。",
+          "cite": [
+            "m0202"
+          ]
+        },
+        {
+          "id": "q4",
+          "topic": "t-radius",
+          "prompt": "利用 Cauchy–Hadamard 公式说明：若 $a_n = 2^n$（$n$ 为偶数）且 $a_n = 3^n$（$n$ 为奇数），幂级数 $\\sum_{n=0}^{\\infty} a_n x^n$ 的收敛半径 $R$ 是多少？",
+          "formula": "R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}",
+          "hint": "分别看偶数项与奇数项开 $n$ 次方后的上极限。",
+          "explanation": "第一步：计算 $\\sqrt[n]{|a_n|}$。当 $n$ 为偶数时等于 $2$，当 $n$ 为奇数时等于 $3$。\n第二步：取上极限 $\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|} = \\max(2, 3) = 3$。\n第三步：代入 Cauchy–Hadamard 公式得 $R = 3^{-1} = \\frac{1}{3}$。",
+          "cite": [
+            "m0203"
+          ]
+        },
+        {
+          "id": "q5",
+          "topic": "t-radius",
+          "prompt": "求幂级数 $\\sum_{n=1}^{\\infty} \\frac{x^n}{n}$ 的完整收敛域（含端点检验）：",
+          "formula": "\\sum_{n=1}^{\\infty} \\frac{x^n}{n}",
+          "options": [
+            "$(-1, 1)$",
+            "$[-1, 1)$",
+            "$(-1, 1]$",
+            "$[-1, 1]$"
+          ],
+          "correct": 1,
+          "hint": "先算 $R = 1$，再分别代入 $x = 1$ 和 $x = -1$。",
+          "explanation": "由比值法得收敛半径 $R = 1$。代入 $x = 1$ 得调和级数 $\\sum \\frac{1}{n}$ 发散；代入 $x = -1$ 得交错调和级数 $\\sum \\frac{(-1)^n}{n}$ 收敛。故完整收敛域为 $[-1, 1)$。",
+          "cite": [
+            "m0204"
+          ]
+        },
+        {
+          "id": "q6",
+          "topic": "t-sum",
+          "prompt": "请写出在 $|x| < 1$ 内求幂级数 $\\sum_{n=1}^{\\infty} n x^{n-1}$ 和函数的关键步骤。",
+          "formula": "S(x) = \\sum_{n=1}^{\\infty} n x^{n-1}, \\quad |x| < 1",
+          "hint": "对比几何级数 $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$ 并考虑逐项求导。",
+          "explanation": "第一步：写出已知母函数 $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$（$|x| < 1$）。\n第二步：利用收敛区间内可逐项求导的性质，对两边同时关于 $x$ 求导。\n第三步：左边变为 $\\sum_{n=1}^{\\infty} n x^{n-1}$，右边为 $\\left(\\frac{1}{1-x}\\right)' = \\frac{1}{(1-x)^2}$，即得 $S(x) = \\frac{1}{(1-x)^2}$。",
+          "cite": [
+            "m0205"
+          ]
+        }
+      ],
+      "flashcards": [
+        {
+          "id": "f1",
+          "topic": "t-pos",
+          "front": "见到阶乘 $n!$ 与指数 $a^n$ 混在一起，第一反应选哪个判别法？",
+          "back": "**比值判别法**：计算 $\\rho = \\lim_{n \\to \\infty} \\left|\\frac{u_{n+1}}{u_n}\\right|$，$\\rho < 1$ 收敛，$\\rho > 1$ 发散，$\\rho = 1$ 失效换方法。",
+          "cite": [
+            "m0201"
+          ]
+        },
+        {
+          "id": "f2",
+          "topic": "t-alt",
+          "front": "如何一句话区分「绝对收敛」与「条件收敛」？",
+          "back": "加上绝对值仍收敛 = **绝对收敛**；原级数收敛但加绝对值发散 = **条件收敛**（典型例子：$\\sum \\frac{(-1)^{n-1}}{n}$）。",
+          "cite": [
+            "m0202"
+          ]
+        },
+        {
+          "id": "f3",
+          "topic": "t-radius",
+          "front": "系数震荡或缺项导致比值极限不存在时，用什么公式求收敛半径？",
+          "back": "Cauchy–Hadamard 公式：$R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}$；随后务必单独检验端点 $x = \\pm R$。",
+          "cite": [
+            "m0203",
+            "m0204"
+          ]
+        },
+        {
+          "id": "f4",
+          "topic": "t-sum",
+          "front": "逐项求导或逐项积分会改变幂级数的收敛半径吗？",
+          "back": "**不会改变收敛半径 $R$**，但**可能改变端点的敛散性**（求导可能丢端点，积分可能增端点），端点需重新检验。",
+          "cite": [
+            "m0205"
+          ]
+        }
+      ],
+      "path": {
+        "title": "两阶段掌握无穷级数",
+        "current": "st-1",
+        "stages": [
+          {
+            "id": "st-1",
+            "title": "阶段一：常数项级数判别",
+            "status": "practiced",
+            "goal": "能在一眼看清通项结构后选对判别法，并准确区分绝对收敛与条件收敛。",
+            "topics": [
+              "t-pos",
+              "t-alt"
+            ],
+            "nextAction": {
+              "intent": "practice",
+              "label": "刷阶段一习题（3 题）"
+            },
+            "cite": [
+              "m0201",
+              "m0202"
+            ]
+          },
+          {
+            "id": "st-2",
+            "title": "阶段二：幂级数收敛域与和函数",
+            "status": "next",
+            "goal": "熟练使用 Cauchy–Hadamard 公式、补齐端点检验，并用逐项求导还原和函数。",
+            "topics": [
+              "t-radius",
+              "t-sum"
+            ],
+            "nextAction": {
+              "intent": "practice",
+              "label": "刷阶段二习题（3 题）"
+            },
+            "cite": [
+              "m0203",
+              "m0204",
+              "m0205"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "study-en": {
+    "kind": "study",
+    "lang": "en",
+    "pageId": "demo-study-en",
+    "projectId": "demo-calculus-series",
+    "handoffMarker": "<!-- chatatlas-handoff:v1 demo-calculus-series -->",
+    "contexts": {
+      "m0201": {
+        "title": "Choosing the right positive-series test",
+        "platform": "ChatGPT",
+        "question": "I always mix up the Ratio Test, Root Test, and Limit Comparison Test. Is there a reliable first-glance decision order?",
+        "answer": "Follow a 3-step scan:\n1. Divergence test first: if $\\lim_{n \\to \\infty} u_n \\ne 0$, it diverges immediately;\n2. Factorials $n!$ or exponentials $a^n$ -> Ratio Test $\\lim |u_{n+1}/u_n|$; whole $n$-th powers -> Root Test;\n3. Rational or radical expressions (like $\\frac{1}{n^2+1}$) -> keep leading powers and use Limit Comparison against a $p$-series.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Question"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Decision flow"
+          }
+        ]
+      },
+      "m0202": {
+        "title": "Absolute vs. conditional convergence",
+        "platform": "Claude",
+        "question": "Leibniz's test shows $\\sum \\frac{(-1)^{n-1}}{n}$ converges—why is it only conditionally convergent?",
+        "answer": "Taking absolute values produces the harmonic series $\\sum_{n=1}^{\\infty} \\frac{1}{n}$ ($p=1$), which diverges. A series that converges while its absolute series diverges is **conditionally convergent**. For $p > 1$, $\\sum \\frac{1}{n^p}$ converges, making it **absolutely convergent**.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Clarification"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Distinction"
+          }
+        ]
+      },
+      "m0203": {
+        "title": "Cauchy–Hadamard radius of convergence",
+        "platform": "ChatGPT",
+        "question": "How do I find the radius of convergence when coefficients oscillate or skip powers so the ratio limit doesn't exist?",
+        "answer": "Use the general Cauchy–Hadamard formula:\n$$R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}$$\nwith $0^{-1} = +\\infty$ and $(+\\infty)^{-1} = 0$. For lacunary series (such as even powers only), applying the Ratio or Root test directly to the full term $|a_k x^{2k}|$ is often even safer.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Question"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Formula"
+          }
+        ]
+      },
+      "m0204": {
+        "title": "Never skip endpoint checks",
+        "platform": "DeepSeek",
+        "question": "Once I compute $R=1$ for $\\sum_{n=1}^{\\infty} \\frac{x^n}{n}$, can I immediately write $(-1, 1)$ as the interval of convergence?",
+        "answer": "Always test both endpoints separately because Ratio/Root tests give $\\rho = 1$ (inconclusive) at $|x|=R$:\n- At $x = 1$: harmonic series $\\sum \\frac{1}{n}$ diverges;\n- At $x = -1$: alternating harmonic series $\\sum \\frac{(-1)^n}{n}$ converges by Leibniz's test.\nThus the exact interval of convergence is $[-1, 1)$.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Attempt"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Correction"
+          }
+        ]
+      },
+      "m0205": {
+        "title": "Summing power series via termwise differentiation",
+        "platform": "Claude",
+        "question": "How can I quickly evaluate $\\sum_{n=1}^{\\infty} n x^{n-1}$ inside its radius of convergence?",
+        "answer": "Use term-by-term differentiation inside $|x| < 1$. Since $n x^{n-1} = (x^n)'$, differentiate the geometric series $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$ termwise to immediately obtain $\\frac{1}{(1-x)^2}$.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Question"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Technique"
+          }
+        ]
+      },
+      "m0206": {
+        "title": "Why Ratio Test fails at rho = 1",
+        "platform": "ChatGPT",
+        "question": "Why do both $\\sum \\frac{1}{n}$ and $\\sum \\frac{1}{n^2}$ give $\\rho = 1$ under the Ratio Test even though one diverges and one converges?",
+        "answer": "The Ratio Test detects **exponential** decay ($q^n$). Polynomial decay ($1/n^p$) always satisfies $\\frac{n^p}{(n+1)^p} \\to 1$, so $\\rho = 1$ carries no information—switch immediately to Comparison, Integral, or $p$-series tests.",
+        "turns": [
+          {
+            "field": "question",
+            "role": "user",
+            "label": "User · Question"
+          },
+          {
+            "field": "answer",
+            "role": "assistant",
+            "label": "AI · Boundary"
+          }
+        ]
+      }
+    },
+    "data": {
+      "kind": "study",
+      "lang": "en",
+      "pageId": "demo-study-en",
+      "title": "Calculus · Infinite Series Drill Studio",
+      "intro": "Compiled directly from multi-turn AI tutoring chats into a two-column offline study studio: persistent question matrix, balanced native MathML math formulas, step-by-step written reveals, flashcards, and [1] source traceability.",
+      "introCite": [
+        "m0201"
+      ],
+      "items": [
+        {
+          "id": "t-pos",
+          "group": "Positive Series Tests",
+          "title": "3-Step First-Glance Order (Divergence -> Ratio/Root -> Comparison)",
+          "body": "Always check $\\lim_{n \\to \\infty} u_n = 0$ first. Factorials $n!$ or exponentials $a^n$ call for the Ratio Test $\\rho = \\lim_{n \\to \\infty} \\left|\\frac{u_{n+1}}{u_n}\\right|$; whole $n$-th powers suit the Root Test; rational expressions match a $p$-series $\\sum \\frac{1}{n^p}$ via Limit Comparison.",
+          "tags": [
+            "High Yield",
+            "Workflow"
+          ],
+          "status": "practiced",
+          "cite": [
+            "m0201"
+          ]
+        },
+        {
+          "id": "t-alt",
+          "group": "Positive Series Tests",
+          "title": "Alternating Series: Absolute vs. Conditional Convergence",
+          "body": "For $\\sum_{n=1}^{\\infty} (-1)^{n-1} u_n$ ($u_n > 0$), if $u_n$ decreases monotonically to $0$, it converges by Leibniz's test. If $\\sum |u_n|$ also converges, it is **absolutely convergent**; otherwise it is **conditionally convergent**.",
+          "tags": [
+            "Leibniz",
+            "Key Distinction"
+          ],
+          "status": "taught",
+          "cite": [
+            "m0202"
+          ]
+        },
+        {
+          "id": "t-radius",
+          "group": "Power Series & Radius",
+          "title": "Cauchy–Hadamard Radius & Mandatory Endpoint Checks",
+          "body": "For $\\sum_{n=0}^{\\infty} a_n x^n$, the radius of convergence is $R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}$. Always substitute $x = \\pm R$ back into the original series because Ratio and Root tests are inconclusive ($\\rho = 1$) at the boundary.",
+          "tags": [
+            "Radius",
+            "Endpoints"
+          ],
+          "status": "next",
+          "cite": [
+            "m0203",
+            "m0204"
+          ]
+        },
+        {
+          "id": "t-sum",
+          "group": "Power Series & Radius",
+          "title": "Termwise Differentiation & Integration",
+          "body": "Inside $(-R, R)$, power series may be differentiated or integrated term by term without changing $R$. Start from the geometric series $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$ and transform it step by step.",
+          "tags": [
+            "Sum Function",
+            "Technique"
+          ],
+          "status": "taught",
+          "cite": [
+            "m0205"
+          ]
+        }
+      ],
+      "questions": [
+        {
+          "id": "q1",
+          "topic": "t-pos",
+          "prompt": "Which test and conclusion best apply to $\\sum_{n=1}^{\\infty} \\frac{n!}{n^n}$?",
+          "formula": "\\sum_{n=1}^{\\infty} \\frac{n!}{n^n}",
+          "options": [
+            "Ratio Test: $\\rho = \\frac{1}{e} < 1$, converges",
+            "Ratio Test: $\\rho = e > 1$, diverges",
+            "Ratio Test: $\\rho = 1$, inconclusive",
+            "Term does not approach $0$, diverges immediately"
+          ],
+          "correct": 0,
+          "hint": "Simplify $\\frac{u_{n+1}}{u_n} = \\frac{n^n}{(n+1)^n} = \\frac{1}{(1 + 1/n)^n}$.",
+          "explanation": "Factorials signal the Ratio Test: $\\lim_{n \\to \\infty} \\frac{u_{n+1}}{u_n} = \\lim_{n \\to \\infty} \\frac{1}{(1 + \\frac{1}{n})^n} = \\frac{1}{e} < 1$, so the series converges.",
+          "cite": [
+            "m0201"
+          ]
+        },
+        {
+          "id": "q2",
+          "topic": "t-pos",
+          "prompt": "Both $\\sum \\frac{1}{n}$ and $\\sum \\frac{1}{n^2}$ yield $\\rho = 1$ under the Ratio Test. What does that tell us?",
+          "options": [
+            "Both series must converge",
+            "The Ratio Test is inconclusive at $\\rho = 1$; switch to Comparison or $p$-series",
+            "Both series must diverge",
+            "The term limit fails to exist"
+          ],
+          "correct": 1,
+          "hint": "Ratio Test distinguishes exponential decay, not polynomial decay.",
+          "explanation": "For polynomial decay $1/n^p$, consecutive ratios always tend to $1$. Whenever $\\rho = 1$, switch immediately to $p$-series ($p > 1$ converges) or Limit Comparison.",
+          "cite": [
+            "m0206"
+          ]
+        },
+        {
+          "id": "q3",
+          "topic": "t-alt",
+          "prompt": "For which values of $p$ is $\\sum_{n=1}^{\\infty} \\frac{(-1)^{n-1}}{n^p}$ conditionally convergent?",
+          "formula": "\\sum_{n=1}^{\\infty} \\frac{(-1)^{n-1}}{n^p}",
+          "options": [
+            "$p > 1$",
+            "$0 < p \\le 1$",
+            "$p \\le 0$",
+            "All real numbers $p$"
+          ],
+          "correct": 1,
+          "hint": "Check both Leibniz convergence and absolute $p$-series divergence.",
+          "explanation": "For $0 < p \\le 1$, $1/n^p \\downarrow 0$ so the alternating series converges by Leibniz, while $\\sum 1/n^p$ diverges—making it conditionally convergent.",
+          "cite": [
+            "m0202"
+          ]
+        },
+        {
+          "id": "q4",
+          "topic": "t-radius",
+          "prompt": "Using Cauchy–Hadamard, find the radius of convergence $R$ of $\\sum_{n=0}^{\\infty} a_n x^n$ where $a_n = 2^n$ (even $n$) and $a_n = 3^n$ (odd $n$).",
+          "formula": "R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}",
+          "hint": "Compute $\\sqrt[n]{|a_n|}$ separately for even and odd indices, then take the limsup.",
+          "explanation": "Step 1: $\\sqrt[n]{|a_n|}$ equals $2$ on even $n$ and $3$ on odd $n$.\nStep 2: Take the limit superior: $\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|} = \\max(2, 3) = 3$.\nStep 3: Apply Cauchy–Hadamard to get $R = 3^{-1} = \\frac{1}{3}$.",
+          "cite": [
+            "m0203"
+          ]
+        },
+        {
+          "id": "q5",
+          "topic": "t-radius",
+          "prompt": "What is the exact interval of convergence (including endpoints) for $\\sum_{n=1}^{\\infty} \\frac{x^n}{n}$?",
+          "formula": "\\sum_{n=1}^{\\infty} \\frac{x^n}{n}",
+          "options": [
+            "$(-1, 1)$",
+            "$[-1, 1)$",
+            "$(-1, 1]$",
+            "$[-1, 1]$"
+          ],
+          "correct": 1,
+          "hint": "First find $R = 1$, then test $x = 1$ and $x = -1$ separately.",
+          "explanation": "Ratio Test gives $R = 1$. At $x = 1$, the harmonic series $\\sum \\frac{1}{n}$ diverges; at $x = -1$, the alternating harmonic series converges by Leibniz. Hence $[-1, 1)$.",
+          "cite": [
+            "m0204"
+          ]
+        },
+        {
+          "id": "q6",
+          "topic": "t-sum",
+          "prompt": "Outline the key steps to find the closed-form sum of $\\sum_{n=1}^{\\infty} n x^{n-1}$ for $|x| < 1$.",
+          "formula": "S(x) = \\sum_{n=1}^{\\infty} n x^{n-1}, \\quad |x| < 1",
+          "hint": "Relate it to the geometric series $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$.",
+          "explanation": "Step 1: Start from $\\sum_{n=0}^{\\infty} x^n = \\frac{1}{1-x}$ for $|x| < 1$.\nStep 2: Differentiate both sides termwise inside the interval of convergence.\nStep 3: This yields $\\sum_{n=1}^{\\infty} n x^{n-1} = \\left(\\frac{1}{1-x}\\right)' = \\frac{1}{(1-x)^2}$.",
+          "cite": [
+            "m0205"
+          ]
+        }
+      ],
+      "flashcards": [
+        {
+          "id": "f1",
+          "topic": "t-pos",
+          "front": "Factorials $n!$ mixed with exponentials $a^n$ — which test first?",
+          "back": "**Ratio Test**: compute $\\rho = \\lim_{n \\to \\infty} \\left|\\frac{u_{n+1}}{u_n}\\right|$. Converges if $\\rho < 1$, diverges if $\\rho > 1$, inconclusive if $\\rho = 1$.",
+          "cite": [
+            "m0201"
+          ]
+        },
+        {
+          "id": "f2",
+          "topic": "t-alt",
+          "front": "One-line difference between absolute and conditional convergence?",
+          "back": "Absolute series converges = **absolutely convergent**; original converges while absolute series diverges = **conditionally convergent**.",
+          "cite": [
+            "m0202"
+          ]
+        },
+        {
+          "id": "f3",
+          "topic": "t-radius",
+          "front": "What formula finds $R$ when coefficients oscillate or skip powers?",
+          "back": "Cauchy–Hadamard: $R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}$, followed by mandatory endpoint checks at $x = \\pm R$.",
+          "cite": [
+            "m0203",
+            "m0204"
+          ]
+        },
+        {
+          "id": "f4",
+          "topic": "t-sum",
+          "front": "Does termwise differentiation or integration change the radius $R$?",
+          "back": "**No**—$R$ stays identical, though endpoint convergence can change and must be rechecked.",
+          "cite": [
+            "m0205"
+          ]
+        }
+      ],
+      "path": {
+        "title": "2-Stage Series Mastery Path",
+        "current": "st-1",
+        "stages": [
+          {
+            "id": "st-1",
+            "title": "Stage 1: Numerical Series Tests",
+            "status": "practiced",
+            "goal": "Choose the right convergence test at first glance and distinguish absolute vs. conditional convergence.",
+            "topics": [
+              "t-pos",
+              "t-alt"
+            ],
+            "nextAction": {
+              "intent": "practice",
+              "label": "Drill Stage 1 (3 Qs)"
+            },
+            "cite": [
+              "m0201",
+              "m0202"
+            ]
+          },
+          {
+            "id": "st-2",
+            "title": "Stage 2: Power Series & Sum Functions",
+            "status": "next",
+            "goal": "Apply Cauchy–Hadamard, verify endpoints every time, and sum series via termwise differentiation.",
+            "topics": [
+              "t-radius",
+              "t-sum"
+            ],
+            "nextAction": {
+              "intent": "practice",
+              "label": "Drill Stage 2 (3 Qs)"
+            },
+            "cite": [
+              "m0203",
+              "m0204",
+              "m0205"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

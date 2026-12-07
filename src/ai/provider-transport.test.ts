@@ -12,7 +12,7 @@ const sse = (text: string) => new Response(text, { headers: { "content-type": "t
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("provider response lifecycle", () => {
-  it.each(["reading", "synthesis"])("includes JSON in %s batch messages before sending JSON mode", async (stage) => {
+  it("includes JSON in messages before sending JSON mode", async () => {
     vi.stubGlobal("fetch", vi.fn(async (_url, init: RequestInit) => {
       const body = JSON.parse(init.body as string);
       expect(body.response_format).toEqual({ type: "json_object" });
@@ -20,7 +20,7 @@ describe("provider response lifecycle", () => {
       return new Response(JSON.stringify({ choices: [{ message: { content: '{"notes":[{"title":"笔记","text":"中文正文"}]}' }, finish_reason: "stop" }] }));
     }));
     const validate = vi.fn((value: unknown) => value);
-    await expect(createAIProvider({ ...settings, streaming: false }).generateStructured({ system: "整理材料", prompt: JSON.stringify({ intent: "复习", mode: "review", locale: "zh-CN", passages: [{ id: "p1", text: "原文" }], coverage: { stage, final: false } }), taskType: "focus_session", validate })).resolves.toMatchObject({ sections: [{ title: "笔记", body: "中文正文" }] });
+    await expect(createAIProvider({ ...settings, streaming: false }).generateStructured({ system: "读取材料", prompt: "原文", validate })).resolves.toMatchObject({ notes: [{ title: "笔记", text: "中文正文" }] });
     expect(validate).toHaveBeenCalledOnce();
     expect(fetch).toHaveBeenCalledOnce();
   });

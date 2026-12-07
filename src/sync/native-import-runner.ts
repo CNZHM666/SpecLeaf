@@ -3,7 +3,8 @@ import type { NativeImportSource, NativeTransport } from "../shared/native-impor
 import { NativeHistoryAdapter } from "./native-history-adapter";
 import { getImportJob, saveImportJob } from "../storage/import-jobs";
 import { getConversation, saveConversation, saveDiscoveredConversations, setConversationHydrationState } from "../storage/conversations";
-import { saveConversationCapture } from "../storage/messages";
+import { getMessagesForConversation, saveConversationCapture } from "../storage/messages";
+import { hydrateCaptureImages } from "../background/image-fetch";
 import { isCurrentHydrationComplete } from "./import-state";
 
 class NativeImportPaused extends Error {}
@@ -171,7 +172,10 @@ export function createNativeImportRunner(transport: NativeTransport, broadcast: 
           check();
           const latest = await getConversation(id);
           if (latest?.rawRevision !== conversation.rawRevision) throw Error("读取期间原始对话已更新，请重试 / Source changed during import");
-          await saveConversationCapture(capture, { warmIndex: false });
+          const previous = await getMessagesForConversation(id, { cache: false }).catch(() => []);
+          const skipReferences = new Set(previous.flatMap(message => (message.imageSources ?? []).map(item => item.reference)));
+          const hydrated = await hydrateCaptureImages(capture, { skipReferences }).catch(() => capture);
+          await saveConversationCapture(hydrated);
           if (!job.persistedIds.includes(id)) job.persistedIds.push(id);
           job.failedIds = job.failedIds.filter(item => item !== id);
           if (job.failureReasons) delete job.failureReasons[id];

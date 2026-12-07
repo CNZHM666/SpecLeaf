@@ -39,7 +39,7 @@ it("announces committed versions, edits and trash changes while keeping previews
 });
 
 it("retains the sidebar preference and pending links across publication and rejects overlapping edits", async () => {
-  const project=await createLivingProject("Concurrent project","","en","concise");
+  const project=await createLivingProject("Concurrent project","","en");
   const preview={...project,id:"revision",status:"preview" as const,sidecarWritingMode:"handoff" as const,
     rootSessionId:project.id,wikiPublishBasis:wikiPublishBasis(project),createdAt:project.createdAt+1};
   await saveFocusSession(preview);

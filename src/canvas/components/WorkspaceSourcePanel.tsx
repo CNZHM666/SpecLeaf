@@ -15,6 +15,9 @@ import { exactSourceSentence, narrowQuotePassages } from "../narrow-quote";
 import { evidenceConditionDescription, evidenceConditionDescriptionMatches, evidenceConditions, evidenceConditionsMatch } from "../evidence-conditions";
 import { ProjectExampleContext } from "../project-example-context";
 import { SourceMessageContent } from "./SourceMessageContent";
+import { readerMessageBodyStart } from "../reader-message-body";
+import { reanchorWikiUnit, wikiUnitAssertionIssues } from "../../ai/wiki-unit-fidelity";
+import { wikiEvidenceReviewReason, type WikiCoverageItem } from "../../shared/wiki-coverage-notices";
 import { WorkspacePaneResize } from "./WorkspacePaneResize";
 import { chapterEvidence, evidenceSnapshotKey, evidenceVersion, evidenceReadingGroups,ambiguousEvidenceVersion } from "../../shared/evidence-identity";
 import { invalidateMessageReadCache, messageReadCacheRevision } from "../../storage/message-read-cache";
@@ -125,13 +128,46 @@ function HolderQuestion({ point, zh, asked, canEdit, originalLocated, onAnswer, 
       </span> : null}
     </div></div>;
 }
+type PendingEvidenceReview = {
+  item: WikiCoverageItem;
+  onOmit: (omit: boolean) => Promise<void>;
+  onReadWritten?: () => void;
+};
+
+function PendingEvidenceActions({ review, zh }: { review: PendingEvidenceReview; zh: boolean }) {
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { item: { omitted }, onOmit, onReadWritten } = review;
+  const changeOmission = async () => {
+    setSaving(true);
+    setFailed(false);
+    try { await onOmit(!omitted); }
+    catch { setFailed(true); }
+    finally { setSaving(false); }
+  };
+  return <div className="workspace-source-ask">
+    {failed && <p className="workspace-source-notice" role="alert">{zh ? "选择未能保存，请重试。" : "Could not save your choice. Try again."}</p>}
+    <div className="workspace-source-holder-bar" role="group" aria-label={zh ? "核对状态" : "Evidence review status"}>
+      <span className="workspace-source-holder-label" aria-live="polite">
+        {omitted ? (zh ? "已保留省略" : "Omission kept") : (zh ? "待核对" : "Awaiting review")}
+      </span>
+      <div className="workspace-source-holder-pills">
+        {onReadWritten && <button type="button" onClick={onReadWritten} disabled={saving}>{zh ? "核对正文引用" : "Check citations in the text"}</button>}
+        <button type="button" disabled={saving} onClick={() => void changeOmission()}>
+          {omitted ? (zh ? "恢复核对" : "Reopen review") : (zh ? "保留省略" : "Keep omitted")}
+        </button>
+      </div>
+    </div>
+  </div>;
+}
+
 /** Which mark shows where two overlap: the quote over close wording over its surrounding sentence; the lines (cue,
  * rest of the exchange) above them all, since they only underline. */
 const HIGHLIGHT_PRIORITY:Record<string,number>={"atlas-original-context":0,"atlas-original-related":1,"atlas-original-support":1,"atlas-original-similar":2,"atlas-original-proof":3,"atlas-original-cue":4};
-export function WorkspaceSourcePanel({ session, reference, references, onSelect, claim, quote: savedQuote, sourcePassages, tableTarget, sectionId, readerError, zh, onClose, onReader, embedded=false, returnLabel, points, pointIndex, onPoint, onHolder, next, mode, locationRevision, onEditClaim, onToolsHost, showSourceTitle = false }: {
+export function WorkspaceSourcePanel({ session, reference, references, onSelect, claim, quote: savedQuote, sourcePassages, tableTarget, sectionId, readerError, zh, onClose, onReader, embedded=false, returnLabel, points, pointIndex, onPoint, onHolder, next, mode, locationRevision, onEditClaim, onToolsHost, showSourceTitle = false, pendingReview }: {
   session: FocusSession; reference: FocusEvidence; references?: FocusEvidence[]; claim?: string; quote?: string; conversationTitle?: string; zh: boolean;
   sourcePassages?: WorkspaceEvidenceOptions["sourcePassages"];
-  onSelect: (ref: FocusEvidence) => void; onClose: () => void; onReader?: () => void; embedded?:boolean; returnLabel?:string;
+  onSelect?: (ref: FocusEvidence) => void; onClose: () => void; onReader?: () => void; embedded?:boolean; returnLabel?:string;
   readerError?: string; sectionId?:string; tableTarget?:string;
   showSourceTitle?: boolean;
   /** Point-by-point mode: step through claims; references are only this point's originals. */
@@ -146,8 +182,11 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
   mode?: "check" | "view";
   /** Takes the reader to rewrite a sentence that misstates its original. */
   onEditClaim?: (point: EvidencePoint) => void;
+  pendingReview?: PendingEvidenceReview;
 }) {
   const point = points && pointIndex !== undefined ? points[pointIndex] : undefined;
+  const pendingUnit = pendingReview?.item.unit;
+  const isPendingReview = Boolean(pendingUnit);
   // Asking: the question says what is wrong, so the kind chip, the flag banner and the no-literal-match line go.
   // Checking at all: the question or the recorded status says it, so none of them shows, an answered point included.
   const checking = Boolean(point && onHolder);
@@ -205,11 +244,15 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
   }, [revision, example, retry]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    if (overlay || embedded) panel.current?.querySelector<HTMLButtonElement>(".workspace-source-close")?.focus({ preventScroll: true });
+    if (overlay || embedded || isPendingReview) panel.current?.querySelector<HTMLButtonElement>(".workspace-source-close")?.focus({ preventScroll: true });
     return () => { if (previous?.isConnected) previous.focus({ preventScroll: true }); };
-  }, [overlay,embedded]);
+  }, [overlay,embedded,isPendingReview]);
   useEffect(() => { if(embedded)return;const base = panel.current?.closest(".focus-workspace, .focus-preview")?.querySelector<HTMLElement>(".project-reading-base, .focus-preview-scroll"); if (!base) return; const previous = base.inert; base.inert = overlay || [...document.querySelectorAll(".ai-context-backdrop")].some(element=>!element.closest("[hidden]")); return () => { base.inert = previous; }; }, [embedded, overlay]);
-  const target = messages.find(message => message.id === current.messageId || message.platformMessageId === current.messageId);
+  const waitingForPendingSource = isPendingReview && loaded?.key !== revision && !error;
+  const target = !waitingForPendingSource ? messages.find(message => (message.id === current.messageId || message.platformMessageId === current.messageId)
+    && (!pendingUnit || message.role === pendingUnit.evidence.role
+      && (!current.sourceSignature || sourceMessageSignature(message.content) === current.sourceSignature))) : undefined;
+  const pendingCandidate = useMemo(() => pendingUnit && target ? reanchorWikiUnit(pendingUnit, target.content) : pendingUnit, [pendingUnit, target]);
   const quotes = useMemo(() => {
     const currentIds = sourcePassages && target ? new Set((references ?? [current]).filter(ref =>
       ref.conversationId === target.conversationId && (ref.messageId === target.id || ref.messageId === target.platformMessageId)
@@ -233,6 +276,7 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
   const stale = Boolean(target && current.sourceSignature && current.sourceSignature !== sourceMessageSignature(target.content));
   const section=sectionId?session.sections.find(item=>item.id===sectionId):undefined;
   const pointMode=Boolean(point);
+  const documentCitation=Boolean(point?.key.startsWith("document-citation:"));
   const scopedReferences=useMemo(()=>tableTarget?[reference]:pointMode?references??[reference]:sectionId?section?chapterEvidence(session,section):[]:references??[reference],
     [tableTarget,pointMode,sectionId,section,session,references,reference]);
   const sourceClaims=useMemo(()=>!tableTarget&&target?originalEvidenceClaims(session,current,target,{sectionId,references:scopedReferences}):[],[tableTarget,target,session,current,sectionId,scopedReferences]);
@@ -293,7 +337,8 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
     const refs=scopedReferences.filter(ref=>evidenceSnapshotKey(session,ref)===evidenceSnapshotKey(session,current)&&[target.id,target.platformMessageId].includes(ref.messageId));
     const selected=refs.some(ref=>ref.id===current.id)?current:refs[0];
     const inputs = quotes.length ? quotes : claim ? wikiQuoteRange(target.content, claim) ? [claim] : [] : [undefined];
-    const marks=selected?inputs.flatMap(quote=>originalEvidenceHighlights(session,selected,target,quote,{sectionId,references:scopedReferences,focus:claim||section?.title,allowStale:stale})):[];
+    const visibleStart = readerMessageBodyStart(target);
+    const marks=selected?inputs.flatMap(quote=>originalEvidenceHighlights(session,selected,target,quote,{sectionId,references:scopedReferences,focus:claim||section?.title,allowStale:stale,visibleStart})):[];
     return marks.length ? [{id:target.id,marks}] : [];
   },[scopedReferences,session,current,quotes,quoteFits,sectionId,section,claim,target,tableTarget,stale]);
   const hasRelatedProofs = useMemo(()=>proofEntries.some(proof=>proof.marks.some(mark=>mark.kind==="related")),[proofEntries]);
@@ -351,14 +396,22 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
     const savedRanges = matchedProofs.filter(proof => proof.highlight.kind === "quote").map(proof => proof.range);
     const sourceLists = required.length ? [] : namedSourceLists(root, [items, ...evidenceListGroups(claim ?? "")], savedRanges);
     const proofs = proofComplete ? matchedProofs.filter(proof => !sourceLists.some(source => source.overlaps(proof.range))) : [];
+    if (documentCitation) {
+      const direct = proofs.find(proof => proof.highlight.kind === "quote");
+      proofs.splice(0, proofs.length, ...(direct ? [direct] : []));
+    }
+    const literal = documentCitation && !proofs.length && quote && quoteFits && !stale && wikiQuoteRange(target.content, quote)
+      ? evidenceTextRange(root, quote) : undefined;
     const derivedFrom=quote?quoteFits?[claim,quote]:[claim]:claim?[claim]:[current.excerpt,...sourceClaims.flatMap(item=>[item.text,item.quote])];
-    const itemMarks = sourceLists.length ? sourceLists.flatMap(source => source.exact) : listItemRanges(root, items);
-    const similar = sourceLists.length ? sourceLists.flatMap(source => source.similar) : (proofs.length || items.length && itemMarks.length === items.length
+    const itemMarks = documentCitation ? (literal ? [literal] : []) : sourceLists.length ? sourceLists.flatMap(source => source.exact) : listItemRanges(root, items);
+    const similar = documentCitation
+      ? proofs.length || literal ? [] : derivedSentenceRanges(root, [claim, point?.citationLabel, quoteFits ? quote : undefined], 1, true)
+      : sourceLists.length ? sourceLists.flatMap(source => source.similar) : (proofs.length || items.length && itemMarks.length === items.length
       ? [] : derivedSentenceRanges(root, derivedFrom, Math.max(3, items.length)));
     const directLocated=proofs.length||similar.length||itemMarks.length;
     // Also highlight a linked confirming reply in the same exchange (e.g. AI proposes -> User confirms).
     const linkedNeighbourIds = new Set((references ?? []).filter(ref => ref.conversationId === target.conversationId && ref.messageId !== target.id && ref.messageId !== target.platformMessageId).map(ref => ref.messageId));
-    const support = neighbouringRoots.flatMap(element => {
+    const support = documentCitation ? [] : neighbouringRoots.flatMap(element => {
       const msgId = element.dataset.sourceContent ?? "";
       const msg = turn.find(item => item.id === msgId);
       if (msg && (linkedNeighbourIds.has(msg.id) || msg.platformMessageId && linkedNeighbourIds.has(msg.platformMessageId)) && msg.content.trim().length <= 240) {
@@ -425,7 +478,7 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
       registeredHighlights.current=nextRegistered;
     }
     return()=>{host.removeAttribute("data-related-focus");cancelAnimationFrame(frame);clearTimeout(settled);for(const event of ["wheel","touchstart","pointerdown","keydown"])host.removeEventListener(event,stop);observer?.disconnect();for(const [element,title] of titles)element.title=title;};
-  }, [loading, target, excerpt, quote, quoteFits, context, proofEntries, shown, sourceClaims, zh, claim, point, current.excerpt, renderRevision, positionKey, mode, turn, tableTarget, loaded?.key, revision, locatedStart, locatedEnd, references]);
+  }, [loading, target, excerpt, quote, quoteFits, context, proofEntries, shown, sourceClaims, zh, claim, point, current.excerpt, renderRevision, positionKey, mode, turn, tableTarget, loaded?.key, revision, locatedStart, locatedEnd, references, documentCitation, stale]);
   const {groups,currentGroup}=useMemo(()=>{
     const originals=new Map<string,ConversationMessage[]>();
     for(const ref of scopedReferences){
@@ -448,7 +501,7 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
   const reading=useMemo(()=>evidenceReadingIdentity(session.id,evidenceSnapshotKey(session,current),current.messageId,excerpt,claim,turn),[session,current,excerpt,claim,turn]);
   // Seen is recorded by moving on or answering, never by a button of its own: only an original actually shown and
   // located counts. A failed save is no reason to stop the check.
-  const markSeen=()=>{if(!unavailable&&!stale&&quoteFits&&located&&!example)void markEvidenceRead(reading,true).catch(()=>undefined);};
+  const markSeen=()=>{if(!isPendingReview&&!unavailable&&!stale&&quoteFits&&located&&!example)void markEvidenceRead(reading,true).catch(()=>undefined);};
   const go=(index:number)=>{markSeen();onPoint?.(index);};
   const answer=(holder:Answer[0])=>{
     if(!point||!onHolder)return;
@@ -473,9 +526,10 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
     const targetIdx = after >= 0 ? after : wrap;
     if (targetIdx >= 0) go(targetIdx);
   };
-  const position=checkMode?remaining?(zh?`待核对 ${reviewedCount + 1} / ${totalCheck}`:`Review ${reviewedCount + 1} of ${totalCheck}`):(zh?"本章已核对":"Chapter reviewed")
+  const position=isPendingReview&&pointIndex!==undefined&&points ? (zh ? `第 ${pointIndex + 1} / ${points.length} 条` : `${pointIndex + 1} of ${points.length}`)
+    :checkMode?remaining?(zh?`待核对 ${reviewedCount + 1} / ${totalCheck}`:`Review ${reviewedCount + 1} of ${totalCheck}`):(zh?"本章已核对":"Chapter reviewed")
     :point&&points&&points.length>1?mode!=="view"&&remaining?zh?`待确认 ${pointIndex!+1} / ${points.length}`:`To confirm ${pointIndex!+1} / ${points.length}`:zh?`第 ${pointIndex!+1} / ${points.length} 处`:`${pointIndex!+1} of ${points.length}`:zh?"出处":"Source";
-  return <aside ref={panel} className={`workspace-source-panel is-card${embedded ? " is-embedded" : overlay ? " is-overlay" : ""}${context ? " is-context" : ""}${checkMode ? " is-check-mode" : ""}`} role={embedded ? "region" : overlay ? "dialog" : "complementary"} aria-modal={!embedded&&overlay || undefined} aria-label={zh ? "原文依据" : "Original evidence"} onKeyDown={event => {
+  return <aside ref={panel} className={`workspace-source-panel is-card${embedded ? " is-embedded" : overlay ? " is-overlay" : ""}${context ? " is-context" : ""}${checkMode ? " is-check-mode" : ""}${documentCitation ? " is-document-citation" : ""}`} role={embedded ? "region" : overlay ? "dialog" : "complementary"} aria-modal={!embedded&&overlay || undefined} aria-label={zh ? "原文依据" : "Original evidence"} onKeyDown={event => {
     if (event.key === "Escape") { event.stopPropagation(); onClose(); }
     if (event.altKey && point && points && points.length > 1 && onPoint && pointIndex !== undefined) {
       if (event.key === "ArrowLeft" && pointIndex > 0) { event.preventDefault(); go(pointIndex - 1); }
@@ -486,21 +540,22 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
     {onToolsHost ? <div className="wiki-source-dock" ref={onToolsHost}/> : null}
     <header className="workspace-source-card-head">
       <div className="workspace-source-switch" role="group" aria-label={zh?"原文范围":"How much of the original"}>
-        <button type="button" aria-pressed={!context} onClick={()=>setContext(false)}>{sectionId||tableTarget?(zh?"来源":"Source"):(zh?"原话":"Quote")}</button>
+        <button type="button" aria-pressed={!context} onClick={()=>setContext(false)}>{sectionId||tableTarget||isPendingReview?(zh?"来源":"Source"):(zh?"原话":"Quote")}</button>
         <button type="button" aria-pressed={context} disabled={unavailable} onClick={()=>{if(!context){setContextExtra(undefined);setContext(true);}}}>{zh?"前后文":"Context"}</button>
       </div>
       <div className="workspace-source-tools">
+        {documentCitation ? <span className="workspace-source-position" aria-live="polite">{position}</span> : null}
         {point&&points&&points.length>1&&onPoint?<nav className="workspace-source-points" aria-label={zh?"结论导航":"Claim navigation"}><button type="button" disabled={pointIndex===0} aria-label={zh?"上一处依据":"Previous claim"} title={zh?"上一处":"Previous"} onClick={()=>go(pointIndex!-1)}><ChevronLeft size={16} aria-hidden="true"/></button><button type="button" disabled={pointIndex===points.length-1} aria-label={zh?"下一处依据":"Next claim"} title={zh?"下一处":"Next"} onClick={()=>go(pointIndex!+1)}><ChevronRight size={16} aria-hidden="true"/></button></nav>:null}
         {onReader?<button type="button" className="workspace-source-reader" disabled={unavailable} aria-label={zh?"在阅读器中打开整段对话":"Open the conversation in the reader"} title={zh?"在阅读器中打开整段对话":"Open the conversation in the reader"} onClick={onReader}><ArrowUpRight size={16} aria-hidden="true"/></button>:null}
         <button className="workspace-source-close" type="button" aria-label={returnLabel||(zh ? "关闭原文面板" : "Close original evidence")} title={returnLabel||(zh?"关闭":"Close")} onClick={onClose}>{returnLabel?<><ArrowLeft size={16} aria-hidden="true"/><span>{returnLabel}</span></>:<X size={17} aria-hidden="true" />}</button>
       </div>
     </header>
     {checkMode && totalCheck > 0 ? <div className="workspace-source-check-progress" aria-hidden="true"><span style={{ width: `${Math.round((reviewedCount / totalCheck) * 100)}%` }} /></div> : null}
-    <div className="workspace-source-rule"><span aria-live="polite">{position}</span>{point?.label&&!checking?<span className={`workspace-source-kind is-${point.source}${point.approximate?" is-approximate":""}`}>{point.label}</span>:null}{target&&!loading?<span className="workspace-source-rule-role">{roleName(target)}</span>:null}
-      {available.length > 1 && sourceIndex >= 0 ? <nav className="workspace-source-navigation" aria-label={zh ? "依据消息导航" : "Evidence navigation"}><button type="button" disabled={loading || sourceIndex === 0} aria-label={zh ? "上一条依据" : "Previous evidence"} onClick={() => onSelect(available[sourceIndex - 1])}><ChevronLeft size={14} aria-hidden="true"/></button><span>{point ? zh ? "原话" : "Original" : zh ? "原文" : "Original"} {sourceIndex + 1} / {available.length}</span><button type="button" disabled={loading || sourceIndex === available.length - 1} aria-label={zh ? "下一条依据" : "Next evidence"} onClick={() => onSelect(available[sourceIndex + 1])}><ChevronRight size={14} aria-hidden="true"/></button></nav> : null}
+    <div className="workspace-source-rule">{!documentCitation ? <span aria-live="polite">{position}</span> : null}{point?.label&&!checking?<span title={point.label} className={`workspace-source-kind is-${point.source}${point.approximate?" is-approximate":""}`}>{point.label}</span>:null}{target&&!loading?<span className="workspace-source-rule-role">{roleName(target)}</span>:null}
+      {onSelect && available.length > 1 && sourceIndex >= 0 ? <nav className="workspace-source-navigation" aria-label={zh ? "依据消息导航" : "Evidence navigation"}><button type="button" disabled={loading || sourceIndex === 0} aria-label={zh ? "上一条依据" : "Previous evidence"} onClick={() => onSelect(available[sourceIndex - 1])}><ChevronLeft size={14} aria-hidden="true"/></button><span>{point ? zh ? "原话" : "Original" : zh ? "原文" : "Original"} {sourceIndex + 1} / {available.length}</span><button type="button" disabled={loading || sourceIndex === available.length - 1} aria-label={zh ? "下一条依据" : "Next evidence"} onClick={() => onSelect(available[sourceIndex + 1])}><ChevronRight size={14} aria-hidden="true"/></button></nav> : null}
     </div>
     {claimAnchorText ? <button type="button" className={`workspace-source-claim-anchor${claimExpanded ? " is-expanded" : ""}`} onClick={() => setClaimExpanded(value => !value)} title={claimExpanded ? (zh ? "点击收起" : "Collapse") : (zh ? "点击展开完整结论" : "Expand full claim")}>
-      <small>{checkMode ? (zh ? "核对结论" : "Reviewing") : (zh ? "对应结论" : "Claim")}</small>
+      <small>{isPendingReview ? (zh ? "待核对陈述" : "Assertion") : checkMode ? (zh ? "核对结论" : "Reviewing") : (zh ? "对应结论" : "Claim")}</small>
       <span>{claimAnchorText}</span>
     </button> : null}
     {showSourceTitle && <p className="workspace-source-title">{current.title}</p>}
@@ -510,6 +565,8 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
       {next?<button type="button" className="workspace-source-next-chapter" onClick={next.onNext}>{next.label}</button>:null}
     </div>:null}
     {point?.attention&&!checking?<p className="workspace-source-attention">{evidenceAttentionText(point.attention,zh)}</p>:null}
+    {pendingReview && <p className="workspace-source-attention">{wikiEvidenceReviewReason(
+      pendingReview.item.evidenceReasons ?? wikiUnitAssertionIssues(pendingReview.item.unit), zh)}</p>}
     {point?.source === "decision" && available.length > 1 ? <p className="workspace-source-point-note">{zh ? "包含 AI 的提议和你的确认，用“原话”箭头切换。" : "Includes the AI proposal and your confirmation; switch with the Original arrows."}</p> : null}
     {!point&&!loading&&!stale&&target?sourceClaims.filter(item=>!explicitQuote||item.quote===explicitQuote).flatMap((item,index)=>evidenceRoleWarnings(item,roleMessages,scopedReferences).filter(warning=>warning!=="assistant-decision").map(warning=><p key={`${index}-${warning}`} className="workspace-source-notice">{item.text}: {warning==="pasted-ai"?zh?"引文是用户粘贴的 AI 内容，不能单独证明已采纳":"The user pasted AI content; this alone does not establish adoption":zh?"依据是计划或建议，不能证明已完成":"The evidence is a plan or suggestion; it does not establish completion"}</p>)):null}
     {!point&&!loading&&hasRelatedProofs?<p className="workspace-source-related-label">{zh?"相关段落（未核对）":"Related passages (unverified)"}</p>:null}
@@ -522,8 +579,14 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
     }}>{highlights.map(({kind,...rect},index)=><span key={index} className={`workspace-source-highlight is-${kind}`} aria-hidden="true" style={rect}/>)}
       <div ref={contentRoot} className="workspace-source-content">{readerError && !loading && !error ? <p className="workspace-source-notice" role="alert">{readerError}</p>:null}
       {context && target && contextStart > 0 ? <button className="workspace-context-more" type="button" onClick={() => extendContext("before")}>{zh ? "展开更早的消息" : "Show earlier messages"}</button> : null}
-      {loading && !loaded ? <p role="status">{zh ? "读取原始消息…" : "Loading original messages…"}</p> : error ? <div role="alert"><p>{error}</p><button type="button" onClick={()=>{cache.current.delete(revision);setRetry(value=>value+1);}}>{zh?"重新读取":"Retry loading"}</button></div> : !target ? <div className="workspace-source-unavailable"><strong>{zh ? "来源待定位" : "Source unavailable"}</strong><p>{zh ? "当前无法读取对应原始消息。以下仅为已保存的历史摘录。" : "The original message is unavailable. Only the saved historical excerpt follows."}</p><SourceMessageContent content={reference.excerpt} zh={zh} /></div> : <>
+      {waitingForPendingSource || loading && !loaded ? <p role="status">{zh ? "读取原始消息…" : "Loading original messages…"}</p> : error ? <div role="alert"><p>{error}</p><button type="button" onClick={()=>{cache.current.delete(revision);setRetry(value=>value+1);}}>{zh?"重新读取":"Retry loading"}</button></div> : !target ? <div className="workspace-source-unavailable"><strong>{zh ? "来源待定位" : "Source unavailable"}</strong><p>{zh ? "当前无法读取对应原始消息。以下仅为已保存的历史摘录。" : "The original message is unavailable. Only the saved historical excerpt follows."}</p><SourceMessageContent content={reference.excerpt} zh={zh} /></div> : <>
         {stale ? <p className="workspace-source-notice">{zh ? "来源版本与引用已有变化，请核对；不视为当前结论的有效证明。" : "Source version differs from this citation; review before relying on it."}</p> : null}
+        {isPendingReview && current.excerpt && !wikiQuoteRange(target.content, current.excerpt) ? <div className="workspace-source-notice">
+          <strong>{zh ? "保留的摘录" : "Saved excerpt"}</strong><SourceMessageContent content={current.excerpt} zh={zh}/>
+        </div> : null}
+        {pendingCandidate && pendingCandidate !== pendingUnit ? <div className="workspace-source-notice">
+          <strong>{zh ? "可能相关的原话" : "Possible supporting passage"}</strong><SourceMessageContent content={pendingCandidate.evidence.quote} zh={zh}/>
+        </div> : null}
         {tableTarget ? !loading&&missingTable===positionKey?<p className="workspace-source-notice">{zh?"该消息中未能唯一定位原始表格，已打开来源消息。":"Could not uniquely locate the original table. Its source message is open."}</p>:null
           : stale?null:explicitQuote&&!wikiQuoteRange(target.content,explicitQuote)?<p className="workspace-source-notice">{zh?"该来源中未定位到此结论的引文":"This claim’s quotation was not located in this source"}</p>:!located?<p className="workspace-source-notice">{zh?"当前原文中未匹配到该引用片段，请核对消息。":"This quote was not found in the original message."}</p>:null}
         {shown.map((message, idx) => { const msgIndex = context ? contextStart + idx + 1 : undefined; const isTarget = message.id === target.id; const date = message.createdAt && Number.isFinite(message.createdAt) && message.createdAt > 946684800000 ? message.createdAt : undefined; return <section key={message.id} ref={message.id===turn[0]?.id?turnAnchor:undefined} data-message-id={message.id} className={`workspace-source-message${message.role === "user" ? " is-user-message" : " is-ai-message"}${isTarget ? " is-source-target" : ""}`}><div className="workspace-source-message-meta"><strong>{message.role === "user" ? pastedMaterial(message.content) ? zh ? "你粘贴的资料" : "Pasted material" : zh ? "用户" : "User" : message.role === "assistant" ? zh ? "AI 回复" : "AI reply" : message.role === "system" ? zh ? "系统" : "System" : message.role === "tool" ? zh ? "工具" : "Tool" : message.role}</strong>{msgIndex ? <span className="workspace-source-turn-index">#{msgIndex}</span> : null}{context && isTarget ? <span className="workspace-source-target-badge">{zh ? "当前引用" : "Cited"}</span> : null}{date ? <time dateTime={new Date(date).toISOString()}>{new Date(date).toLocaleString(zh ? "zh-CN" : "en")}</time> : null}</div><div data-source-content={message.id} ref={isTarget ? targetBody : undefined}><SourceMessageContent locatable message={message} zh={zh} /></div></section>; })}
@@ -533,6 +596,7 @@ export function WorkspaceSourcePanel({ session, reference, references, onSelect,
     {context && scrolledAway ? <button type="button" className="workspace-source-back-to-quote" onClick={scrollBackToTarget}><ArrowUp size={13} aria-hidden="true"/><span>{zh ? "回到原话" : "Back to quote"}</span></button> : null}
     </div>{loading && loaded ? <p className="workspace-source-pending" role="status">{zh?"正在切换原文…":"Loading next source…"}</p>:null}
     {point&&onHolder?<div className={`workspace-source-ask${asking?" is-asking":""}`}><HolderQuestion point={point} zh={zh} asked={asking} canEdit={Boolean(onEditClaim)} originalLocated={originalLocated} onAnswer={answer} onSkip={checkMode && remaining > 1 ? skipToNext : undefined}/></div>:null}
+    {pendingReview && <PendingEvidenceActions key={pendingReview.item.unit.id} review={pendingReview} zh={zh}/>}
   </aside>;
 }
 /** A scope claim marks its items in the original: the legend then explains the solid marks. */

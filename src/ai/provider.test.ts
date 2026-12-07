@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach,describe,expect,it,vi } from "vitest";
 import type { AISettings } from "../shared/types";
-import { AI_PROVIDER_PRESETS, AIProviderHttpError, canonicalModelId, createAIProvider, discoveredModelId, listAvailableModels, providerModelsUrl } from "./provider";
+import { AI_PROVIDER_PRESETS,AIProviderHttpError,canonicalModelId,createAIProvider,discoveredModelId,listAvailableModels,providerModelsUrl } from "./provider";
 
 const settings = (provider: AISettings["provider"], baseUrl: string): AISettings => ({
   id: "ai-settings",
@@ -19,11 +19,6 @@ describe("AI provider model discovery", () => {
     const provider = createAIProvider({ ...settings("openai-compatible", "https://fixture.invalid/v1"), model: "fixture" });
     await expect(provider.generateStructured({ taskType: "other", system: "Return JSON", prompt: JSON.stringify({ presentation: "sidecar_project_update" }), validate: value => value }))
       .rejects.toMatchObject({ code: "PROVIDER_SCHEMA_invalid_json" });
-  });
-  it("reports missing chapter fields without persisting provider prose or inventing a repair", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ title: "Result", sections: [{ title: "Section", body: "", kind: "review", transition: "", evidenceIds: ["e1"] }] }) } }], usage: { prompt_tokens: 100, completion_tokens: 100 } }), { headers: { "Content-Type": "application/json" } })));
-    const provider = createAIProvider({ ...settings("openai-compatible", "https://fixture.invalid/v1"), model: "fixture" });
-    await expect(provider.generateStructured({ taskType: "focus_session", system: "", prompt: JSON.stringify({ intent: "Review", mode: "review", passages: [{ id: "e1", text: "Source" }], coverage: { final: true }, locale: "en" }), validate: value => value })).rejects.toMatchObject({ code: "PROVIDER_SCHEMA_missing_section_text", fieldPaths: ["sections[0].body"], repairContent: undefined });
   });
   it("handles harmless JSON punctuation in one provider request", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: '```json\n{/* comment */"title":"Result", "sections":[{"title":"Section","body":"literal ,} // example", "kind":"review","transition":"","evidenceIds":["e1",],},],}\n```' } }], usage: { prompt_tokens: 100, completion_tokens: 100 } }), { headers: { "Content-Type": "application/json" } }));

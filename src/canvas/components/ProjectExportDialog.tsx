@@ -4,11 +4,10 @@ import type {FocusSession} from "../../shared/focus-session";
 import {wikiSections} from "../../shared/wiki-navigation";
 import {projectMatters} from "../../shared/project-matters";
 import {evolutionRecords} from "../../shared/product-evolution";
-import {projectAnalysisFilename,projectDocument,projectLedgerFile,type ProjectExportFormat,type ProjectExportSelection,type ProjectSourceMode} from "../../export/project-document";
+import {projectDocument,projectLedgerFile,type ProjectExportFormat,type ProjectExportSelection,type ProjectSourceMode} from "../../export/project-document";
 import {projectKeyEvidence} from "../../export/project-key-evidence";
 import {projectReferenceGroups} from "../../export/project-reference-examples";
 import {wikiReadingFormat} from "../../shared/wiki-reading-format";
-import {wikiQualityCsvMetrics} from "../../shared/wiki-quality-metrics";
 import {downloadFile as save} from "../../export/download-file";
 
 import { defaultProjectExportPreset, PROJECT_EXPORT_PRESETS, PROJECT_EXPORT_SOURCE_OPTIONS, projectExportSelection } from "../../export/project-export-presets";
@@ -40,10 +39,9 @@ export function ProjectExportDialog({session,zh,onClose}:{session:FocusSession;z
  useEffect(()=>{if(wikiCheckbox.current)wikiCheckbox.current.indeterminate=wikiSelected&&!allWiki;},[wikiSelected,allWiki]);
  // The knowledge ledger the Wiki is written from goes as its own JSON file, beside the document in any format.
  const [ledger,setLedger]=useState(false),hasLedger=Boolean(session.wikiKnowledge);
- // The generation record (time, requests, tokens) of this project's runs, so an evaluation needs no trip to settings.
- const [analysis,setAnalysis]=useState(false),[busy,setBusy]=useState(false),hasRun=!import.meta.env.VITE_ATLAS_STATIC_DEMO&&Boolean(session.runId);
+ const [busy,setBusy]=useState(false);
  const parts=wikiSelected||selection.matters||selection.history;
- const diagnosticCount=Number(ledger&&hasLedger)+Number(analysis&&hasRun);
+ const diagnosticCount=Number(ledger&&hasLedger);
  const count=Number(parts)+diagnosticCount;
  useEffect(()=>{const previous=document.activeElement as HTMLElement|null;root.current?.querySelector<HTMLButtonElement>("button")?.focus();return()=>{if(previous?.isConnected)previous.focus({preventScroll:true});};},[]);
  const selectedFile=(fileFormat:ProjectExportFormat)=>projectDocument(session,selection,fileFormat,zh);
@@ -59,10 +57,9 @@ export function ProjectExportDialog({session,zh,onClose}:{session:FocusSession;z
    const file=parts?selectedFile(format):undefined;
    if(file)save(file.text,file.filename,file.mime);
    if(ledger&&session.wikiKnowledge){const file=projectLedgerFile(session);save(file.text,file.filename,file.mime);}
-   let missing=false;
-   if(!import.meta.env.VITE_ATLAS_STATIC_DEMO&&analysis&&hasRun){const {projectAnalysisInBackground}=await import("../project-analysis-background");const fullMd=file&&format==="md"&&zh&&allWiki&&(!activePreset||activePreset==="archive")&&selection.sourceMode==="locators"&&selection.holderMarks!==false&&!selection.matters&&!selection.history;const quality=fullMd?{sessionId:session.id,updatedAt:session.updatedAt,metrics:wikiQualityCsvMetrics(file.text)}:undefined;const csv=await projectAnalysisInBackground({runId:session.runId,sourceConversationIds:session.sourceConversationIds,quality});if(csv)save(csv,projectAnalysisFilename(session),"text/csv;charset=utf-8");else missing=true;}
-   const done=[file?l("文件","Files"):"",ledger&&hasLedger?l("账本","ledger"):"",analysis&&hasRun&&!missing?l("生成记录","generation record"):""].filter(Boolean);
-   setStatus(missing&&!done.length?l("这个项目没有可导出的生成记录","This project has no generation record to export"):`${done.join(l("和"," and "))}${l("已导出"," exported")}${missing?l("；这个项目没有可导出的生成记录","; this project has no generation record"):""}`);
+
+   const done=[file?l("文件","Files"):"",ledger&&hasLedger?l("账本","ledger"):""].filter(Boolean);
+   setStatus(`${done.join(l("和"," and "))}${l("已导出"," exported")}`);
   }
   catch(failure){setError(failure instanceof Error?failure.message:String(failure));}
   finally{setBusy(false);}
@@ -114,10 +111,9 @@ export function ProjectExportDialog({session,zh,onClose}:{session:FocusSession;z
      {legacyMatters?<label><input type="checkbox" checked={selection.matters} onChange={event=>setSelection({...selection,matters:event.target.checked})}/>{l("历史事项","Saved matters")}<small>{legacyMatters}</small></label>:null}
      {legacyHistory?<label><input type="checkbox" checked={selection.history} onChange={event=>setSelection({...selection,history:event.target.checked})}/>{l("历史演进","Saved evolution")}<small>{legacyHistory}</small></label>:null}
     </details>:null}
-    {hasLedger||hasRun?<details className="project-export-legacy">
+    {hasLedger?<details className="project-export-legacy">
      <summary>{l("诊断文件","Diagnostics")}{diagnosticCount? <span>{l(`已选 ${diagnosticCount} 项`,`${diagnosticCount} selected`)}</span>:null}</summary>
      {hasLedger?<label><input type="checkbox" checked={ledger} onChange={event=>setLedger(event.target.checked)}/>{l("知识点账本","Knowledge ledger")}<small>JSON</small></label>:null}
-     {hasRun?<label><input type="checkbox" checked={analysis} onChange={event=>setAnalysis(event.target.checked)}/>{l("生成记录","Generation record")}<small>CSV</small></label>:null}
     </details>:null}
    </fieldset>
    <div className="project-export-options">
@@ -136,7 +132,7 @@ export function ProjectExportDialog({session,zh,onClose}:{session:FocusSession;z
     </div>
    </div>
   </div>
-  <footer><span className="project-export-status" data-state={error?"error":status?"success":undefined} role={error?"alert":"status"}>{error||status||(busy?(analysis?l("正在准备生成记录…","Preparing generation record…"):l("正在准备文件…","Preparing files…")):l(`将导出 ${count} 个文件`,`${count} ${count===1?"file":"files"} to export`))}</span>
+  <footer><span className="project-export-status" data-state={error?"error":status?"success":undefined} role={error?"alert":"status"}>{error||status||(busy?l("正在准备文件…","Preparing files…"):l(`将导出 ${count} 个文件`,`${count} ${count===1?"file":"files"} to export`))}</span>
    <div className="project-export-actions">{format==="md"&&<button type="button" disabled={!parts||busy} onClick={()=>void copy()}>{l("复制 Markdown","Copy Markdown")}</button>}
    <button type="button" className="primary" disabled={!count||busy} onClick={()=>void download()}><Download size={16}/>{l("导出","Export")}</button></div></footer>
  </div></div>;

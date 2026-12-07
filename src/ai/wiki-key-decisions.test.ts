@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { ledgerDecisionsPending, pendingLedgerDecisions, wikiDecisionCandidates, wikiSameQuestions, wikiVersionQuestions, withDecision, withVersionAnswer } from "./wiki-key-decisions";
-import { wikiUnitStatuses } from "./wiki-knowledge-write";
+import { wikiUnitStatuses } from "./wiki-knowledge-state";
 import { wikiLedgerUnits, withUserRelations } from "../shared/wiki-knowledge";
 import type { WikiKnowledgeLedger, WikiKnowledgeUnit } from "../shared/wiki-knowledge";
 

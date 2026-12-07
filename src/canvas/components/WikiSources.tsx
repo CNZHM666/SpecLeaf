@@ -12,7 +12,7 @@ export function WikiSources({section,session,zh,onLocate}:{section:FocusSection;
  return <details className="wiki-sources-unified wiki-chapter-supplement" onToggle={event=>setOpen(event.currentTarget.open)}>
   <WorkspaceDisclosureTitle icon={Link2} label={zh?"来源与原始讨论":"Sources and original discussions"}/>
   {open?<div className="wiki-supplement-content">
-   {section.userEdited||section.origin?<small className="muted">{zh?"历史参考，不作为个人改写的直接证明。":"Historical reference, not proof of personal edits."}</small>:null}
+   {section.userEdited||section.origin==="user"?<small className="muted">{zh?"历史参考，不作为个人改写的直接证明。":"Historical reference, not proof of personal edits."}</small>:null}
    <ChapterSources compact session={session} refs={refs} conversations={[]} zh={zh} onLocate={onLocate}/>
   </div>:null}
  </details>;

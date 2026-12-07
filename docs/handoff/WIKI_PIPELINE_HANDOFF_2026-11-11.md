@@ -1,5 +1,7 @@
 # ChatAtlas Wiki 生成与导出交接
 
+> 历史记录。旧的内置生成管线已经移除。当前流程见 [对话整理与 Markdown 回导](../../AI_WORKFLOWS.md)。
+
 2026-11-11 · 供 Claude 接手维护。样本为当天 19:57 导出的「AI戒色小程序」Markdown、ledger JSON 和 analysis CSV。三份原始导出都在用户桌面。复现可用授权的本地文件，提交测试请用合成样本。开始前读本地的 `AGENTS.md` 和仓库的 [PRODUCT_PRINCIPLES.md](../../PRODUCT_PRINCIPLES.md)。当前工作区有尚未提交的实现和测试，交接以当前文件为准。
 
 ## 现版评价
@@ -15,12 +17,12 @@
 
 | 环节 | 当前行为 | 代码入口 |
 | --- | --- | --- |
-| 抽取与缓存 | 知识单元保留原文、来源角色、状态与条件。条件要能回到本条引文。按最终单元重算未覆盖用户消息，按对话和消息去重。抽取批次按有序来源与请求签名复用，旧版无签名批次核对引文，运行报告记录重抽原因。 | [抽取](../../src/ai/wiki-knowledge-units.ts) · [主流程](../../src/ai/focus-session.ts) |
+| 抽取与缓存 | 知识单元保留原文、来源角色、状态与条件。条件要能回到本条引文。按最终单元重算未覆盖用户消息，按对话和消息去重。抽取批次按有序来源与请求签名复用，旧版无签名批次核对引文，运行报告记录重抽原因。 | [抽取](../../src/ai/wiki-knowledge-units.ts) · `主流程` |
 | 状态和时间 | 写作与导出复用 ledger 的阅读解析。用户的整理确认有单独依据，历史数据保留报告日期，确认范围校验已用于部分正文和表格。样本保留了 6–7 月的 22–30 日活及 8 月 18 日最后一次报告约 40 日活。 | [阅读解析](../../src/ai/wiki-knowledge-reading.ts) · [确认范围](../../src/ai/wiki-confirmation-scope.ts) · [声明核对](../../src/ai/wiki-claim-review.ts) |
 | 必保留原文 | 根据有效知识单元与目录预先确定结构化原文清单。写作收尾验证阈值映射、版本范围表、接口等是否完整。完整块可绑定已有出处，缺块且归属唯一时补回，无法安全补齐时报告关键缺项。独立示例、项目外内容、历史或拒绝项有范围约束。 | [原文覆盖](../../src/ai/wiki-source-coverage.ts) · [原文识别及格式](../../src/shared/wiki-source-code.ts) · [写作入口](../../src/ai/wiki-knowledge-write.ts) |
-| 旧稿直接导出 | 从已有 ledger 对所选章节做本地投影，尊重用户编辑与来源范围。导出复查正文里的原文块，Markdown 就近附定位号。更新写作和直接导出是两条入口，旧稿直接导出可复用已保存资料。 | [导出](../../src/export/project-document.ts) · [更新入口](../../src/ai/focus-update.ts) |
+| 旧稿直接导出 | 从已有 ledger 对所选章节做本地投影，尊重用户编辑与来源范围。导出复查正文里的原文块，Markdown 就近附定位号。更新写作和直接导出是两条入口，旧稿直接导出可复用已保存资料。 | [导出](../../src/export/project-document.ts) · `更新入口` |
 | 章节开篇与正文可读性 | Markdown 可从结构化知识单元生成章节开篇与速览，保留局部状态和来源。已有原文块的局部去重，以及中文界面草图的阅读排版修复，均有实现。 | [章节开篇](../../src/ai/wiki-chapter-lead.ts) · [原文块与草图](../../src/shared/wiki-source-code.ts) |
-| 分析 CSV | 优先通过 Web Worker 生成。分析按项目的运行 ID 和来源范围过滤输入，再做聚合和可读性计算。Worker 不可用时可回退。Markdown 渲染和 ledger 序列化仍由导出入口调用。 | [导出入口](../../src/canvas/components/ProjectExportDialog.tsx) · [后台封装](../../src/canvas/project-analysis-background.ts) · [CSV 聚合](../../src/canvas/project-analysis-csv.ts) |
+| 分析 CSV | 优先通过 Web Worker 生成。分析按项目的运行 ID 和来源范围过滤输入，再做聚合和可读性计算。Worker 不可用时可回退。Markdown 渲染和 ledger 序列化仍由导出入口调用。 | [导出入口](../../src/canvas/components/ProjectExportDialog.tsx) · `后台封装` · `CSV 聚合` |
 
 ## 后续方案
 
@@ -29,7 +31,7 @@
 样本的 ledger 有用户对「一次性买断还是订阅制」的回答「免费体验＋订阅制」，因此 Markdown 第 880 行的模式确认有依据。第 21 行章节速览及第 796 行开篇则从 AI 单元取了整句，把模式和「7 天体验、¥19.9、季度及年度套餐」放在一起。同一条 AI 原文还同时讨论了早期一次性方案与验证后的定价建议。问题在于每个子句的归属及生效条件。
 
 - 从现有 `wikiConfirmationScopes`、`reviewWikiScopedClaims` 和阅读解析出发。让总览、速览及开篇消费相同的逐条结论。每条携带主张、状态、适用条件、来源和确认依据。
-- 先看 [项目总览生成](../../src/ai/wiki-overview.ts)、[总览读取](../../src/shared/project-overview.ts)、[章节开篇](../../src/ai/wiki-chapter-lead.ts) 与 [导出装配](../../src/export/project-document.ts)。检查模型生成的总览和旧总览的本地投影，优先复用现有校验。确认“模式”后，价格、试用时长、套餐周期及上线状态各自需要证据。
+- 先看 `项目总览生成`、[总览读取](../../src/shared/project-overview.ts)、[章节开篇](../../src/ai/wiki-chapter-lead.ts) 与 [导出装配](../../src/export/project-document.ts)。检查模型生成的总览和旧总览的本地投影，优先复用现有校验。确认“模式”后，价格、试用时长、套餐周期及上线状态各自需要证据。
 - 回归样本覆盖「确认方案方向，附属参数待定」「一条复合方案只有一个子句获确认」「不同版本各有适用范围」。通过标准是总览、速览和正文状态一致，旧稿直接导出可读，用户编辑继续受保护。
 
 ### P1 对完整原文与复述做列表项级去重
@@ -41,7 +43,7 @@
 
 ### P1 继续缩小写作重跑范围并实测导出卡顿
 
-- 对照 [初次整理](../../src/ai/focus-session.ts)、[增量更新](../../src/ai/focus-update.ts) 和开发者强制重写入口。增量更新传入 `previous: earlier.draft`，写作按章节签名判断能否复用。分别测直接导出、原范围重新整理、增量更新和强制重写。若入口有可复用的旧稿，比较未传旧稿、签名变化、强制重写、章节检查拒绝这几种原因，再决定改哪条路径。
+- 对照 `初次整理`、`增量更新` 和开发者强制重写入口。增量更新传入 `previous: earlier.draft`，写作按章节签名判断能否复用。分别测直接导出、原范围重新整理、增量更新和强制重写。若入口有可复用的旧稿，比较未传旧稿、签名变化、强制重写、章节检查拒绝这几种原因，再决定改哪条路径。
 - 生成诊断优先看 `wiki:knowledge-units`、`wiki:knowledge-organize`、`wiki:knowledge-write` 的分阶段计数。对样本优先减少无变化章节的正文请求，再看写作输入与补写次数。保留抽取签名对真实来源和规则变化的失效语义。
 - 导出单独做浏览器性能记录，测 Markdown 渲染、ledger 序列化、CSV Worker／回退及文件保存，比较只导 CSV 与三份一起导。现有 CSV 的 63.5 秒不能用来计算导出卡顿。
 

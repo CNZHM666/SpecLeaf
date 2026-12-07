@@ -1,11 +1,10 @@
-import { Check, ChevronRight, Circle, CircleDot, History, House, Pencil, Sparkles, Trash2, RotateCcw, X } from "lucide-react";
+import { Check, ChevronRight, Circle, CircleDot, History, House, Pencil, Plus, Sparkles, Trash2, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { AtlasCanvas, OrganizationRun } from "../../shared/types";
+import type { AtlasCanvas } from "../../shared/types";
 import type { FocusSession } from "../../shared/focus-session";
 import { projectVersionLabels } from "../../shared/project-versions";
 import { localizeKnowledgeCanvasTitle } from "../knowledge-labels";
 import { usePreferences } from "../preferences";
-import { TaskSidebarSection } from "./TaskSidebarSection";
 import { BrandMark } from "../../shared/BrandMark";
 
 interface MapSidebarProps {
@@ -21,16 +20,16 @@ interface MapSidebarProps {
   onSelect: (id: string) => void;
   onRename?: (id: string, name: string) => void;
   previewIds?: Set<string>;
-  tasks?: OrganizationRun[];
-  activeTaskId?: string | null;
-  onSelectTask?: (id: string) => void;
+  draftIds?: ReadonlySet<string>;
+  onCreateProject?: () => void;
   workbenchHistoryActive?: boolean;
   onWorkbenchHistory?: () => void;
 }
 
-export function MapSidebar({ canvases, activeId, onSelect, onRename, onDelete, deletedProjects = [], onRestore, deletedVersions = [], onRestoreVersion, onEmptyTrash, previewIds = new Set(), tasks = [], activeTaskId = null, onSelectTask, workbenchHistoryActive, onWorkbenchHistory }: MapSidebarProps) {
+export function MapSidebar({ canvases, activeId, onSelect, onRename, onDelete, deletedProjects = [], onRestore, deletedVersions = [], onRestoreVersion, onEmptyTrash, previewIds = new Set(), draftIds, onCreateProject, workbenchHistoryActive, onWorkbenchHistory }: MapSidebarProps) {
   const { locale, t } = usePreferences();
-  const versionLabels = projectVersionLabels(deletedVersions, locale === "zh-CN", true);
+  const zh = locale === "zh-CN";
+  const versionLabels = projectVersionLabels(deletedVersions, zh, true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const trashRef = useRef<HTMLDetailsElement>(null);
@@ -71,7 +70,10 @@ export function MapSidebar({ canvases, activeId, onSelect, onRename, onDelete, d
       {onWorkbenchHistory ? <div className={`map-item sidebar-history${workbenchHistoryActive ? " active" : ""}`}>
         <button type="button" className="map-select" aria-current={workbenchHistoryActive ? "page" : undefined} onClick={onWorkbenchHistory}><History size={15} aria-hidden="true"/><span>{t("workbenchHistory")}</span></button>
       </div> : null}
-      <div className="map-sidebar-heading"><span>{locale === "zh-CN" ? "我的项目" : "My projects"}</span></div>
+      <div className="map-sidebar-heading">
+        <span>{zh ? "我的项目" : "My projects"}</span>
+        {onCreateProject ? <button type="button" className="map-sidebar-create" onClick={onCreateProject} aria-label={zh ? "快速新建项目" : "Create new project"} title={zh ? "新建项目" : "New project"}><Plus size={14} aria-hidden="true" /></button> : null}
+      </div>
       <div className="map-list">
         {canvases.filter((canvas) => canvas.type !== "overview").map((canvas, index) => editingId === canvas.id ? (
           <div className="map-inline-form" key={canvas.id}>
@@ -86,8 +88,9 @@ export function MapSidebar({ canvases, activeId, onSelect, onRename, onDelete, d
             style={previewIds.has(canvas.id) ? { animationDelay: `${Math.max(0, index - 1) * 70}ms` } : undefined}
           >
             <button className="map-select" aria-current={canvas.id === activeId ? "page" : undefined} onClick={() => onSelect(canvas.id)}>
-              {canvas.type === "overview" ? <CircleDot className="overview-orb-icon" size={13} /> : previewIds.has(canvas.id) ? <Sparkles className="preview-spark" size={12} /> : <Circle className="topic-dot-icon" size={7} />}
+              {canvas.type === "overview" ? <CircleDot className="overview-orb-icon" size={13} /> : previewIds.has(canvas.id) ? <Sparkles className="preview-spark" size={12} /> : <Circle className={`topic-dot-icon${draftIds?.has(canvas.id) ? " is-draft" : ""}`} size={7} />}
               <span>{canvas.type === "overview" ? locale === "zh-CN" ? "首页" : "Home" : localizeKnowledgeCanvasTitle(canvas.title ?? canvas.name, locale)}</span>
+              {draftIds?.has(canvas.id) ? <span className="map-status-dot is-draft" title={locale === "zh-CN" ? "待核对草稿" : "Draft ready"} aria-hidden="true" /> : null}
             </button>
             <div className="map-item-actions">{onRename && canvas.type !== "overview" && !previewIds.has(canvas.id) ? <button type="button" className="map-rename" aria-label={`${t("renameMap")} ${canvas.title ?? canvas.name}`} title={t("renameMap")} onClick={() => { setEditingId(canvas.id); setName(canvas.title ?? canvas.name); }}><Pencil size={12} /></button> : null}
             {onDelete && !previewIds.has(canvas.id) ? <button type="button" className="map-delete" aria-label={`${locale === "zh-CN" ? "删除项目" : "Delete project"} ${canvas.title ?? canvas.name}`} title={locale === "zh-CN" ? "删除项目" : "Delete project"} onClick={() => onDelete(canvas.id)}><Trash2 size={13} /></button> : null}</div>
@@ -127,7 +130,6 @@ export function MapSidebar({ canvases, activeId, onSelect, onRename, onDelete, d
           }) : null}
         </div>
       </details> : null}
-      {onSelectTask ? <TaskSidebarSection runs={tasks} activeId={activeTaskId} onSelect={onSelectTask} /> : null}
       <div className="map-sidebar-resize" role="separator" aria-label={locale === "zh-CN" ? "调整画布侧边栏宽度" : "Resize canvas sidebar"} aria-orientation="vertical" aria-valuemin={146} aria-valuemax={380} aria-valuenow={width} tabIndex={0} title={locale === "zh-CN" ? "拖动调整宽度，双击重置" : "Drag to resize, double-click to reset"}
         onPointerDown={(event) => { if (event.button !== 0) return; event.preventDefault(); resizeStart.current = { x: event.clientX, width }; event.currentTarget.setPointerCapture(event.pointerId); }}
         onPointerMove={(event) => { if (!resizeStart.current) return; setWidth(Math.min(380, Math.max(146, resizeStart.current.width + event.clientX - resizeStart.current.x))); }}

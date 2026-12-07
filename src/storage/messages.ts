@@ -130,7 +130,9 @@ function isSameVisibleMessage(saved: ConversationMessage, incoming: Conversation
   return false;
 }
 
-export async function saveConversationCapture(capture: ConversationCapture, options: { replace?: boolean; warmIndex?: boolean } = {}) {
+export async function saveConversationCapture(capture: ConversationCapture, options: {
+  replace?: boolean; preview?: boolean; compareVisible?: boolean; expectedRawRevision?: string;
+} = {}) {
   const db = await getDatabase();
   if (capture.messages.some(message => imageLinks(message.content).some(link => !/^atlas-image:sha256-/u.test(link.source)))) {
     const previous = await db.getAllFromIndex("messages", "by-conversation", capture.conversation.id);
@@ -145,22 +147,26 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
   }
   const tx = db.transaction(["conversations", "messages", "sourceVersions", "imageAssets"], "readwrite");
   const existing = await tx.objectStore("conversations").get(capture.conversation.id);
+  if (options.expectedRawRevision !== undefined && existing?.rawRevision !== options.expectedRawRevision) {
+    tx.abort(); await tx.done.catch(() => undefined);
+    throw Error("Source changed while fetching images");
+  }
   if (existing?.sourceAccount && capture.conversation.sourceAccount && existing.sourceAccount !== capture.conversation.sourceAccount) {
     tx.abort(); await tx.done.catch(() => undefined);
     throw Error("Source account differs from saved content");
   }
   const messageStore = tx.objectStore("messages");
-  for (const asset of capture.imageAssets ?? []) await tx.objectStore("imageAssets").put(asset);
   const existingMessages = await messageStore.index("by-conversation").getAll(capture.conversation.id);
   const existingById = new Map(existingMessages.map((message) => [message.id, message]));
   const existingByPosition = new Map(existingMessages.map((message) => [`${message.messageIndex}:${message.role}`, message]));
   const existingByPlatformId = new Map(existingMessages.filter(message => message.platformMessageId).map(message => [`${message.role}:${message.platformMessageId}`, message]));
   const authoritativeOrder=capture.conversation.hydrationState==="hydrated"&&["chatgpt_live","chatgpt_export"].includes(capture.conversation.source??"");
-  const visibleWebCapture=options.replace===false&&capture.conversation.platform!=="chatgpt"&&capture.conversation.source===`${capture.conversation.platform}_dom`;
+  const visibleWebCapture=options.replace===false&&(options.preview&&options.compareVisible || capture.conversation.platform!=="chatgpt"&&capture.conversation.source===`${capture.conversation.platform}_dom`);
   const fromVisiblePage=options.replace===false&&!authoritativeOrder;
   const claimedExisting = new Set<string>();
   const sortedExisting = existingMessages.slice().sort((a, b) => a.messageIndex - b.messageIndex);
   const idRemap = new Map<string, string>();
+  let visibleRevision = false;
   const normalizedMessages = capture.messages.map((message) => {
     const atPosition = existingByPosition.get(`${message.messageIndex}:${message.role}`);
     let matched = existingById.get(message.id)
@@ -207,6 +213,11 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
     }
     if (matched) claimedExisting.add(matched.id);
     if (matched && matched.id !== message.id) idRemap.set(message.id, matched.id);
+    if (options.preview && options.compareVisible && matched && !sameSourceText(matched, message)) {
+      const before = plainComparableText(matched.content), after = plainComparableText(message.content);
+      // A page may show only part of a stored answer. Updating or extending the answer warrants a native read.
+      if (before && after && !before.includes(after)) visibleRevision = true;
+    }
     // A visible DOM capture may not contain the original widget payload or authoritative native-API markdown.
     // Do not overwrite an unchanged message (or an authoritative native-history message with minor DOM formatting diffs).
     const preserveExistingContent = fromVisiblePage && matched && (
@@ -218,6 +229,7 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
         id: matched.id, platformMessageId: matched.platformMessageId ?? message.platformMessageId, messageIndex: matched.messageIndex,
         replyToMessageId: matched.replyToMessageId ?? message.replyToMessageId, sourceCreatedAt: matched.sourceCreatedAt ?? message.sourceCreatedAt,
         contentKind: matched.contentKind ?? message.contentKind,
+        imageSources: message.imageSources?.length ? message.imageSources : matched.imageSources,
         uiParts: matched.content === message.content && message.uiParts?.length ? message.uiParts : matched.uiParts };
     }
     const timestamped = { ...message, ...(fromVisiblePage && matched ? { messageIndex: matched.messageIndex } : {}), sourceCreatedAt: message.sourceCreatedAt ?? matched?.sourceCreatedAt };
@@ -225,7 +237,24 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
     return matched && matched.id !== message.id ? { ...preserved, id: matched.id, platformMessageId: options.replace === false ? matched.platformMessageId ?? message.platformMessageId : message.platformMessageId ?? matched.platformMessageId } : preserved;
   }).map((message) => ({ ...message, replyToMessageId: message.replyToMessageId ? idRemap.get(message.replyToMessageId) ?? message.replyToMessageId : undefined }));
   const capturedIds = new Set(normalizedMessages.map((message) => message.id));
-  let nextMessages = [...(options.replace === false ? existingMessages.filter(message => !capturedIds.has(message.id)) : []), ...normalizedMessages];
+  // Guard against a single-page/tail snapshot wiping out earlier saved turns.
+  let preservedPrefix: ConversationMessage[] = [];
+  if (options.replace !== false && normalizedMessages.length > 0 && normalizedMessages.length < sortedExisting.length) {
+    const firstIncoming = normalizedMessages[0];
+    let firstPos = sortedExisting.findIndex(item => item.id === firstIncoming.id);
+    if (firstPos < 0) {
+      const textHits = sortedExisting
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => isSameVisibleMessage(item, firstIncoming));
+      if (textHits.length === 1 && textHits[0].idx > 0) firstPos = textHits[0].idx;
+    }
+    if (firstPos > 0) {
+      preservedPrefix = sortedExisting.slice(0, firstPos).filter(item => !capturedIds.has(item.id));
+    }
+  }
+  let nextMessages = preservedPrefix.length
+    ? [...preservedPrefix, ...normalizedMessages].map((message, messageIndex) => ({ ...message, messageIndex }))
+    : [...(options.replace === false ? existingMessages.filter(message => !capturedIds.has(message.id)) : []), ...normalizedMessages];
   if(fromVisiblePage){
     // Visible windows restart their DOM index at zero. Use saved ID anchors to
     // insert newly loaded history/new replies, retaining every unseen message.
@@ -243,6 +272,14 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
     const byId=new Map(nextMessages.map(message=>[message.id,message]));
     nextMessages=ordered.map((id,messageIndex)=>({...byId.get(id)!,messageIndex}));
   }
+  const retainedIds = new Set(nextMessages.map((message) => message.id));
+  const previous = readableSourceMessages(existingMessages);
+  const signatures = Object.fromEntries(previous.map(message => [message.id, sourceMessageSignature(message.content)]));
+  const delta = sourceMessageDelta(nextMessages, signatures, undefined, previous.map(message => message.id), existingMessages);
+  const change = !previous.length ? "imported" : visibleRevision || delta.addedIds.length || delta.changedIds.length || delta.removedIds.length || delta.reordered ? "updated" : "unchanged";
+  const result = { change, messageCount: nextMessages.length, addedCount: delta.addedIds.length, changedCount: delta.changedIds.length } as const;
+  if (options.preview) { await tx.done; return result; }
+  for (const asset of capture.imageAssets ?? []) await tx.objectStore("imageAssets").put(asset);
   for (const messages of [existingMessages, nextMessages]) if (messages.length) {
     const version = sourceVersion(capture.conversation.id, messages, messages === existingMessages ? existing?.updatedAt ?? capture.capturedAt : capture.capturedAt);
     if (!await tx.objectStore("sourceVersions").get(version.id)) await tx.objectStore("sourceVersions").add(version);
@@ -251,8 +288,9 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
     ...existing,
     ...capture.conversation,
     ...(options.replace === false && existing?.nativeHistorySourceId ? { source: existing.source, sourceAccount: existing.sourceAccount, nativeHistorySourceId: existing.nativeHistorySourceId, historyCoverage: normalizedMessages.some(message => existingById.get(message.id)?.contentHash !== message.contentHash) ? "loaded" as const : existing.historyCoverage } : {}),
+    ...(preservedPrefix.length ? { historyCoverage: existing?.historyCoverage ?? "loaded" } : {}),
     createdAt: existing?.createdAt ?? capture.conversation.createdAt ?? capture.capturedAt,
-    updatedAt: capture.capturedAt,
+    updatedAt: options.expectedRawRevision !== undefined ? Math.max(capture.capturedAt, existing?.updatedAt ?? 0) : capture.capturedAt,
     messageCount: nextMessages.length,
     sourceCreatedAt: capture.conversation.sourceCreatedAt ?? existing?.sourceCreatedAt,
     sourceUpdatedAt: capture.conversation.sourceUpdatedAt ?? existing?.sourceUpdatedAt,
@@ -262,8 +300,8 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
     hydrationState: "hydrated",
   });
   await Promise.all([
-    ...(options.replace === false ? [] : existingMessages.filter((message) => !capturedIds.has(message.id)).map((message) => messageStore.delete(message.id))),
-    ...(fromVisiblePage?nextMessages:normalizedMessages).map((message) => messageStore.put({
+    ...(options.replace === false ? [] : existingMessages.filter((message) => !retainedIds.has(message.id)).map((message) => messageStore.delete(message.id))),
+    ...(fromVisiblePage || preservedPrefix.length ? nextMessages : normalizedMessages).map((message) => messageStore.put({
       ...message,
       createdAt: existingById.get(message.id)?.createdAt ?? message.createdAt,
     })),
@@ -274,10 +312,5 @@ export async function saveConversationCapture(capture: ConversationCapture, opti
   // Bulk imports persist the original text; build search passages when they are actually needed.
   // Background imports have no DOM, and no visible reader to warm. Its later
   // page/worker search rebuilds on demand from committed originals and revisions.
-  if (options.warmIndex !== false && typeof document !== "undefined") void import("../search/transcript-index").then(({ queueTranscriptIndexRefresh }) => queueTranscriptIndexRefresh(capture.conversation.id)).catch(() => undefined);
-  const previous = readableSourceMessages(existingMessages);
-  const signatures = Object.fromEntries(previous.map(message => [message.id, sourceMessageSignature(message.content)]));
-  const delta = sourceMessageDelta(nextMessages, signatures, undefined, previous.map(message => message.id), existingMessages);
-  const change = !previous.length ? "imported" : delta.addedIds.length || delta.changedIds.length || delta.removedIds.length || delta.reordered ? "updated" : "unchanged";
-  return { change, messageCount: nextMessages.length } as const;
+  return result;
 }

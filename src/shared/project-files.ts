@@ -2,15 +2,18 @@ export const AUTO_FILE_LIMIT = 20 * 1024 * 1024;
 export const PROJECT_FILE_LIMIT = 64 * 1024 * 1024;
 export const PROJECT_FILE_CHUNK = 256 * 1024;
 export const PROJECT_FILE_DRAG = "application/x-chatatlas-project-file";
+export const PROJECT_PROGRESS_MAX_BYTES = 8 * 1024 * 1024;
+export const projectProgressFilename = (zh: boolean) => zh ? "项目进展.md" : "Project progress.md";
 export const PROJECT_FILE_ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.md,.markdown,.txt,.json,.csv,.tsv,.xml,.yaml,.yml,.toml,.ini,.env,.log,.zip,.svg,.js,.jsx,.ts,.tsx,.mjs,.cjs,.css,.scss,.html,.py,.go,.rs,.java,.kt,.c,.h,.cpp,.hpp,.cs,.rb,.php,.sh,.sql,.swift,.vue,.svelte";
 
 export interface ProjectFileInfo { name: string; type: string; size: number }
-export type ProjectFileAttachFailure = "chat-changed" | "page-unavailable" | "no-composer" | "no-file-target" | "drag-expired" | "transfer-failed";
+export type ProjectFileAttachFailure = "chat-changed" | "page-unavailable" | "no-composer" | "no-file-target" | "drag-expired" | "transfer-failed" | "document-changed";
 export type ProjectFileAttachResult = { ok: true } | { ok: false; reason: ProjectFileAttachFailure };
 
 export function projectFileAttachMessage(reason: unknown, zh: boolean) {
   switch (reason) {
     case "chat-changed": return zh ? "对话已切换，请在当前页重试。" : "The chat changed. Try again in the current tab.";
+    case "document-changed": return zh ? "项目正文已更新，请核对最新版后重试。" : "The document changed. Review the latest version and try again.";
     case "page-unavailable": return zh ? "无法连接输入区，刷新 AI 页面后重试。" : "Could not reach the composer. Refresh the AI page and retry.";
     case "no-composer": return zh ? "未找到输入区，等页面加载后重试。" : "The composer is unavailable. Try again after the page loads.";
     case "no-file-target": return zh ? "输入区未接收此文件，可通过网页的附件按钮上传。" : "The composer did not accept this file. Use the site’s attachment button.";

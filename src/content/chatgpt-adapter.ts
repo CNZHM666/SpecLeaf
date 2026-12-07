@@ -47,8 +47,6 @@ const USER_SELECTOR = '[data-message-author-role="user"], [data-content-search-u
 const ROLE_SELECTOR = `${USER_SELECTOR}, [data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]`;
 const MESSAGE_ID_ATTRIBUTES = ["data-message-id", "data-chatgpt-search-message-ids", "data-chatgpt-selection-message-id", "data-dil-message-id"] as const;
 const MESSAGE_ID_SELECTOR = MESSAGE_ID_ATTRIBUTES.map(name => `[${name}]`).join(", ");
-/** The current markup cannot yet be matched to imported messages reliably: page capture skips it, so it never
- * rewrites a conversation that was imported or synced in full. */
 /** How many saved messages away a question may be and still be loaded on the page in reasonable time. */
 const FAR_QUESTIONS = 24;
 export function usesCurrentChatGPTMarkup(): boolean {
@@ -288,6 +286,9 @@ export class DOMChatGPTAdapter implements ChatGPTAdapter {
   }
 
   parseMessages(): ParsedChatMessage[] {return this.readMessages(false);}
+  assistantElements() {
+    return [...new Set(threadRoles().filter(element => roleOf(element) === "assistant").map(element => element.closest<HTMLElement>(TURN_SELECTOR) ?? element))];
+  }
   parseQuestions(): ParsedChatMessage[] {return this.readMessages(true);}
 
   private readMessages(questionsOnly:boolean): ParsedChatMessage[] {

@@ -1,9 +1,0 @@
-import { WIKI_CHAPTER_OVERVIEW_INSTRUCTIONS } from "./wiki-chapter-overview-instructions";
-import { MAX_WIKI_MAIN_CHAPTERS } from "./wiki-outline-policy";
-import { WIKI_PROSE_INSTRUCTIONS } from "./wiki-prose-instructions";
-
-export const GENERATED_PROSE_INSTRUCTIONS = "Keep reader-facing body as coherent Markdown prose and genuine sourced code examples. Optional structure belongs ONLY in the section.structure object. Never serialize nodes, relations, evidenceIds or verification metadata into body, either as fenced JSON or unfenced JSON; source-note structure is metadata, not article text. Preserve actual code/schema examples when the discussion is about their implementation. In positioning, strategy and other nontechnical pages, explain relevant responsibilities in prose instead of copying long illustrative code. Include code only when necessary for the page's central question or explicitly requested. Label sourced illustrative schemas and placeholder functions as examples; an always-true validator, sample interface or planned implementation does not demonstrate completed validation. Never invent working code to fill a product overview.";
-
-export const WIKI_CURRENT_INSTRUCTIONS = WIKI_PROSE_INSTRUCTIONS + WIKI_CHAPTER_OVERVIEW_INSTRUCTIONS + `
-Plan at most ${MAX_WIKI_MAIN_CHAPTERS} substantial main chapters. Use ## subtopics for related details and keep each supplied owner and edited section in place. Source excerpts and retired proofs belong in evidence or history. Keep exact quotations and internal IDs in claim metadata.
-Tag a few existing claims with overviewRole where evidenced. Use purpose for the stable audience, problem and outcome, workflow for the input-to-result sequence, scope and constraint for relevant boundaries, and stage, progress, next and decision for supported project state. Preserve proposed, planned and reported in workStatus. The overview is projected from these claims. Omit an independent brief.summary.`;

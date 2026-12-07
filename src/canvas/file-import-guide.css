@@ -12,18 +12,35 @@
   background: rgb(0 0 0 / 52%);
 }
 .file-import-guide {
+  --ig-bg: #fafaf9;
+  --ig-card: #ffffff;
+  --ig-subtle: #f4f4f2;
+  --ig-line: #e7e5e4;
+  --ig-line-strong: #d6d3d1;
+  --ig-ink: #18181b;
+  --ig-muted: #71717a;
+
   width: min(560px, calc(100vw - 40px));
   max-height: min(620px, calc(100dvh - 56px));
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  background: var(--surface-solid);
-  color: var(--text);
+  border: 1px solid var(--ig-line);
+  border-radius: 14px;
+  background: var(--ig-card);
+  color: var(--ig-ink);
   box-shadow: 0 22px 64px rgb(15 23 42 / 18%), 0 2px 10px rgb(15 23 42 / 6%);
   text-align: left;
+}
+:root[data-theme="dark"] .file-import-guide {
+  --ig-bg: #0c0d10;
+  --ig-card: #14161b;
+  --ig-subtle: #1b1e25;
+  --ig-line: #23262f;
+  --ig-line-strong: #323644;
+  --ig-ink: #f4f4f5;
+  --ig-muted: #a1a1aa;
 }
 .file-import-guide.is-split-modal {
   display: grid;
@@ -41,37 +58,39 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 16px 14px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-solid);
+  padding: 13px 14px 13px 20px;
+  border-bottom: 1px solid var(--ig-line);
+  background: var(--ig-card);
 }
 .file-import-guide-header > div { flex: 1; min-width: 0; }
 .file-import-guide-eyebrow { display: none; }
 .file-import-guide h2 {
   margin: 0;
-  font-size: 16px;
-  font-weight: 650;
+  font-size: 15.5px;
+  font-weight: 680;
   line-height: 1.4;
-  letter-spacing: -.01em;
+  letter-spacing: -0.01em;
+  color: var(--ig-ink);
 }
 .file-import-guide h2:focus { outline: none; }
 .file-import-guide .file-import-guide-close {
   display: grid;
   place-items: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 0;
-  border-radius: 8px;
-  color: var(--muted);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--ig-muted);
   background: transparent;
   cursor: pointer;
-  transition: background .12s ease, color .12s ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .file-import-guide .file-import-guide-close:hover {
-  background: var(--surface-muted);
-  color: var(--text);
+  border-color: var(--ig-line);
+  background: var(--ig-subtle);
+  color: var(--ig-ink);
 }
 .file-import-guide.is-split-modal > .file-import-guide-tabs {
   grid-column: 1;
@@ -81,9 +100,9 @@
   align-items: stretch;
   gap: 4px;
   margin: 0;
-  padding: 14px 10px;
-  border-right: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface-muted) 45%, var(--surface-solid));
+  padding: 12px 10px;
+  border-right: 1px solid var(--ig-line);
+  background: var(--ig-bg);
   overflow-y: auto;
 }
 .file-import-guide.is-split-modal > .file-import-guide-tabs > button {
@@ -91,27 +110,28 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  min-height: 36px;
-  padding: 7px 11px;
-  border: 0;
-  border-radius: 9px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: transparent;
-  color: var(--muted);
+  color: var(--ig-muted);
   font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
-  transition: background .12s ease, color .12s ease;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 .file-import-guide.is-split-modal > .file-import-guide-tabs > button:hover {
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  color: var(--text);
+  background: var(--ig-subtle);
+  color: var(--ig-ink);
 }
 .file-import-guide.is-split-modal > .file-import-guide-tabs > button[aria-selected="true"] {
-  background: var(--surface-solid);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgb(15 23 42 / 7%), inset 0 0 0 1px var(--border);
+  border-color: var(--ig-line);
+  background: var(--ig-card);
+  color: var(--ig-ink);
+  font-weight: 640;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 5%);
 }
 .file-import-guide-body {
   padding: 18px 22px 20px;
@@ -125,18 +145,18 @@
   grid-column: 2;
   grid-row: 2;
 }
-.file-import-guide-path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 9px; background: color-mix(in srgb, var(--surface-muted) 50%, var(--surface-solid)); font-size: 12.5px; }
-.file-import-guide-path > span[aria-hidden] { color: var(--muted); }
-.file-import-guide-path strong { font-weight: 600; }
+.file-import-guide-path { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 18px; padding: 9px 13px; border: 1px solid var(--ig-line); border-radius: 9px; background: var(--ig-bg); font-size: 12.5px; color: var(--ig-muted); }
+.file-import-guide-path > span[aria-hidden] { color: var(--ig-muted); }
+.file-import-guide-path strong { font-weight: 640; color: var(--ig-ink); }
 .file-import-guide-steps { list-style: none; counter-reset: import-step; margin: 0; padding: 0; }
-.file-import-guide-steps > li { counter-increment: import-step; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
+.file-import-guide-steps > li { counter-increment: import-step; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
 .file-import-guide-steps > li:last-child { margin-bottom: 0; }
-.file-import-guide-steps > li::before { content: counter(import-step); display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 650; }
-.file-import-guide h3 { margin: 0 0 5px; font-size: 14px; line-height: 1.5; font-weight: 650; }
-.file-import-guide-steps p { margin: 0 0 6px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
-.file-import-guide a { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-size: 13px; text-decoration: none; }
-.file-import-guide a:hover { text-decoration: underline; }
-.file-import-guide a:focus-visible, .file-import-guide button:focus-visible, .file-import-guide summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.file-import-guide-steps > li::before { content: counter(import-step); display: grid; place-items: center; width: 22px; height: 22px; margin-top: 1px; border: 1px solid var(--ig-line); border-radius: 50%; background: var(--ig-subtle); color: var(--ig-ink); font-size: 11.5px; font-weight: 660; }
+.file-import-guide h3 { margin: 0 0 4px; font-size: 13.5px; line-height: 1.5; font-weight: 660; color: var(--ig-ink); }
+.file-import-guide-steps p { margin: 0 0 6px; font-size: 12.5px; color: var(--ig-muted); overflow-wrap: anywhere; }
+.file-import-guide a { display: inline-flex; align-items: center; gap: 3px; color: var(--ig-ink); font-size: 12.5px; font-weight: 560; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ig-line-strong); }
+.file-import-guide a:hover { text-decoration-color: var(--ig-ink); }
+.file-import-guide a:focus-visible, .file-import-guide button:focus-visible, .file-import-guide summary:focus-visible { outline: 2px solid var(--ig-ink); outline-offset: 2px; }
 .file-import-guide .file-import-guide-muted { color: var(--muted); font-size: 12.5px; }
 .file-import-guide-timing { display: flex; flex-wrap: wrap; column-gap: 16px; row-gap: 3px; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .file-import-guide-formats { display: flex; align-items: start; gap: 12px; margin: 0 0 16px; padding: 13px 14px; border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--surface-muted) 50%, var(--surface-solid)); }
@@ -169,10 +189,10 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   padding: 12px 20px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-solid);
+  border-top: 1px solid var(--ig-line);
+  background: var(--ig-card);
 }
 .file-import-guide.is-split-modal > .file-import-guide-footer {
   grid-column: 2;
@@ -182,36 +202,41 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
+  height: 34px;
+  min-height: 34px;
   padding: 0 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--ig-line);
   border-radius: 8px;
-  background: var(--surface-solid);
-  color: var(--text);
+  background: var(--ig-card);
+  color: var(--ig-ink);
   font: inherit;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
 }
-.file-import-guide .file-import-guide-cancel:hover { background: var(--surface-muted); }
+.file-import-guide .file-import-guide-cancel:hover { border-color: var(--ig-line-strong); background: var(--ig-subtle); }
 .file-import-guide .file-import-guide-choose {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--accent);
+  gap: 6px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 15px;
+  border: 1px solid var(--ig-ink);
   border-radius: 8px;
-  background: var(--accent);
-  color: white;
-  font-size: 13px;
-  font-weight: 600;
+  background: var(--ig-ink);
+  color: var(--ig-card);
+  font-size: 12.5px;
+  font-weight: 640;
   cursor: pointer;
+  transition: opacity 120ms ease;
 }
-.file-import-guide-choose:disabled { opacity: .5; cursor: default; }
+.file-import-guide .file-import-guide-choose:hover:not(:disabled) { opacity: 0.9; }
+.file-import-guide-choose:disabled { opacity: 0.45; cursor: default; }
 
-:root[data-theme="dark"] .file-import-guide .file-import-guide-choose { color: #14201a; }
+:root[data-theme="dark"] .file-import-guide .file-import-guide-choose { color: var(--ig-card); }
 .file-import-guide-example { margin: 8px 0 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .file-import-guide .file-import-guide-template { display: inline-flex; gap: 6px; margin-top: 10px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 7px; font-weight: 500; }
 .file-import-guide-template:hover { background: var(--surface-muted); }
@@ -224,22 +249,22 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--ig-line);
   border-radius: 10px;
   margin: 8px 0;
-  background: var(--surface-solid);
+  background: var(--ig-card);
   cursor: pointer;
-  transition: border-color .14s ease, background .14s ease;
+  transition: border-color 140ms ease, background 140ms ease;
 }
 .native-import-choice:hover {
-  border-color: var(--border-strong);
-  background: color-mix(in srgb, var(--surface-muted) 45%, var(--surface-solid));
+  border-color: var(--ig-line-strong);
+  background: var(--ig-bg);
 }
 .native-import-choice:has(input:checked) {
-  border-color: color-mix(in srgb, var(--accent) 48%, var(--border));
-  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface-solid));
+  border-color: var(--ig-ink);
+  background: var(--ig-subtle);
 }
-.native-import-choice input { width: 17px; height: 17px; accent-color: var(--accent); flex: none; margin: 0; }
+.native-import-choice input { width: 16px; height: 16px; accent-color: var(--ig-ink); flex: none; margin: 0; }
 .native-import-choice span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .native-import-choice strong { font-size: 13.5px; font-weight: 600; color: var(--text); }
 .native-import-choice small { color: var(--muted); font-size: 12px; }

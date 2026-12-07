@@ -15,9 +15,6 @@ import { wikiProjectTitleSuggestion } from "../../shared/wiki-project-boundary";
 import { useEvidencePoints } from "../use-evidence-points";
 import { WikiClaimMarkerContext } from "../wiki-claim-marker-context";
 import { documentEvidenceReview } from "../document-review";
-import { wikiCoverageItems } from "../../shared/wiki-coverage-notices";
-import type { WikiKnowledgeUnit } from "../../shared/wiki-knowledge";
-import { WikiEvidenceReviewQueue } from "./WikiEvidenceReviewQueue";
 import {useProjectReadingCache} from "../project-reading-cache";
 import { projectOverviewPage, savedProjectOverviewPage, type ProjectWikiPages } from "../project-wiki-pages";
 import type { WorkspaceEvidenceOptions } from "../workspace-evidence-context";
@@ -44,7 +41,7 @@ const chapterFallbackSummary = (body: string): string => {
 };
 
 /** Saved prose and its reading order; opening this view never schedules AI work. */
-export function DocumentOverview({ session, reviewSession = session, zh, title, preview = false, onRead, onLocate, onMaintain, onRename, onReview, onOmitEvidence, pageReading, onBeginEdit }: {
+export function DocumentOverview({ session, reviewSession = session, zh, title, preview = false, onRead, onLocate, onMaintain, onRename, onReview, reviewPending, pageReading, onBeginEdit }: {
   session: FocusSession; zh: boolean; title?: string; preview?: boolean;
   reviewSession?:FocusSession;
   onRead: (id: string, heading?:string) => void; onLocate: (ref: FocusEvidence, options?: WorkspaceEvidenceOptions) => void;
@@ -54,7 +51,7 @@ export function DocumentOverview({ session, reviewSession = session, zh, title, 
   onRename?:(name:string)=>void;
   /** Starts checking: evidence across the workspace, chapter by chapter ("issues" is kept for callers stepping through problems). */
   onReview?:(kind:"issues"|"evidence")=>void;
-  onOmitEvidence?: (unit: WikiKnowledgeUnit, omit: boolean) => Promise<void>;
+  reviewPending?: { count: number; open: boolean; toggle: (trigger: HTMLButtonElement, readWritten?: () => void) => void };
   pageReading?: Partial<ProjectWikiPages> | null;
 }) {
   const readingCache=useProjectReadingCache();
@@ -68,6 +65,10 @@ export function DocumentOverview({ session, reviewSession = session, zh, title, 
     ? readingCache.get(session, "saved-overview", () => savedProjectOverviewPage(session)) : undefined,
   [pageReading,personal,readingCache,session]);
   const { overview, readingText = "", references = [], points = [] } = content ?? saved ?? {};
+  const importedReferences = useMemo(() => {
+    const ids = new Set(session.sections.filter(section => section.origin === "markdown").flatMap(section => section.evidenceIds));
+    return session.evidence.filter(ref => ids.has(ref.id));
+  }, [session.sections, session.evidence]);
   const workspace = !preview && pageReading !== null ?
     pageReading?.workspace ?? readingCache.get(session, "overview-workspace:" + zh, () => projectOverviewWorkspace(session, zh)) : undefined;
   const notes = session.sections.filter(section => section.continuationLoose &&
@@ -84,7 +85,7 @@ export function DocumentOverview({ session, reviewSession = session, zh, title, 
     const card = chapterCards?.[page.id];
     const summary = card?.summary?.trim() || chapterFallbackSummary(page.body);
     const decidedCount = card?.decidedCount ?? (page.claims?.filter(claim => claim.holder === "decided").length ?? 0);
-    const pendingCount = card?.pendingReviewCount ?? reviewBySection.get(page.id) ?? 0;
+    const pendingCount = preview ? 0 : card?.pendingReviewCount ?? reviewBySection.get(page.id) ?? 0;
     return <li key={page.id}><button type="button" title={question && question !== name ? question : undefined} onClick={() => onRead(page.id)}>
       <div className="overview-chapter-head">
         <span className="overview-chapter-index">{String(index + 1).padStart(2, "0")}</span>
@@ -99,24 +100,21 @@ export function DocumentOverview({ session, reviewSession = session, zh, title, 
     </button></li>;
   };
   const unchecked = review.reduce((sum, item) => sum + item.count, 0);
-  const evidenceQueue = useMemo(() => wikiCoverageItems(reviewSession.wikiKnowledge).filter(item => item.reason === "evidence"), [reviewSession.wikiKnowledge]);
-  const [queueOpen, setQueueOpen] = useState(false);
-  const pendingEvidence = evidenceQueue.filter(item => !item.omitted).length;
   // The overview is checked point by point too: each sentence that reuses a cited
   // original gets a marker; without a match in its own sources, any project source may serve.
   const { rootRef, claimMarkers, ordered, open: openPoint, markerContext } = useEvidencePoints(points, onLocate, zh, readingText);
-  const reviewLabel = unchecked ? zh ? "核对依据 · " + unchecked + " 条待确认" : "Check evidence · " + unchecked + " to confirm"
+  const pendingCount = unchecked + (reviewPending?.count ?? 0);
+  const reviewLabel = pendingCount ? zh ? "核对依据 · " + pendingCount + " 条待确认" : "Check evidence · " + pendingCount + " to confirm"
+    : reviewPending ? (zh ? "核对依据" : "Check evidence")
     : zh ? "核对依据 · " + ordered.length + " 处" : "Check evidence · " + ordered.length;
   const readWritten = unchecked || ordered.length ? () => unchecked ? onReview?.("evidence") : openPoint(ordered[0].key) : undefined;
-  const evidenceAction = evidenceQueue.length ? <button type="button" className="overview-header-action evidence-review-button"
-    aria-expanded={queueOpen} onClick={() => setQueueOpen(open => !open)}>
+  const evidenceSources = references.length ? references : importedReferences;
+  const evidenceAction = reviewPending || readWritten ? <button type="button" className="wiki-chapter-tool evidence-review-button has-attention"
+    aria-label={reviewLabel} aria-expanded={reviewPending?.open} title={reviewLabel}
+    onClick={event => reviewPending ? reviewPending.toggle(event.currentTarget, readWritten) : readWritten?.()}>
     <Quote size={14} aria-hidden="true"/>
-    <span>{zh ? "核对依据" : "Check evidence"}{pendingEvidence ? " · " + pendingEvidence : ""}</span>
-  </button> : unchecked || ordered.length ? <button type="button" className={`overview-header-action evidence-review-button${unchecked ? " has-attention" : ""}`}
-    aria-label={reviewLabel} title={reviewLabel} onClick={() => unchecked ? onReview?.("evidence") : openPoint(ordered[0].key)}>
-    <Quote size={14} aria-hidden="true"/>
-    <span>{unchecked ? (zh ? `待核对 ${unchecked}` : `${unchecked} to review`) : (zh ? "核对依据" : "Check sources")}</span>
-  </button> : overview && <EvidenceReviewButton sources={references} zh={zh} onLocate={onLocate} claim={overview.text} iconOnly/>;
+    <span>{pendingCount ? (zh ? `待核对 ${pendingCount}` : `${pendingCount} to review`) : (zh ? "核对依据" : "Check sources")}</span>
+  </button> : evidenceSources.length ? <EvidenceReviewButton sources={evidenceSources} zh={zh} onLocate={onLocate} claim={references.length ? overview?.text : undefined} label={zh ? "核对依据" : "Review evidence"} className="wiki-chapter-tool has-attention"/> : null;
   const headerActions = !preview && (evidenceAction || overview && onMaintain) ? <nav className="overview-header-actions" aria-label={zh ? "文档工具" : "Document tools"}>
     {evidenceAction}{onMaintain && <span ref={setEditTarget}/>}
   </nav> : null;
@@ -125,8 +123,6 @@ export function DocumentOverview({ session, reviewSession = session, zh, title, 
       <div className="wiki-document-location"><span>{zh ? "文档总览" : "Overview"}</span>{headerActions}</div>
       <h1>{title || session.title}</h1>
     </header> : null}
-    {evidenceQueue.length > 0 && (preview || queueOpen) && <WikiEvidenceReviewQueue
-      items={evidenceQueue} session={reviewSession} zh={zh} onOmit={onOmitEvidence} onReadWritten={readWritten}/>}
     {suggestedTitle?<p className="document-overview-title-notice">{zh?"项目名称建议：":"Suggested project name: "}{suggestedTitle}{onRename?<button type="button" onClick={()=>onRename(suggestedTitle)}>{zh?"检查名称":"Review name"}</button>:null}</p>:null}
     {wikiTitleReviewIncomplete(session.wikiTitleReview)?<p className="document-overview-title-notice" role="status">{zh?"部分标题未整理完成，已保留原名和正文；可在下次整理时重试。":"Some titles could not be refined. Original names and prose are preserved; you can retry during the next update."}</p>:null}
     {overview && <ProjectOverviewIntro session={session} text={overview.text} readingText={readingText} zh={zh} onMaintain={content ? onMaintain : undefined} editTarget={editTarget} onBeginEdit={onBeginEdit} claimMarkers={claimMarkers}/>}

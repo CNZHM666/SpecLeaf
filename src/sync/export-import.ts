@@ -46,7 +46,7 @@ export async function importConversationExport(file: File, onProgress?: (progres
       } else {
         const capture = await materializeCaptureImages(await adapter.normalize(record.raw, revision ?? await adapter.revision(record.raw)), record.imageResources);
         if (existing?.messageCount && capture.messages.length === 0) throw new Error("Refusing to replace saved messages with an empty export record.");
-        await saveConversationCapture(capture, { warmIndex: false });
+        await saveConversationCapture(capture);
         if (existing) progress.updated += 1;
         else progress.added += 1;
         progress.messages += capture.messages.length;

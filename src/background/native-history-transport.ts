@@ -111,8 +111,9 @@ export async function nativeHistoryRequest(source: NativeImportSource, request: 
         if (req.rpc) {
           const wiz = globals.WIZ_global_data;
           if (input.platform !== "gemini" || !wiz?.SNlM0e || !wiz.cfb2h) throw Error("Gemini session format changed; reload the page");
-          url = new URL("/_/BardChatUi/data/batchexecute", input.origin);
-          for (const [key, value] of Object.entries({ rpcids: req.rpc, bl: String(wiz.cfb2h), "f.sid": String(wiz.FdrFJe ?? ""), "source-path": location.pathname, rt: "c", authuser: new URL(location.href).searchParams.get("authuser") ?? /^\/u\/(\d+)\//u.exec(location.pathname)?.[1] ?? "0" })) url.searchParams.set(key, value);
+          const pathSlot = /^\/u\/(\d+)\//u.exec(location.pathname)?.[1];
+          url = new URL(pathSlot ? `/u/${pathSlot}/_/BardChatUi/data/batchexecute` : "/_/BardChatUi/data/batchexecute", input.origin);
+          for (const [key, value] of Object.entries({ rpcids: req.rpc, bl: String(wiz.cfb2h), "f.sid": String(wiz.FdrFJe ?? ""), "source-path": location.pathname, rt: "c", authuser: new URL(location.href).searchParams.get("authuser") ?? pathSlot ?? "0" })) url.searchParams.set(key, value);
           headers["Content-Type"] = "application/x-www-form-urlencoded;charset=UTF-8";
           body = new URLSearchParams({ at: String(wiz.SNlM0e), "f.req": JSON.stringify([[[req.rpc, JSON.stringify(req.body), null, "generic"]]]) }).toString();
         }

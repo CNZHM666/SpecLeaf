@@ -61,7 +61,6 @@ interface GlobalCanvasProps {
   onAttachConversation: (topicId: string, conversationId: string) => void;
   onPlaceConversation: (conversationId: string, position: { x: number; y: number }) => void;
   onCreateTopic: () => void;
-  onSmartOrganize: () => void;
   onShowSources: (topicId: string) => void;
   sourcePickerRequest: { topicId: string; nonce: number } | null;
   onOpenPortal?: (canvasId: string, cardId: string) => void;
@@ -380,7 +379,7 @@ export function GlobalCanvas(props: GlobalCanvasProps) {
             <span>{t(props.syncComplete ? "conversationsReadyCalm" : "conversationsArrivingCalm")}</span>
           </h2>
           <p>{t(props.syncComplete ? "autoOrganizeEmptyDescription" : "autoOrganizeSyncingDescription")}</p>
-          <div><button onClick={props.onSmartOrganize}>{t("autoOrganize")}</button><button className="secondary" onClick={props.onCreateTopic}>{t("startManually")}</button></div>
+          <button className="secondary" onClick={props.onCreateTopic}>{t("startManually")}</button>
         </div> : null}
         {!props.cards.length && conversationDropActive ? <div className="canvas-drop-preview" aria-hidden="true"><MessageSquareText size={18} />{t("releaseToCreateTopic")}</div> : null}
         {editable && selectedEdge && selectedEdge.relation !== "attachment" ? <div className="edge-editor" key={selectedEdge.id}>

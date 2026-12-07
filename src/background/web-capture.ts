@@ -93,13 +93,13 @@ export function createWebCaptureManager(scriptFile: string) {
       }
       return results;
     },
-    async captureTab(platform: WebCapturePlatform, tabId: number, conversationId: string): Promise<CaptureCommandResponse> {
+    async captureTab(platform: WebCapturePlatform, tabId: number, conversationId: string, fullHistory = false): Promise<CaptureCommandResponse> {
       await requireEnabled(platform);
       const tab = await chrome.tabs.get(tabId), expected = tab.url ? webConversation(tab.url) : undefined;
       if (!expected || expected.site.id !== platform || expected.id !== conversationId) throw Error("Conversation changed. Refresh the open conversations list.");
       const inspection = await inspectTab(tabId);
       if (inspection.state !== "ready" || inspection.conversationId !== conversationId) throw Error("Conversation is not ready. Wait for the reply to finish and refresh.");
-      const response = await chrome.tabs.sendMessage(tabId, {type:"ATLAS_CAPTURE_NOW",conversationId} satisfies AtlasMessage) as CaptureCommandResponse;
+      const response = await chrome.tabs.sendMessage(tabId, {type:"ATLAS_CAPTURE_NOW",conversationId,...(fullHistory?{fullHistory:true}:{})} satisfies AtlasMessage) as CaptureCommandResponse;
       if (!response?.ok || response.summary?.conversationId !== conversationId) throw Error(response?.error ?? "The selected conversation was not saved. Refresh and retry.");
       return response;
     },

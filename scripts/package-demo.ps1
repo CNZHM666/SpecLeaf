@@ -13,8 +13,8 @@ if ($manifest.version -ne $version) { throw 'Build version differs from package 
 if ($manifest.name -ne $productName) { throw "Unexpected extension name. Build $productName first." }
 # Fixed permissions name the supported AI sites one by one; any other site is asked for at run time (optional).
 $hosts = @($manifest.host_permissions)
-if ($hosts -notcontains 'https://chatgpt.com/*' -or @($hosts | Where-Object { $_ -notmatch '^https://[a-z0-9-]+(\.[a-z0-9-]+)+/\*$' }).Count) { throw 'Unexpected fixed host permissions.' }
-foreach ($entryPoint in @('atlas.html','sidecar.html','first-wiki.html')) {
+if ($hosts -notcontains 'https://chatgpt.com/*' -or @($hosts | Where-Object { $_ -notmatch '^https://(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+/\*$' }).Count) { throw 'Unexpected fixed host permissions.' }
+foreach ($entryPoint in @('atlas.html','sidecar.html')) {
   if ((Get-Content -LiteralPath (Join-Path $dist $entryPoint) -Raw) -match 'localhost|127\.0\.0\.1|@vite/client') { throw 'Development loader found. Build production first.' }
 }
 # The same explicit manifest is used by CI and the source archive.
@@ -22,7 +22,7 @@ $listFile = [IO.Path]::GetTempFileName()
 try {
   & node (Join-Path $workspace 'scripts/public-source.mjs') --write-list $listFile
   if ($LASTEXITCODE -ne 0) { throw 'Public source verification failed.' }
-  $sourceFiles = @(Get-Content -LiteralPath $listFile | Where-Object { $_ } | ForEach-Object { Get-Item -LiteralPath (Join-Path $workspace $_) })
+  $sourceFiles = @(Get-Content -LiteralPath $listFile -Encoding UTF8 | Where-Object { $_ } | ForEach-Object { Get-Item -LiteralPath (Join-Path $workspace $_) })
 } finally { Remove-Item -LiteralPath $listFile -Force }
 Copy-Item -LiteralPath (Join-Path $workspace 'LICENSE') -Destination (Join-Path $dist 'LICENSE')
 Copy-Item -LiteralPath (Join-Path $workspace 'docs/THIRD_PARTY_LICENSES.txt') -Destination (Join-Path $dist 'THIRD_PARTY_LICENSES.txt')

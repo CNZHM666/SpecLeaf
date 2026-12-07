@@ -51,6 +51,7 @@ export function attachComposerFile(composer: HTMLElement, file: File, droppedOn?
   const inputs = new Set([
     ...scope?.querySelectorAll<HTMLInputElement>(filePicker) ?? [],
     ...document.querySelectorAll<HTMLInputElement>(nativePickers),
+    ...[...document.querySelectorAll<HTMLInputElement>(filePicker)].filter(input => composerFilePicker(input, scope)),
   ]);
   const compatible = [...inputs].filter(input => !input.files?.length && acceptsProjectFile(input.accept, file));
   const picker = compatible.find(input => input.id === (file.type.startsWith("image/") ? "upload-photos" : "upload-files")) ?? compatible[0];
@@ -60,9 +61,10 @@ export function attachComposerFile(composer: HTMLElement, file: File, droppedOn?
     picker.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     return true;
   }
-  const target = droppedOn?.isConnected && (scope?.contains(droppedOn) || composer.contains(droppedOn)) ? droppedOn : composer;
-  const drop = new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true, composed: true });
-  if (!target.dispatchEvent(drop)) return true;
+  const target = droppedOn?.isConnected && !droppedOn.closest("aside,nav,[role='dialog'],header") ? droppedOn : composer;
+  const dispatchDrop = (el: Element) => !el.dispatchEvent(new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true, composed: true }));
+  if (dispatchDrop(target)) return true;
+  if (target !== composer && dispatchDrop(composer)) return true;
   // Some chat editors attach pasted files through the editor's clipboard handler.
   return !composer.dispatchEvent(new ClipboardEvent("paste", { clipboardData: transfer, bubbles: true, cancelable: true, composed: true }));
 }
@@ -215,7 +217,9 @@ export function watchComposerFiles(getConversation: () => string, getComposer: (
   };
   const dragover = (event: DragEvent) => {
     const composer = getComposer();
-    if (allowed() && composer && event.target instanceof Node && (scopeOf(composer)?.contains(event.target) || composer.contains(event.target)) &&
+    const target = event.composedPath()[0];
+    const insideIgnored = target instanceof Element && Boolean(target.closest("aside,nav,[role='dialog'],header"));
+    if (allowed() && composer && !insideIgnored &&
       (event.dataTransfer?.types.includes(PROJECT_FILE_DRAG) || armedDrag && event.dataTransfer?.types.some(type => type === "Files" || type.toLowerCase() === "downloadurl"))) {
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
@@ -223,7 +227,7 @@ export function watchComposerFiles(getConversation: () => string, getComposer: (
   };
   const receive = (packet: Packet): ProjectFileAttachResult => {
     if (!allowed()) return { ok: false, reason: "page-unavailable" };
-    if (!handoffPageMatches(location.href, packet.conversationId)) return { ok: false, reason: "chat-changed" };
+    if (!handoffPageMatches(location.href, packet.conversationId) || packet.pageUrl !== undefined && packet.pageUrl !== location.href) return { ok: false, reason: "chat-changed" };
     if (packet.info && packet.offset === 0 && supportedProjectFile(packet.info) && packet.info.size <= PROJECT_FILE_LIMIT) {
       active = { token: packet.token, info: packet.info, bytes: new Uint8Array(packet.info.size), offset: 0 };
       window.setTimeout(() => { if (active?.token === packet.token) active = undefined; }, 30_000);

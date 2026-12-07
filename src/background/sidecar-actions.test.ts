@@ -28,6 +28,18 @@ it("rejects a native panel target different from the tab encoded in its own inst
  await executeSidecarAction({...action,tabId:42},bound,{getMessages,sync});
  expect(sendMessage).toHaveBeenCalledWith(42,expect.objectContaining({text:"reviewed"}));
 });
+
+it("returns a Codex receipt only to the originating Gemini account and conversation", async () => {
+  const bound = { url: "chrome-extension://atlas/sidecar.html?native=1&tabId=42" } as chrome.runtime.MessageSender;
+  const geminiSourceUrl = "https://gemini.google.com/app/thread?authuser=1";
+  const action = { type: "ATLAS_SIDECAR_HANDOFF" as const, conversationId: "gemini:thread", text: "review", tabId: 42, geminiSourceUrl };
+  getTab.mockResolvedValue({ id: 42, active: true, url: "https://gemini.google.com/app/thread?authuser=2" });
+  await expect(executeSidecarAction(action, bound, { getMessages, sync })).rejects.toThrow("当前对话已切换");
+  expect(sendMessage).not.toHaveBeenCalled();
+  getTab.mockResolvedValue({ id: 42, active: true, url: `${geminiSourceUrl}&other=ignored` });
+  await executeSidecarAction(action, bound, { getMessages, sync });
+  expect(sendMessage).toHaveBeenCalledExactlyOnceWith(42, { type: "ATLAS_FILL_COMPOSER", conversationId: action.conversationId, text: "review", geminiSourceUrl });
+});
 it("binds native panel actions to its reviewed active tab and rejects an inactive or navigated target",async()=>{
  const nativeSender={url:"chrome-extension://atlas/sidecar.html?native=1"} as chrome.runtime.MessageSender;
  const action={type:"ATLAS_SIDECAR_HANDOFF" as const,conversationId:"current",text:"reviewed context",tabId:42};

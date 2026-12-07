@@ -1,13 +1,9 @@
-import { expect, it } from "vitest";
-import { pendingWriterQuestions, pendingWritingQuestions, wikiNamedProjects, withAnswersFrom, withWriterQuestions, withExcludedProject, withWritingAnswer, withWritingQuestions, withAnswersRevisited, answerLiftedLimits } from "./wiki-writing-questions";
+import { expect,it } from "vitest";
+import { pendingWritingQuestions,withWritingAnswer } from "./wiki-writing-questions";
 import { resolveWikiReading } from "./wiki-knowledge-reading";
-import { writeWikiDraft } from "./wiki-knowledge-write";
-import type { StructuredAIRequest } from "./provider";
-import type { WikiKnowledgeLedger, WikiKnowledgeUnit, WikiWritingQuestion } from "../shared/wiki-knowledge";
-import { readQuestions, wikiLocalAnswer } from "./wiki-question-parse";
+import type { WikiKnowledgeLedger,WikiKnowledgeUnit,WikiWritingQuestion } from "../shared/wiki-knowledge";
+import { readQuestions,wikiLocalAnswer } from "./wiki-question-parse";
 import { wikiRoadmapScope } from "../shared/wiki-roadmap-scope";
-
-const signal = new AbortController().signal;
 const unit = (index: number, statement: string, extra: Partial<WikiKnowledgeUnit> = {}): WikiKnowledgeUnit => ({ id: `u${index}`, subject: "密钥", statement, kind: "constraint", details: [], evidence: { evidenceId: `e${index}`, conversationId: "c", messageId: `m${index}`, messageIndex: index, role: "assistant", pasted: false, quote: statement }, adoption: { status: "proposal" }, delivery: "unknown", ...extra });
 const earlier = unit(1, "可选“在此设备记住”时把 API Key 存 localStorage。"), later = unit(2, "API Key 仅保存在内存，禁止写入 localStorage。");
 const atlas = unit(3, "需识别新决定替代旧决定的关系，避免保留冲突方案。", { subject: "决策演变" });
@@ -16,55 +12,6 @@ header.evidence.quote = "Header 不显示 Provider 连接状态。除非用户�
 const book = (): WikiKnowledgeLedger => ({ version: 1, generatedAt: 0, status: "complete", materials: 4, batches: [{ sourceIds: [], status: "ok", units: [earlier, later, atlas, header], rejected: {} }],
   organization: { version: 1, generatedAt: 7, status: "complete", subjects: [{ id: "s", name: "密钥", aliases: [], unitIds: [earlier.id, later.id, atlas.id, header.id] }], merged: [], report: {},
     relations: [{ older: earlier.id, newer: later.id, kind: "replaces", status: "unresolved" }], chapters: [{ id: "c", title: "安全", question: "", group: "", subtopics: [{ title: "密钥", subjectIds: ["s"] }] }] } });
-
-/** A model that reads the material and answers with the given questions, ids as it was sent them. */
-function asking(answer: (prompt: { chapters: Array<{ subtopics: Array<{ units: Array<{ id: string; statement: string; exceptions?: string[] }> }> }> }) => unknown) {
-  const prompts: unknown[] = [];
-  return { prompts, ai: { generateStructured: async <T,>(request: StructuredAIRequest<T>): Promise<T> => { const data = JSON.parse(request.prompt); prompts.push(data); return request.validate(answer(data)); } } };
-}
-const idOf = (prompt: Parameters<Parameters<typeof asking>[0]>[0], statement: string) => prompt.chapters.flatMap(chapter => chapter.subtopics.flatMap(topic => topic.units)).find(item => item.statement === statement)!.id;
-
-it("omits external implementations from decision material and rejects answers from a stale mixed question", async () => {
-  const reference = unit(5, "Reflow 并行生成固件和 PCB。", { kind: "plan", researchUse: "reference" });
-  const ledger = book();
-  ledger.batches[0].units.push(reference);
-  ledger.organization!.subjects[0].unitIds.push(reference.id);
-  const question: WikiWritingQuestion = { id: "mixed", organization: 7, about: "生成范围", ask: "先做单一方向，还是并行做固件和 PCB？",
-    unitIds: [atlas.id, reference.id], options: [
-      { id: "one", label: "先做单一方向", actions: [{ do: "reject", units: [reference.id] }] },
-      { id: "parallel", label: "并行做固件和 PCB", actions: [{ do: "confirm", units: [reference.id] }] },
-    ] };
-  const model = asking(() => ({ questions: [] }));
-  await withWritingQuestions(ledger, { ai: model.ai, signal, locale: "zh-CN" });
-  expect(model.prompts).toHaveLength(1);
-  expect(JSON.stringify(model.prompts[0])).not.toContain("Reflow");
-  expect(JSON.stringify(model.prompts[0])).toContain(later.statement);
-  const stale = { ...ledger, writingQuestions: [question] };
-  expect(pendingWritingQuestions(stale)).toEqual([]);
-  expect(withWritingAnswer(stale, question, "one")).toBe(stale);
-});
-
-it("records the scope of a compound choice and retains its receipt when generation finds changed evidence", async () => {
-  const ledger = book();
-  const compound = unit(42, "首版密钥只存在内存；界面框架使用 React。", { kind: "plan" });
-  ledger.batches[0].units.push(compound);
-  ledger.organization!.subjects[0].unitIds.push(compound.id);
-  const question: WikiWritingQuestion = { id: "scope", scoped: true, organization: 7, about: "首版密钥", ask: "首版密钥存在哪里？",
-    unitIds: [compound.id], options: [
-      { id: "memory", label: "首版密钥只存在内存", actions: [{ do: "confirm", units: [compound.id] }] },
-      { id: "open", label: "暂不定", actions: [{ do: "open", units: [compound.id] }] },
-    ] };
-  const saved = withWritingAnswer(ledger, question, "memory", undefined, 9);
-  expect(saved.decisions?.[compound.id]).toBeUndefined();
-  expect(saved.userAnswers?.[0].scope?.targets[0]).toMatchObject({ unitId: compound.id, messageId: compound.evidence.messageId });
-  expect(resolveWikiReading(saved).units.find(unit => unit.id === "answer:scope:memory")?.statement).toContain("首版密钥只存在内存");
-  const changed = structuredClone(saved);
-  changed.batches[0].units.find(unit => unit.id === compound.id)!.statement = "首版密钥存入系统凭据库；界面框架使用 React。";
-  expect(resolveWikiReading(changed).units.some(unit => unit.id === "answer:scope:memory")).toBe(false);
-  const refreshed = await withWritingQuestions(changed, { ai: asking(() => ({ questions: [] })).ai, signal, locale: "zh-CN" });
-  expect(withWriterQuestions(refreshed).ledger.userAnswers?.[0].answer).toBe("首版密钥只存在内存");
-  expect(resolveWikiReading(refreshed).report.scoped_answers_pending_review).toBe(1);
-});
 
 it("projects the selected release without rejecting a different release or confirming extras", () => {
   const first = unit(5, "V0 阶段不包含拖拽画布，仅提供“一句话需求 -> AI分析 -> 输出推荐方案/BOM/接线/代码”的静态结果页，用于验证核心价值。", { subject: "V0 MVP" });
@@ -113,31 +60,6 @@ it("derives stage, priority and exclusion without assigning an unsupported curre
   const boundary = unit(10, "永久禁止向第三方写入密钥。");
   expect(wikiRoadmapScope(boundary)).toMatchObject({ exclusionType: "permanent", bucket: "out_of_scope" });
 });
-it("keeps the answered question across rewrites and recovers a legacy positional collision", () => {
-  const version = unit(5, "首个公开标签定为 v0.1.0-alpha，或仅公开 main 分支。"), bench = unit(6, "优先搭建硬件基准测试集。");
-  const real = new Map([["k1", version.id], ["k2", bench.id]]);
-  const parse = (about: string, ask: string, label: string, id: string) => readQuestions({ questions: [{ about, ask, unitIds: [id], options: [
-    { label, actions: [{ do: "confirm", units: [id] }] }, { label: "未定", actions: [] },
-  ] }] }, real, 7, { prefix: "w:c:0", stage: "writing" })[0];
-  const chosen = parse("发布标签", "发布 v0.1.0-alpha 标签吗？", "发布v0.1.0-alpha标签", "k1");
-  const regenerated = parse("基准测试", "优先搭建基准测试集吗？", "优先搭建硬件基准测试集", "k2");
-  expect(chosen.id).not.toBe(regenerated.id);
-  const base = book();
-  base.batches[0].units.push(version, bench);
-  base.organization!.subjects[0].unitIds.push(version.id, bench.id);
-  const answered = withWritingAnswer(base, chosen, "o1");
-  const merged = withAnswersFrom({ ...base, writingQuestions: [regenerated] }, answered);
-  expect(merged.writingQuestions).toContain(chosen);
-  expect(pendingWritingQuestions(merged)).toEqual([regenerated]);
-
-  const collision = { ...regenerated, id: chosen.id };
-  const restored = resolveWikiReading({ ...answered, writingQuestions: [collision] });
-  const choiceId = `answer:${chosen.id}:o1`;
-  expect(restored.units.find(item => item.id === choiceId)?.statement).toBe("发布v0.1.0-alpha标签。");
-  expect(wikiLocalAnswer(restored.ledger, choiceId)?.answer).toBe(chosen.options[0].label);
-  expect(wikiLocalAnswer(restored.ledger, bench.id)).toBeUndefined();
-  expect(restored.statuses.get(bench.id)).toBe("proposal");
-});
 
 it("does not ask a paraphrased choice with new source IDs after the user answered it", () => {
   const old = unit(5, "检索结果使用 Compact Rows/List。"), next = unit(6, "结果列表可采用 Compact Rows/List。");
@@ -159,119 +81,6 @@ it("does not ask a paraphrased choice with new source IDs after the user answere
   expect(pendingWritingQuestions(queue).map(question => question.id)).toEqual([version.id, change.id]);
   const reading = resolveWikiReading(queue);
   expect(pendingWritingQuestions(reading.ledger, reading.statuses).map(question => question.id)).toEqual([version.id, change.id]);
-});
-
-it("asks in the model's words what it cannot write without the user, with answers that act on the ledger", async () => {
-  const { ai, prompts } = asking(prompt => ({ questions: [
-    { about: "API Key 存储", ask: "允许“在此设备记住”存 localStorage，还是一律禁止？", unitIds: [idOf(prompt, earlier.statement), idOf(prompt, later.statement)],
-      options: [{ label: "一律禁止，只存内存或会话", actions: [{ do: "confirm", units: [idOf(prompt, later.statement)] }, { do: "reject", units: [idOf(prompt, earlier.statement)] }] }, { label: "两种都保留，各有场景", actions: [{ do: "both", units: [idOf(prompt, earlier.statement), idOf(prompt, later.statement)] }] }] },
-    { about: "决策演变", ask: "识别新旧决定是这个项目的功能吗？", unitIds: [idOf(prompt, atlas.statement)], options: [{ label: "不是，是 ChatAtlas 的，不写", actions: [{ do: "owner", units: [idOf(prompt, atlas.statement)], name: "ChatAtlas", answer: "exclude" }] }, { label: "是本项目的", actions: [] }] },
-    // Not asked: an id it was never sent, and a question with one answer.
-    { about: "幽灵", ask: "？", unitIds: ["k99"], options: [{ label: "a", actions: [] }, { label: "b", actions: [] }] },
-    { about: "单选", ask: "只有一个答案？", unitIds: [idOf(prompt, header.statement)], options: [{ label: "是", actions: [] }] },
-  ] }));
-  const asked = await withWritingQuestions(book(), { ai, signal, locale: "zh-CN" });
-  const questions = pendingWritingQuestions(asked);
-  expect(questions.map(question => question.about)).toEqual(["API Key 存储", "决策演变"]);
-  expect(questions[0].unitIds).toEqual([earlier.id, later.id]);
-  // The exception a rule carries goes with it.
-  expect(JSON.stringify(prompts[0])).toContain("除非用户正在进行需要 Provider 的任务");
-  // Reorganizing identical material does not repeat the same model request.
-  expect(await withWritingQuestions(asked, { ai, signal, locale: "zh-CN" })).toBe(asked);
-  const refreshed = await withWritingQuestions({ ...asked, organization: { ...asked.organization!, generatedAt: 40 } }, { ai, signal, locale: "zh-CN" });
-  expect(pendingWritingQuestions(refreshed).map(question => question.id)).toEqual(questions.map(question => question.id));
-  expect(prompts).toHaveLength(1);
-
-  const chosen = withWritingAnswer(asked, questions[0], "o1");
-  expect(chosen.decisions).toMatchObject({ [later.id]: { verdict: "confirmed" }, [earlier.id]: { verdict: "rejected" } });
-  expect(chosen.userAnswers).toMatchObject([{ unitIds: [earlier.id, later.id], answer: "一律禁止，只存内存或会话" }]);
-  // Another answer undoes the first.
-  const both = withWritingAnswer(chosen, questions[0], "o2");
-  expect(both.coexisting).toEqual([`${earlier.id}>${later.id}`]);
-  expect(both.decisions).toMatchObject({ [earlier.id]: { verdict: "confirmed" }, [later.id]: { verdict: "confirmed" } });
-  expect(both.userAnswers).toHaveLength(1);
-  // A point the user says is another project's is left out wherever the ledger is read.
-  const owned = withWritingAnswer(asked, questions[1], "o1");
-  expect(resolveWikiReading(owned).organization!.subjects.flatMap(subject => subject.unitIds)).not.toContain(atlas.id);
-  // What the user writes instead is kept in their words; clearing removes it.
-  const written = withWritingAnswer(asked, questions[0], undefined, "会话里可以记住，跨会话绝不保存");
-  expect(written.userAnswers?.[0].answer).toBe("会话里可以记住，跨会话绝不保存");
-  expect(withWritingAnswer(written, questions[0], undefined).userAnswers).toBeUndefined();
-});
-
-it("asks nothing when the request fails, and the writer gets the user's answers and a rule's exceptions", async () => {
-  const failing = { generateStructured: async () => { throw new Error("provider down"); } };
-  const ledger = book();
-  expect(await withWritingQuestions(ledger, { ai: failing, signal, locale: "zh-CN" })).toBe(ledger);
-  const answered: WikiKnowledgeLedger = { ...ledger, userAnswers: [{ questionId: "q", unitIds: [later.id], question: "localStorage 允许吗？", answer: "绝不允许", at: 1 }] };
-  const sent: string[] = [];
-  const writer = { generateStructured: async <T,>(request: StructuredAIRequest<T>): Promise<T> => { sent.push(request.prompt); const data = JSON.parse(request.prompt); if (data.presentation === "wiki_unit_propositions") return request.validate({ same: [] }); return request.validate({ opening: "密钥只在本地。", openingUnitIds: [], subtopics: data.subtopics.map((topic: { title: string; units: Array<{ id: string; statement: string }> }) => ({ title: topic.title, paragraphs: [{ text: topic.units.map(item => item.statement).join(""), unitIds: topic.units.map(item => item.id) }] })) }); } };
-  await writeWikiDraft({ ledger: answered, ai: writer, locale: "zh-CN", signal });
-  const prompt = sent.find(text => text.includes("wiki_chapter_write"))!;
-  expect(prompt).toContain("localStorage 允许吗？ → 绝不允许");
-  expect(prompt).toContain("\"exceptions\":[\"除非用户正在进行需要 Provider 的任务。\"]");
-});
-
-it("lists the other products and projects the material names, and leaves out the ones the user ticks or types", () => {
-  const said = (index: number, statement: string, messageId: string, extra: Partial<WikiKnowledgeUnit> = {}) => unit(index, statement, { evidence: { evidenceId: `e${index}`, conversationId: "c", messageId, messageIndex: index, role: "assistant", pasted: false, quote: statement }, ...extra });
-  const own = Array.from({ length: 22 }, (_, index) => said(index + 10, `Hardware IR 方案第 ${index} 条：Validator 检查 GPIO 冲突。`, `m${index + 10}`));
-  // Extraction tagged ChatAtlas once, as a reference, and none of the message reviewing it.
-  const review = [said(1, "ChatAtlas 当前能收集项目知识，但缺乏判断最新决定的能力。", "review"), said(2, "下一轮优化应重点升级 ChatAtlas 的项目理解能力。", "review"), said(3, "默认提供简短 Project Brief，点击展开 Wiki。", "review"), said(4, "引入轻量结构化记录 ProjectEvent。", "review")];
-  const seen = said(5, "用户确认综述由 ChatAtlas 生成。", "earlier", { about: { name: "ChatAtlas", role: "reference" } }), flux = said(6, "Boardly 面向专业工程师。", "rivals", { about: { name: "Boardly", role: "competitor" } });
-  const all = [...own, ...review, seen, flux];
-  const ledger: WikiKnowledgeLedger = { ...book(), batches: [{ sourceIds: [], status: "ok", units: all, rejected: {} }], organization: { ...book().organization!, subjects: [{ id: "s", name: "项目", aliases: [], unitIds: all.map(item => item.id) }] } };
-  const named = wikiNamedProjects(ledger);
-  // What the discussion talks about as a product reads as another project, with its untagged points counted; a
-  // competitor stays a competitor.
-  expect(named.map(item => [item.name, item.role])).toEqual([["ChatAtlas", "other_project"], ["Boardly", "competitor"]]);
-  expect(named[0].count).toBeGreaterThan(1);
-  const live = (book: WikiKnowledgeLedger) => new Set(resolveWikiReading(book).organization!.subjects.flatMap(subject => subject.unitIds));
-  const left = withExcludedProject(ledger, "ChatAtlas", true);
-  expect(left.scopeAnswers).toEqual({ chatatlas: "exclude" });
-  expect(review.filter(item => live(left).has(item.id))).toEqual([]);
-  expect(own.every(item => live(left).has(item.id))).toBe(true);
-  expect(wikiNamedProjects(left)[0]).toMatchObject({ name: "ChatAtlas", excluded: true });
-  const mistakenName = { ...left, organization: { ...left.organization!, projectName: "ChatAtlas" } };
-  expect(wikiNamedProjects(mistakenName).find(item => item.key === "chatatlas")?.excluded).toBe(true);
-  expect(review.some(item => live(mistakenName).has(item.id))).toBe(false);
-  expect(own.every(item => live(mistakenName).has(item.id))).toBe(true);
-  // Taken back, everything returns.
-  const back = withExcludedProject(left, "ChatAtlas", false);
-  expect(back.scopeAnswers).toBeUndefined();
-  expect(all.every(item => live(back).has(item.id))).toBe(true);
-  // A name the user types tags the points naming it.
-  const typed = withExcludedProject(ledger, "Project Brief", true);
-  expect(typed.userOwners).toEqual({ [review[2].id]: "Project Brief" });
-  expect(live(typed).has(review[2].id)).toBe(false);
-});
-
-it("ignores new writer questions while keeping a saved writer question answerable", async () => {
-  const writer = { generateStructured: async <T,>(request: StructuredAIRequest<T>): Promise<T> => {
-    const data = JSON.parse(request.prompt);
-    if (data.presentation === "wiki_unit_propositions") return request.validate({ same: [] });
-    const ids = data.subtopics[0].units.map((item: { id: string }) => item.id);
-    const key = (statement: string) => data.subtopics[0].units.find((item: { statement: string }) => item.statement === statement).id;
-    return request.validate({ opening: "密钥只在本地。", openingUnitIds: [], subtopics: data.subtopics.map((topic: { title: string }) => ({ title: topic.title, paragraphs: [
-      { text: "API Key 是否允许存 localStorage，还是一律禁止，仍未确定。", unitIds: [key(earlier.statement), key(later.statement)] },
-      { text: "Header 不显示 Provider 连接状态，除非用户正在进行需要 Provider 的任务。", unitIds: [key(header.statement)] },
-    ] })), questions: [{ about: "API Key 存储", ask: "允许存 localStorage 还是一律禁止？", unitIds: [key(earlier.statement), key(later.statement)], options: [{ label: "一律禁止", actions: [{ do: "confirm", units: [key(later.statement)] }, { do: "reject", units: [key(earlier.statement)] }] }, { label: "允许可选保存", actions: [] }] }, { about: "空", ask: "?", unitIds: ids, options: [] }] });
-  } };
-  const ledger = book();
-  const draft = await writeWikiDraft({ ledger, ai: writer, locale: "zh-CN", signal });
-  expect(draft.chapters.some(chapter => chapter.questions?.length)).toBe(false);
-  const previousQuestion: WikiWritingQuestion = { id: "prior-writer", organization: 7, stage: "writing",
-    scoped: true, about: "API Key 存储", ask: "允许存 localStorage 还是一律禁止？", unitIds: [earlier.id, later.id], options: [
-      { id: "o1", label: "一律禁止", actions: [{ do: "confirm", units: [later.id] }, { do: "reject", units: [earlier.id] }] },
-      { id: "o2", label: "允许可选保存", actions: [] },
-    ] };
-  const stored = { ...draft, chapters: draft.chapters.map((chapter, index) => index === 0 ? { ...chapter, questions: [previousQuestion] } : chapter) };
-  const { ledger: asked, added } = withWriterQuestions({ ...ledger, draft: stored });
-  expect(pendingWriterQuestions(asked).map(question => question.about)).toEqual(["API Key 存储"]);
-  const answeredCopy = withWritingAnswer(asked, added[0], "o1");
-  const answered = withAnswersFrom(asked, answeredCopy);
-  expect(answered.draft).toBe(asked.draft);
-  expect(answered.userAnswers?.[0].scope?.targets.map(target => target.unitId)).toEqual([earlier.id, later.id]);
-  expect(pendingWriterQuestions(answered)).toEqual([]);
 });
 
 it("drops a question or an answer that shows an id the model was sent", () => {
@@ -300,63 +109,6 @@ it("keeps from an answer's rejection a unit with other rules, the other mode the
   expect([dark, bom, missing, same].map(item => verdict(item.id))).toEqual([undefined, undefined, undefined, undefined]);
   // The answer still reaches the writer for every unit asked about.
   expect(next.userAnswers?.find(answer => answer.questionId === "q2")?.unitIds).toContain(bom.id);
-});
-
-it("applies saved answers again with the checks, but leaves a decision the user changed by hand afterwards", () => {
-  const light = unit(1, "主背景接近 #FAFAFA，文字接近 #18181B。"), dark = unit(2, "主背景 #0D0D0D ~ #111111，Panel #151515，Border #27272A。");
-  const question = { id: "q1", about: "首页视觉", ask: "首页采用浅色（#FAFAFA）还是深色（#0D0D0D）作为默认主背景？", unitIds: [light.id, dark.id], organization: 1, options: [{ id: "o1", label: "浅色为主，支持切换深色", actions: [{ do: "confirm" as const, units: [light.id] }, { do: "reject" as const, units: [dark.id] }] }, { id: "o2", label: "暂不确定", actions: [] }] };
-  const at = 1000;
-  const saved = { ...book(), batches: [{ sourceIds: [], status: "ok" as const, units: [light, dark], rejected: {} }], writingQuestions: [question], userAnswers: [{ questionId: "q1", unitIds: [light.id, dark.id], question: question.ask, answer: question.options[0].label, optionId: "o1", at }], decisions: { [light.id]: { verdict: "confirmed" as const, at }, [dark.id]: { verdict: "rejected" as const, at } } };
-  expect(withAnswersRevisited(saved).decisions).toEqual({});
-  const byHand = { ...saved, decisions: { ...saved.decisions, [dark.id]: { verdict: "rejected" as const, at: at + 60_000 } } };
-  expect(withAnswersRevisited(byHand)).toBe(byHand);
-});
-
-it("names the closing limit an answer lifts from a rule it keeps", () => {
-  const wish = unit(1, "针对小白用户，项目应增加直接询问购买清单、提供比价推荐及链接的功能。");
-  const missing = unit(2, "明确区分已有和缺少元件，对缺少元件显示采购规格，提供复制采购清单功能，本阶段不包含商城、比价或价格信息。");
-  const question = { id: "q1", about: "比价", ask: "当前阶段是否包含“直接询问购买清单、提供比价推荐及链接”的功能？", unitIds: [wish.id, missing.id], organization: 1, options: [{ id: "o1", label: "包含，需实现比价和链接推荐", actions: [{ do: "confirm" as const, units: [wish.id] }, { do: "reject" as const, units: [missing.id] }] }, { id: "o2", label: "不包含", actions: [] }] };
-  const asked = { ...book(), batches: [{ sourceIds: [], status: "ok" as const, units: [wish, missing], rejected: {} }], writingQuestions: [question] };
-  const answered = withWritingAnswer(asked, question, "o1");
-  expect(answered.decisions?.[missing.id]).toBeUndefined();
-  expect([...answerLiftedLimits(answered)]).toEqual([[missing.id, "本阶段不包含商城、比价或价格信息"]]);
-});
-
-it("keeps a limit held to a stage when the question and answer name no stage, and lifts one that is not", () => {
-  const wish = unit(1, "针对小白用户，项目应增加直接询问购买清单、提供比价推荐及链接的功能。");
-  const missing = unit(2, "明确区分已有和缺少元件，对缺少元件显示采购规格，提供复制采购清单功能，本阶段不包含商城、比价或价格信息。");
-  const first = unit(3, "第一版（V0.1）不实现实时全网比价和API对接，仅输出缺件清单。");
-  const early = unit(4, "前期不做实时全网比价，仅提供Procurement Spec和中英文搜索词。");
-  const never = unit(5, "购物页面只列出采购规格，不包含比价和链接。");
-  const question = { id: "q1", about: "比价", ask: "项目是否包含比价推荐及链接功能？", unitIds: [wish.id, missing.id], organization: 1, options: [{ id: "o1", label: "确认包含比价和链接", actions: [{ do: "confirm" as const, units: [wish.id] }, { do: "reject" as const, units: [missing.id] }] }] };
-  const asked = { ...book(), batches: [{ sourceIds: [], status: "ok" as const, units: [wish, missing, first, early, never], rejected: {} }], writingQuestions: [question] };
-  // The project has it; when is not said, so the first version's limits hold.
-  expect([...answerLiftedLimits(withWritingAnswer(asked, question, "o1"))]).toEqual([[never.id, "不包含比价和链接"]]);
-});
-
-it("lifts the same limit from rules the question did not list, and one closing after a semicolon", () => {
-  const wish = unit(1, "针对小白用户，项目应增加直接询问购买清单、提供比价推荐及链接的功能。");
-  const bom = unit(2, "BOM 必须从 Hardware IR 派生，不由 LLM 重新生成；V0.1 不需要实时价格、商城购买、库存或电商链接。");
-  const stage = unit(3, "本阶段不开发实时商品比价、淘宝/Amazon API、Affiliate 或商城系统。");
-  const focus = unit(4, "聚焦 ESP32 低压模块，不直接竞争专业 EDA；采用 BYOK，简单操作优先本地执行；暂不开发实时商品比价。");
-  const other = unit(5, "第一版不做 PCB 设计和 KiCad 导出。");
-  const question = { id: "q1", about: "比价", ask: "当前阶段是否包含“直接询问购买清单、提供比价推荐及链接”的功能？", unitIds: [wish.id, bom.id], organization: 1, options: [{ id: "o1", label: "包含，需实现比价和链接推荐", actions: [{ do: "confirm" as const, units: [wish.id] }, { do: "reject" as const, units: [bom.id] }] }, { id: "o2", label: "不包含", actions: [] }] };
-  const asked = { ...book(), batches: [{ sourceIds: [], status: "ok" as const, units: [wish, bom, stage, focus, other], rejected: {} }], writingQuestions: [question] };
-  const lifted = answerLiftedLimits(withWritingAnswer(asked, question, "o1"));
-  expect(lifted.get(bom.id)).toBe("V0.1 不需要实时价格、商城购买、库存或电商链接");
-  expect(lifted.get(stage.id)).toBe("本阶段不开发实时商品比价、淘宝/Amazon API、Affiliate 或商城系统");
-  expect(lifted.get(focus.id)).toBe("暂不开发实时商品比价");
-  expect(lifted.has(other.id)).toBe(false);
-  // Not listed by the question: "电商链接" ends in the 链接 the answer names.
-  const short = { ...question, unitIds: [wish.id, stage.id], options: [{ id: "o1", label: "确认包含比价和链接", actions: [{ do: "confirm" as const, units: [wish.id] }, { do: "reject" as const, units: [stage.id] }] }] };
-  const unlisted = answerLiftedLimits(withWritingAnswer({ ...asked, writingQuestions: [short] }, short, "o1"));
-  expect(unlisted.get(bom.id)).toBe("V0.1 不需要实时价格、商城购买、库存或电商链接");
-  expect(unlisted.has(other.id)).toBe(false);
-  // An answer naming a positioning puts nothing in: a rule that leaves out a word of it holds.
-  const canvas = unit(6, "项目定位为 AI Hardware Canvas，通过自然语言生成硬件方案。"), noAi = unit(7, "先完成 Schema 与 Validator，此阶段不需要 AI。");
-  const positioning = { id: "q2", about: "定位", ask: "项目定位是 AI Hardware Canvas 还是通用工具？", unitIds: [canvas.id], organization: 1, options: [{ id: "o1", label: "定位为 AI Hardware Canvas", actions: [{ do: "confirm" as const, units: [canvas.id] }] }] };
-  const named = { ...book(), batches: [{ sourceIds: [], status: "ok" as const, units: [canvas, noAi], rejected: {} }], writingQuestions: [positioning] };
-  expect(answerLiftedLimits(withWritingAnswer(named, positioning, "o1")).size).toBe(0);
 });
 
 it("rejects the option set aside when it gives other values for the same setting", () => {

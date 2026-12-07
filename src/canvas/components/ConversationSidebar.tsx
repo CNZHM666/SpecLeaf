@@ -4,11 +4,10 @@ import { ChapterPhase } from "./ChapterPhase";
 import { ReaderSidebarToggle } from "./ReaderSidebarToggle";
 import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, Plus, Search } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import type { ContextEpisode, Conversation, ConversationChapter, ConversationMessage, OrganizationRun } from "../../shared/types";
+import type { ContextEpisode, Conversation, ConversationChapter, ConversationMessage } from "../../shared/types";
 import { conversationDragType, parseConversationDragPayload, type ConversationDragPayload } from "../conversation-graph";
 import { questionDisplayTitle, questionPlainText } from "../conversation-structurer";
 import { usePreferences } from "../preferences";
-import { TaskSidebarSection } from "./TaskSidebarSection";
 import { readerQuestionIndex } from "../reader-position";
 import { isInternalSearchQueryMessage } from "../../shared/conversation-text";
 import { matchesTerms, questionSearchTerms, rankQuestionMatches, type QuestionText } from "../question-search";
@@ -40,9 +39,6 @@ interface ConversationSidebarProps {
   onCreateChapter?: (title: string) => void;
   onAssignQuestion?: (chapterId: string, messageId: string) => void;
   manual?: boolean;
-  tasks?: OrganizationRun[];
-  onSelectTask?: (id: string) => void;
-  onTaskHistory?: () => void;
 }
 
 function setDrag(event: React.DragEvent, payload: ConversationDragPayload) {
@@ -135,7 +131,6 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
           ))}
           {matchingConversations.length > conversationLimit ? <button type="button" className="conversation-picker-more" onClick={() => setConversationLimit((value) => value + 80)}>{locale === "zh-CN" ? `显示更多（还有 ${matchingConversations.length - conversationLimit} 条）` : `Show more (${matchingConversations.length - conversationLimit} remaining)`}</button> : null}
         </div>
-        {props.onSelectTask ? <TaskSidebarSection runs={props.tasks ?? []} activeId={null} onSelect={props.onSelectTask} /> : null}
       </aside>
     );
   }
@@ -193,7 +188,6 @@ export function ConversationSidebar(props: ConversationSidebarProps) {
       </div> : null}
       {!props.outlineLoading && listedMessages.length && (allQuestions || !chapters.length || visibleMessages.length) ? <div className="conversation-message-list" aria-label={t("conversationMessages")}><div className="conversation-question-heading">{!allQuestions && props.chapters?.length && props.onSelectUnassigned ? <button type="button" className="conversation-unassigned-open" onClick={props.onSelectUnassigned}>{locale === "zh-CN" ? "未归入章节" : "Unassigned questions"}<span>{visibleMessages.length}</span></button> : <><span>{allQuestions ? locale === "zh-CN" ? "全部问题" : "All questions" : props.chapters?.length ? locale === "zh-CN" ? "未归入章节" : "Unassigned questions" : props.manual ? locale === "zh-CN" ? "待整理的问题" : "Questions to organize" : t("questionsOnly")}</span><span className="conversation-question-count">{normalizedQuery ? filteredMessages.length : listedMessages.length}</span></>}</div>{props.editable && props.chapters?.length && !allQuestions ? <p className="conversation-sidebar-drop-instruction">{locale === "zh-CN" ? "拖动问题到上方章节" : "Drag a question into a chapter above"}</p> : null}{filteredMessages.map((message, index) => index < questionLimit || message.id === props.selectedMessageId ? renderQuestion(message, questionPositions.get(message.id) ?? index, false, undefined, undefined, snippetById.get(message.id)) : null)}{filteredMessages.length > questionLimit ? <button type="button" className="conversation-picker-more" onClick={() => setQuestionLimit((limit) => limit + 80)}>{locale === "zh-CN" ? `显示更多问题（还有 ${filteredMessages.length - questionLimit} 条）` : `Show more questions (${filteredMessages.length - questionLimit} remaining)`}</button> : null}{questionQuery && !filteredMessages.length ? <p className="conversation-question-empty">{locale === "zh-CN" ? "没有匹配的问题" : "No matching questions"}</p> : null}</div> : null}
       </div>
-      {props.onSelectTask ? <TaskSidebarSection runs={props.tasks ?? []} activeId={null} onSelect={props.onSelectTask} /> : null}
     </aside>
   );
 }

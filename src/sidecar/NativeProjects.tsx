@@ -1,1179 +1,844 @@
-import { ArrowLeft, ArrowUpRight, ChevronDown, ChevronRight, CircleHelp, Copy, Download, FileText, House, Plus, RefreshCw, ScrollText, Paperclip, StickyNote, Trash2, Undo2, X } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { FocusEvidence, FocusSection, FocusSession } from "../shared/focus-session";
-import { sidecarWritingMode, WIKI_WRITING_MODES } from "../shared/wiki-writing-modes";
+import { ArrowLeft, ArrowUpRight, ChevronRight, FileText, FolderGit2, FolderOpen, House, Languages, Layers, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import { savedFocusProjects, workspaceFocusVersions } from "../canvas/focus-versions";
 import { prepareEditableChapterBody } from "../shared/chapter-editable-prose";
-import type { WikiWritingMode } from "../shared/wiki-knowledge";
-import type { WikiEdition } from "../shared/wiki-reading-edition";
+import type { FocusSection, FocusSession } from "../shared/focus-session";
+import {
+  LOCAL_WORKSPACE_SIGNAL,
+  type WorkspaceIncomingDocument,
+  type WorkspaceRootStatus,
+  type WorkspaceSyncResult,
+} from "../shared/local-workspace";
 import type { AtlasMessage, CaptureCommandResponse, NavigationResponse } from "../shared/messages";
-import type { Conversation } from "../shared/types";
-import { currentSourceChange, hasSourceChange, sourceChangeLabels, type SourceChange } from "../canvas/source-freshness";
-import { defaultProjectExportPreset, defaultProjectExportSourceMode, PROJECT_EXPORT_PRESETS, PROJECT_EXPORT_SOURCE_OPTIONS, projectExportSelection } from "../export/project-export-presets";
-import type { ProjectSourceMode } from "../export/project-document";
-import { getDatabase } from "../storage/db";
-import { createLivingProject, listFocusSessions } from "../storage/focus-sessions";
-import { isCurrentHydrationComplete } from "../sync/import-state";
-import { recordUiFailure } from "../canvas/ui-failure";
-import { saveManualWikiChapter, setSidecarWritingMode, sidecarProjectHead, trashSidecarProject } from "../storage/sidecar-projects";
-import { downloadFile } from "../export/download-file";
-import { discardSidecarDraft, listSidecarDrafts, saveSidecarDraft, sidecarDraftId, sidecarFirstRunActive, type SidecarReviewChoices, type SidecarUpdateDraft } from "../storage/sidecar-update-drafts";
-import { savedFocusProjects } from "../canvas/focus-versions";
-import { SidecarHeader } from "./SidecarHeader";
-import { SidecarSheet } from "./SidecarSheet";
-import { ProjectDesk } from "./ProjectDesk";
-import { extractDroppedStickyText, isExternalStickyTextDrag, saveProjectSticky } from "../storage/project-desk";
-import { SidecarProjectWiki } from "./SidecarProjectWiki";
-import { ProjectNotice, ProjectUpdateStatus } from "./ProjectUpdateStatus";
-import { ProjectUpdateLog } from "./ProjectUpdateLog";
-import { changeDirectoryId, minimumChapterNotes, NEW_CHAPTER_DESTINATION_PREFIX, projectUpdateIssue, type UpdateIssue, type UpdatePhase } from "./project-update-state";
-import { appendProjectUpdateLog, readProjectUpdateLog, updateDiagnosticCode, updateValidationFields, type ProjectUpdateLogEntry } from "./project-update-log";
-import { sendSidecarMessage } from "./host";
-import { projectIdentity, replacementPoint } from "../shared/project-continuation";
-import type { ProjectAnswer, ProjectIncrementResume } from "./project-increment";
-import { SidecarSourceReader, type SidecarSource } from "./SidecarSourceReader";
-import { sourceVersion } from "../storage/source-versions";
-import { getMessagesForConversation } from "../storage/messages";
-import { FirstWikiPanel } from "./FirstWikiPanel";
-import { commandFirstWiki, useFirstWikiDraft } from "./first-wiki-client";
-import { applySidecarFirstDocument } from "./project-save";
+import { projectFileAttachMessage, type ProjectFileAttachResult } from "../shared/project-files";
 import { conversationDisplayTitle } from "../shared/platforms";
-import { ReaderGuide } from "../canvas/components/ReaderGuide";
+import { projectIdentity } from "../shared/project-continuation";
+import { getConversation, saveDiscoveredConversation } from "../storage/conversations";
+import { createLivingProject, listFocusSessions } from "../storage/focus-sessions";
+import {
+  ensureWorkspacePermission,
+  getWorkspaceRootStatus,
+  pickWorkspaceRoot,
+  syncProjectWorkspace,
+} from "../storage/local-workspace";
+import { extractDroppedStickyText, isExternalStickyTextDrag, saveProjectSticky } from "../storage/project-desk";
+import { linkSidecarProject, unlinkConversationFromProject } from "../storage/sidecar-links";
+import { applyLocalAgentDraft, clearProjectMarkdownDocument, saveAgentMarkdown, saveManualWikiChapter, sidecarProjectHead, trashSidecarProject } from "../storage/sidecar-projects";
+import { isCurrentHydrationComplete } from "../sync/import-state";
+import { sendSidecarMessage } from "./host";
+import { ProjectContextCards } from "./ProjectContextCards";
+import { ProjectDesk } from "./ProjectDesk";
+import { ProjectDocumentReader } from "./ProjectDocumentReader";
+import { ProjectSources } from "./ProjectSources";
+import { AIPlatformIcon } from "../canvas/components/AIPlatformIcon";
+import { conversationPlatformGroup } from "../shared/platforms";
+import { SidecarProjectWiki } from "./SidecarProjectWiki";
+import { SidecarSourceReader, type SidecarSource } from "./SidecarSourceReader";
 
-type Screen = "projects" | "project" | "create";
-const deskTabs = [{ id: "document", cn: "文档", en: "Document", icon: FileText }, { id: "files", cn: "资料", en: "Files", icon: Paperclip }, { id: "notes", cn: "便利贴", en: "Notes", icon: StickyNote }] as const;
-type Operation = "creating" | "staging" | "applying" | "exporting" | "mode" | "undoing" | "discarding" | "resuming" | "deleting";
 const Editor = lazy(async () => ({ default: (await import("../canvas/components/ChapterTextEditor")).ChapterTextEditor }));
+const RECENT_PROJECT = "specleaf-sidecar-recent-project";
+const tabs = [
+  { id: "handoff", cn: "交接", en: "Handoff", icon: FileText },
+  { id: "assets", cn: "素材", en: "Assets", icon: Layers },
+] as const;
 
-function WritingModeSelect({ zh, mode, disabled, onChange }: {
-  zh: boolean; mode: WikiWritingMode; disabled?: boolean; onChange: (mode: WikiWritingMode) => void;
-}) {
-  return <label className="native-writing-mode">
-    <span>{zh ? "写作模式" : "Writing mode"}</span>
-    <span className="native-select">
-      <select value={mode} onChange={event => onChange(event.target.value as WikiWritingMode)} disabled={disabled}>
-        {(Object.keys(WIKI_WRITING_MODES) as WikiWritingMode[]).map(value =>
-          <option key={value} value={value}>{WIKI_WRITING_MODES[value][zh ? "zh" : "en"]}</option>)}
-      </select>
-      <ChevronDown size={14} aria-hidden="true"/>
-    </span>
-  </label>;
-}
-
-const NOTIFY_MIN_KEY = "atlas-sidecar-notify-min";
-function readNotifyMin(): number {
-  try {
-    const raw = localStorage.getItem(NOTIFY_MIN_KEY);
-    if (raw === null) return 1;
-    const value = Number(raw);
-    return [0, 1, 2, 4, 6].includes(value) ? value : 1;
-  } catch { return 1; }
-}
-
-export function NativeProjects({ zh, onToggleLanguage, conversationId, conversationTitle, canInsert, platformLabel }: {
+export function NativeProjects({ zh, onToggleLanguage, conversationId, conversationTitle, canInsert, platformLabel, pageUrl, targetTabId }: {
   zh: boolean; onToggleLanguage: () => void; conversationId: string; conversationTitle: string; canInsert: boolean; platformLabel: string;
+  pageUrl?: string; targetTabId?: number;
 }) {
   const t = (cn: string, en: string) => zh ? cn : en;
-  const [projects, setProjects] = useState<FocusSession[]>([]);
-  const [chat, setChat] = useState<Conversation>();
-  const [sourceDelta, setSourceDelta] = useState<SourceChange>();
-  const [notifyMin, setNotifyMin] = useState<number>(readNotifyMin);
-  const updateNotifyMin = (next: number) => {
-    setNotifyMin(next);
-    try { localStorage.setItem(NOTIFY_MIN_KEY, String(next)); } catch { /* ignore */ }
-  };
-  const [screen, setScreen] = useState<Screen>("projects");
-  const [deskView, setDeskView] = useState<typeof deskTabs[number]["id"]>("document");
+  const [library, setLibrary] = useState<{ sessions: FocusSession[]; projects: FocusSession[] }>({ sessions: [], projects: [] });
+  const [loaded, setLoaded] = useState(false);
   const [active, setActive] = useState<string>();
+  const [recent, setRecent] = useState<string>();
   const [chapterId, setChapterId] = useState<string>();
-  const [edit, setEdit] = useState<{ project: FocusSession; chapter?: FocusSection }>();
-  const [name, setName] = useState("");
-  const [createMode, setCreateMode] = useState<WikiWritingMode>("concise");
-  const [exportOpen, setExportOpen] = useState(false);
-  const [exportPreset, setExportPreset] = useState<WikiEdition>();
-  const [exportSource, setExportSource] = useState<ProjectSourceMode>();
-  const exportId = useId();
-  const exportButton = useRef<HTMLButtonElement>(null);
-  const [loaded, setLoaded] = useState(false), [busy, setBusy] = useState<Operation>();
-  const [status, setStatus] = useState(""), [error, setError] = useState("");
-  const [citationNoticeDismissed, setCitationNoticeDismissed] = useState(false);
-  const [savingNoticeDismissed, setSavingNoticeDismissed] = useState(false);
-  const [importNeeded, setImportNeeded] = useState(false);
-  const [updatePhase, setUpdatePhase] = useState<UpdatePhase>();
-  const [updateIssue, setUpdateIssue] = useState<UpdateIssue>();
-  const [updateLog, setUpdateLog] = useState(readProjectUpdateLog);
-  const [logOpen, setLogOpen] = useState(false);
-  const [drafts, setDrafts] = useState<SidecarUpdateDraft[]>([]);
-  const [openDraft, setOpenDraft] = useState<SidecarUpdateDraft>();
-  const draftRef = useRef<SidecarUpdateDraft>();
-  const pendingDraftEdits = useRef(Promise.resolve());
-  const [draftError, setDraftError] = useState("");
-  const [discardCandidate, setDiscardCandidate] = useState<string>();
-  const [trashCandidate, setTrashCandidate] = useState<FocusSession>();
-  const [sourceView, setSourceView] = useState<SidecarSource>();
-  const [notesTabDrop, setNotesTabDrop] = useState(false);
+  const [documentOpen, setDocumentOpen] = useState(false);
+  const [documentPosition, setDocumentPosition] = useState<{ version: string; top: number }>();
+  const [source, setSource] = useState<SidecarSource>();
+  const [editing, setEditing] = useState<{ chapter?: FocusSection }>();
+  const [tab, setTab] = useState<typeof tabs[number]["id"]>("handoff");
+  const [assetView, setAssetView] = useState<"files" | "notes">("files");
+  const tabsId = useId();
+  const [creating, setCreating] = useState(false);
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState(false);
+  const [notesDrop, setNotesDrop] = useState(false);
   const [externalNoteSignal, setExternalNoteSignal] = useState<{ id: number; message: string }>();
-  const sourceOrigin = useRef<HTMLElement>();
-  const currentChat = useRef(conversationId);
-  currentChat.current = conversationId;
-  const mounted = useRef(true), action = useRef<AbortController>(), refreshId = useRef(0);
-  const deltaTarget = useRef("");
-  const reviewHeading = useRef<HTMLHeadingElement>(null);
-  const navigation = useRef<HTMLElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const [firstActionsHost, setFirstActionsHost] = useState<HTMLElement | null>(null);
-  const project = projects.find(item => projectIdentity(item) === active);
-  const deskProjectId = project ? projectIdentity(project) : undefined;
-  const preview = openDraft?.preview;
-  const reviewingDraft = preview;
-  const reviewSourceVersionId = reviewingDraft?.version.id;
-  const { choices = {}, destinations = {}, answers = {}, questionIndices = [], questionIndex,
-    answerChoice, answerDraft = "", useOutline = false } = openDraft?.review ?? {};
-  const current = chat?.id === conversationId ? chat : undefined;
-  const chatTitle = conversationId ? conversationDisplayTitle(current?.title || conversationTitle, current?.platform ?? platformLabel) : "";
-  const chatLabel = [platformLabel, chatTitle].filter(Boolean).join(" · ");
-  const linked = Boolean(project && conversationId && (project.sourceConversationIds.includes(conversationId) || project.sidecarConversationIds?.includes(conversationId)));
-  const changed = Boolean(linked && sourceDelta && sourceDelta.conversationId === current?.id && (sourceDelta.unknown || hasSourceChange(sourceDelta)));
-  const changeLabels = changed && sourceDelta ? sourceChangeLabels(sourceDelta, zh) : [];
-  const canUndo = project?.continuationUpdate && project.updatedAt === project.continuationUpdate.at;
-  const hasChapters = Boolean(project?.sections.length);
-  const defaultExportPreset = project ? defaultProjectExportPreset(project) : undefined;
-  const canPickExportPreset = Boolean(project && hasChapters && project.wikiKnowledge?.documentType !== "learning");
-  const activeExportPreset = canPickExportPreset ? exportPreset ?? defaultExportPreset ?? "handoff" : undefined;
-  const activeExportMeta = PROJECT_EXPORT_PRESETS.find(item => item.id === activeExportPreset);
-  const activeExportSource = exportSource ?? defaultProjectExportSourceMode(activeExportPreset);
-  const activeExportSourceMeta = PROJECT_EXPORT_SOURCE_OPTIONS.find(option => option.id === activeExportSource) ?? PROJECT_EXPORT_SOURCE_OPTIONS[0];
-  const reading = screen === "project" && !edit && Boolean(chapterId && project?.sections.some(section => section.id === chapterId));
-  const showUpdateCard = screen === "project" && project && !edit && !reading && deskView === "document";
-  const questions = preview ? questionIndices.map(index => ({ item: preview.changes[index], index })) : [];
-  const question = questionIndex === undefined ? undefined : questions[questionIndex];
-  const reviewing = Boolean(reviewingDraft && !question);
-  const showDeskTabs = Boolean(deskProjectId && !reading && !reviewingDraft);
-  const questionOptions = question?.item.options ?? [];
-  const optionIndex = typeof answerChoice === "number" ? answerChoice : questionOptions.length === 1 && answerChoice !== "custom" ? 0 : undefined;
-  const answerOption = optionIndex === undefined ? undefined : questionOptions[optionIndex];
-  const customAnswer = answerChoice === "custom" || questionOptions.length === 0;
-  const answerToConfirm = customAnswer ? answerDraft.trim() : answerOption?.label;
-  const citationNotice = (count: number) => t(`${count} 条建议未能定位原话，暂未纳入。`, `${count} suggestions were left out because their quotes could not be verified.`);
-  const outlineUnavailable = t("本轮未能生成章节建议，仍可写入已核对的条目。", "Chapter suggestions are unavailable. Verified notes can still be saved.");
-  const selectedCount = Object.keys(choices).length;
-  const hasSelection = selectedCount > 0;
-  const projectChapters = preview?.project.sections.filter(section => !section.continuationLoose) ?? [];
-  const pendingEdits = preview?.changes.filter((item,index) => item.operation && choices[index] !== "approve_edit").length ?? 0;
-  const changeGroups = new Map<string, number[]>();
-  preview?.changes.forEach((item, index) => {
-    const destination = item.target ?? destinations[index] ?? item.appendTo ?? "";
-    const group = changeGroups.get(destination) ?? [];
-    group.push(index);
-    changeGroups.set(destination, group);
-  });
-  const firstDraft = useFirstWikiDraft(screen === "project" ? active : undefined);
-  const firstRunning = Boolean(firstDraft && sidecarFirstRunActive(firstDraft));
-  const firstBase = firstDraft?.initialDocument?.project;
-  const firstStale = Boolean(firstBase && project && (firstBase.id !== project.id || firstBase.updatedAt !== project.updatedAt || sidecarWritingMode(firstBase) !== sidecarWritingMode(project)));
-  const showFirstWiki = Boolean(showUpdateCard && firstDraft && !reviewingDraft);
-  const projectDrafts = drafts.filter(draft => draft.projectId === active && !draft.initialRun?.input && !draft.initialDocument);
-  const currentChatDraft = projectDrafts.find(draft => draft.conversationId === conversationId);
-  const visibleDrafts = projectDrafts.filter(draft => !(updateIssue && draft.conversationId === conversationId));
-  const deltaMessageCount = sourceDelta ? sourceDelta.added + sourceDelta.changed + sourceDelta.removed : 0;
-  const meetsNotifyThreshold = notifyMin > 0 && Boolean(sourceDelta?.unknown || sourceDelta?.reordered || deltaMessageCount >= notifyMin);
-  const showChangeBanner = Boolean(!exportOpen && !reviewingDraft && !busy && !importNeeded && !firstDraft && !firstRunning && !updateIssue && !status && !currentChatDraft && changed && meetsNotifyThreshold && hasChapters);
-  const previewChanged = Boolean(reviewingDraft && project && (reviewingDraft.project.id !== project.id || reviewingDraft.project.updatedAt !== project.updatedAt || sidecarWritingMode(reviewingDraft.project) !== sidecarWritingMode(project)));
-  const showUndo = Boolean(screen === "project" && deskView === "document" && !reviewingDraft && !showFirstWiki && !reading && !edit && canUndo);
-  const looseSelections = new Map(preview?.changes.flatMap((item, index) => choices[index] && !item.target && !(destinations[index] ?? item.appendTo)
-    ? [[changeDirectoryId(index), item] as const] : []) ?? []);
-  const outline = preview?.directory.flatMap(page => {
-    if (!page.sectionIds.some(id => looseSelections.has(id))) return [];
-    const notes = page.sectionIds.flatMap(id => {
-      const saved = preview?.project.sections.find(section => section.id === id);
-      const title = saved?.title ?? looseSelections.get(id)?.title;
-      return title ? [{ id, title, saved: Boolean(saved) }] : [];
-    });
-    return notes.length >= minimumChapterNotes ? [{ title: page.title, notes }] : [];
-  }) ?? [];
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [syncingChat, setSyncingChat] = useState(false);
+  const [syncRevision, setSyncRevision] = useState(0);
+  const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceRootStatus>({ state: "unsupported" });
+  const [globalWorkspaceStatus, setGlobalWorkspaceStatus] = useState<WorkspaceRootStatus>({ state: "unsupported" });
+  const [syncingWorkspace, setSyncingWorkspace] = useState(false);
+  const workspaceRefreshSequence = useRef(0);
+  const [incomingWorkspaceDoc, setIncomingWorkspaceDoc] = useState<{ base: FocusSession; incoming: WorkspaceIncomingDocument }>();
+  const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const [progressText, setProgressText] = useState("");
+  const notify = useCallback((next: { kind: "info" | "error"; text: string } | null) => {
+    if (!next || !next.text) { setStatus(""); setError(""); return; }
+    if (next.kind === "error") { setStatus(""); setError(next.text); }
+    else { setError(""); setStatus(next.text); }
+  }, []);
   useEffect(() => {
-    if (reviewSourceVersionId) reviewHeading.current?.focus({ preventScroll: true });
-  }, [reviewSourceVersionId, questionIndex]);
-  useLayoutEffect(() => {
-    if (content.current) content.current.scrollTop = 0;
-  }, [screen, active, deskView, reading, edit, reviewSourceVersionId, questionIndex]);
-  useLayoutEffect(() => {
-    if (navigation.current) navigation.current.inert = Boolean(sourceView);
-    if (content.current) content.current.inert = Boolean(sourceView);
-    if (!sourceView && sourceOrigin.current) {
-      sourceOrigin.current.focus({ preventScroll: true });
-      sourceOrigin.current = undefined;
-    }
-  }, [sourceView]);
-
-  useEffect(() => {
-    if (!active || screen !== "project") return;
-    let live = true;
-    void pendingDraftEdits.current.then(() => listSidecarDrafts(active)).then(items => {
-      if (live) setDrafts(items);
-    }).catch(() => {
-      if (live) setDraftError(zh ? "无法读取本地更新草稿。" : "Could not read local update drafts.");
-    });
-    return () => { live = false; };
-  }, [active, screen, zh]);
+    if (!status || error) return;
+    const timer = window.setTimeout(() => setStatus(""), 4500);
+    return () => window.clearTimeout(timer);
+  }, [status, error]);
+  const refreshRevision = useRef({ id: 0 });
+  const choseProject = useRef(false);
+  const prevConversationRef = useRef(conversationId);
+  const selectProject = (id: string) => {
+    choseProject.current = true;
+    setActive(id);
+    setRecent(id);
+    setConfirmDeleteProject(false);
+    setStatus("");
+    setError("");
+    void chrome.storage?.local?.set?.({ [RECENT_PROJECT]: id })?.catch(() => undefined);
+  };
+  const activeChat = useRef(conversationId);
+  const activePage = useRef(pageUrl);
+  const hydratingChatRef = useRef<{ id: string; promise: Promise<boolean> } | null>(null);
+  activeChat.current = conversationId;
+  activePage.current = pageUrl;
 
   const refresh = useCallback(async () => {
-    const revision = ++refreshId.current;
-    const [sessions, chat] = await Promise.all([
-      listFocusSessions(),
-      conversationId ? getDatabase().then(db => db.get("conversations", conversationId)) : undefined,
-    ]);
-    if (!mounted.current || revision !== refreshId.current) return;
-    setProjects([...new Map(savedFocusProjects(sessions).sort((a, b) => a.createdAt - b.createdAt).map(item => [projectIdentity(item), item])).values()]
-      .sort((a, b) => b.updatedAt - a.updatedAt));
-    if (currentChat.current === conversationId) setChat(chat);
+    const revision = ++refreshRevision.current.id;
+    const sessions = (await listFocusSessions()).filter(item => item.status !== "preview");
+    if (revision !== refreshRevision.current.id) return;
+    const projects = new Map<string, FocusSession>();
+    for (const item of savedFocusProjects(sessions)) {
+      const id = projectIdentity(item);
+      if (!projects.has(id)) projects.set(id, sidecarProjectHead(sessions, item) ?? item);
+    }
+    setLibrary({ sessions, projects: [...projects.values()] });
     setLoaded(true);
-  }, [conversationId]);
-
+  }, []);
   useEffect(() => {
-    mounted.current = true;
-    const reload = () => {
-      if (!document.hidden) void refresh().catch(() => {
-        if (mounted.current) setError(zh ? "无法读取项目。" : "Could not load projects.");
-      });
+    const revision = refreshRevision.current;
+    const load = () => void refresh().catch(() => undefined);
+    const message = (value: AtlasMessage) => {
+      if (value.type === "ATLAS_PROJECT_VERSION_SAVED" || value.type === "ATLAS_PROJECT_RESTORED" || value.type === "ATLAS_PROJECT_TRASHED") load();
     };
-    reload();
-    const timer = window.setInterval(reload, 8000);
-    const captured = (message: AtlasMessage) => {
-      if (screen !== "create" && (message.type === "ATLAS_CAPTURE_SAVED" || message.type === "ATLAS_PROJECT_TRASHED" || message.type === "ATLAS_PROJECT_RESTORED"
-        || message.type === "ATLAS_PROJECT_VERSION_SAVED")) reload();
-    };
-    globalThis.chrome?.runtime?.onMessage?.addListener(captured);
-    window.addEventListener("focus", reload);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", reload);
-      globalThis.chrome?.runtime?.onMessage?.removeListener(captured);
-    };
-  }, [zh, screen, refresh]);
-
-  const deltaProjectId = project?.id ?? "";
-  const deltaProjectUpdated = project?.updatedAt ?? 0;
-  const deltaChatId = current?.id ?? "";
-  const deltaChatUpdated = current?.updatedAt ?? 0;
-  const deltaChatCount = current?.messageCount ?? 0;
-  const deltaChatRevision = current?.rawRevision ?? "";
+    load();
+    window.addEventListener("focus", load);
+    chrome.runtime.onMessage?.addListener(message);
+    return () => { revision.id++; window.removeEventListener("focus", load); chrome.runtime.onMessage?.removeListener(message); };
+  }, [refresh]);
   useEffect(() => {
     let live = true;
-    const targetKey = linked && deltaProjectId && deltaChatId ? `${deltaProjectId}:${deltaChatId}` : "";
-    if (!targetKey) {
-      deltaTarget.current = "";
-      setSourceDelta(undefined);
-      return;
-    }
-    if (deltaTarget.current !== targetKey) {
-      deltaTarget.current = targetKey;
-      setSourceDelta(undefined);
-    }
-    if (project && current && linked) {
-      void currentSourceChange(project, current.id).then(change => {
-        if (!live) return;
-        setSourceDelta(prev => prev
-          && prev.conversationId === change.conversationId
-          && prev.added === change.added
-          && prev.changed === change.changed
-          && prev.removed === change.removed
-          && prev.unknown === change.unknown
-          && Boolean(prev.reordered) === Boolean(change.reordered)
-          && prev.fingerprint === change.fingerprint ? prev : change);
-      }).catch(() => undefined);
-    }
+    void chrome.storage?.local?.get?.(RECENT_PROJECT)?.then(result => {
+      if (live && !choseProject.current && typeof result[RECENT_PROJECT] === "string") setRecent(result[RECENT_PROJECT]);
+    }).catch(() => undefined);
     return () => { live = false; };
-  // Re-run only when project or conversation persisted identity/content actually changes; keeps previous banner mounted to prevent flicker.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deltaProjectId, deltaProjectUpdated, deltaChatId, deltaChatUpdated, deltaChatCount, deltaChatRevision, linked]);
-
-  useEffect(() => () => {
-    mounted.current = false;
-    action.current?.abort();
-  }, []);
-  const cancelAction = useCallback(() => {
-    action.current?.abort();
-    action.current = undefined;
-    setBusy(undefined);
-    setUpdatePhase(undefined);
   }, []);
   useEffect(() => {
-    draftRef.current = undefined;
-    setOpenDraft(undefined);
-    setSourceView(undefined);
-    setChapterId(undefined);
-    setImportNeeded(false);
-    setUpdateIssue(undefined);
-    setExportOpen(false);
-    setStatus("");
     setError("");
-    cancelAction();
-  }, [conversationId, cancelAction]);
-
-  const run = async (operation: Operation, work: (signal: AbortSignal) => Promise<void>,
-    onFailure?: (failure: unknown, detail: ReturnType<typeof recordUiFailure>) => void) => {
-    if (action.current) return;
-    const controller = new AbortController();
-    action.current = controller;
     setStatus("");
-    setError("");
-    setUpdateIssue(undefined);
-    setSavingNoticeDismissed(false);
-    setBusy(operation);
-    try { await work(controller.signal); }
-    catch (failure) {
-      if (!controller.signal.aborted && mounted.current) {
-        const detail = recordUiFailure(failure, `sidecar-${operation}`);
-        if (onFailure) onFailure(failure, detail);
-        else setError(projectUpdateIssue(failure, undefined, zh).message);
-      }
-    } finally {
-      if (action.current === controller) {
-        action.current = undefined;
-        if (mounted.current) { setBusy(undefined); setUpdatePhase(undefined); }
-      }
+    if (prevConversationRef.current !== conversationId) {
+      prevConversationRef.current = conversationId;
+      choseProject.current = false;
+      setSource(undefined);
+      setEditing(undefined);
+      setChapterId(undefined);
+      setDocumentOpen(false);
+      setDocumentPosition(undefined);
+      setCreating(false);
+      setIncomingWorkspaceDoc(undefined);
     }
-  };
-  const logUpdate = (entry: Omit<ProjectUpdateLogEntry, "at">) => setUpdateLog(appendProjectUpdateLog(entry));
-  const logFailure = (failure: unknown, detail: ReturnType<typeof recordUiFailure>, stage: UpdatePhase["stage"], reason: string,
-    batch?: Pick<ProjectUpdateLogEntry, "completed" | "total" | "smallerBatches">) => {
-    const frames = detail.frames.filter(frame => /^(?:[a-z][\w-]*-[\w-]{8}\.js|[a-z][\w-]*\.tsx?):\d+(?::\d+)?$/iu.test(frame));
-    logUpdate({ stage, state: "failed", reason, code: updateDiagnosticCode(failure, stage === "reading" || stage === "importing", detail),
-      error: detail.name, frames, fields: updateValidationFields(failure), ...batch });
-  };
-
-  const go = (next: Screen) => {
-    cancelAction();
-    openReview();
-    setSourceView(undefined);
-    setImportNeeded(false);
-    setUpdateIssue(undefined);
-    setLogOpen(false);
-    setExportOpen(false);
-    setExportPreset(undefined);
-    setExportSource(undefined);
-    setDraftError("");
-    setDiscardCandidate(undefined);
-    setTrashCandidate(undefined);
-    setStatus("");
-    setError("");
-    setChapterId(undefined);
-    setScreen(next);
-  };
-  const confirmTrash = () => {
-    if (!trashCandidate) return;
-    const id = projectIdentity(trashCandidate);
-    void run("deleting", async signal => {
-      await trashSidecarProject(trashCandidate);
-      if (!mounted.current) return;
-      refreshId.current++;
-      setProjects(items => items.filter(item => projectIdentity(item) !== id));
-      if (signal.aborted) { setTrashCandidate(current => current === trashCandidate ? undefined : current); return; }
-      setActive(undefined);
-      go("projects");
-      setStatus(t("已移到工作台回收站。", "Moved to Workbench Trash."));
-    }, () => setError(t("未能删除项目，请重试。", "Could not delete the project. Try again.")));
-  };
-  const showSaved = (saved: FocusSession) => {
-    refreshId.current++;
-    setProjects(items => [saved, ...items.filter(item => projectIdentity(item) !== projectIdentity(saved))]);
-    setActive(projectIdentity(saved));
-  };
-  const navigate = async (message: Extract<AtlasMessage, { type: "ATLAS_OPEN" | "ATLAS_OPEN_REVIEW" | "ATLAS_OPEN_AI_SETTINGS" }>) => {
-    setError("");
-    try {
-      const response = await sendSidecarMessage(message) as NavigationResponse;
-      if (!response?.ok) throw new Error();
-    } catch { setError(t("无法打开工作台。", "Could not open the workbench.")); }
-  };
-  const openSource = (source: SidecarSource) => {
-    sourceOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    setSourceView(source);
-  };
-  const openNoteSource = (ref: FocusEvidence, quote?: string) => {
-    if (project) openSource({ messageId: ref.messageId, title: ref.title, conversationId: ref.conversationId,
-      project, sourceVersionId: ref.sourceVersionId, signature: ref.sourceSignature, quote });
-  };
-  const openProject = (sectionId?: string) => {
-    if (project) void navigate({ type: "ATLAS_OPEN_REVIEW", sessionId: project.id, ...(sectionId ? { sectionId } : {}) });
-  };
-  const openReview = (draft?: SidecarUpdateDraft) => {
-    draftRef.current = draft;
-    setOpenDraft(draft);
-    setCitationNoticeDismissed(false);
-    setUpdateIssue(undefined);
-    setError("");
-  };
-  const rememberDraft = (draft: SidecarUpdateDraft) => {
-    setDrafts(items => [draft, ...items.filter(item => item.id !== draft.id)]);
-  };
-  const forgetDraft = (draft: SidecarUpdateDraft) => setDrafts(items => items.filter(item => item.id !== draft.id));
-  const resumeReview = (draft: SidecarUpdateDraft) => void run("resuming", async signal => {
-    await pendingDraftEdits.current;
-    const saved = await (await getDatabase()).get("sidecarUpdateDrafts", draft.id);
-    signal.throwIfAborted();
-    if (saved?.preview) { setDraftError(""); openReview(saved); }
-    else forgetDraft(draft);
-  });
-  const editReview = (update: (review: SidecarReviewChoices) => SidecarReviewChoices) => {
-    const previous = draftRef.current;
-    if (!previous?.review) return;
-    const next = { ...previous, revision: crypto.randomUUID(), updatedAt: Date.now(), review: update(previous.review) };
-    draftRef.current = next;
-    setOpenDraft(next);
-    pendingDraftEdits.current = pendingDraftEdits.current.then(async () => {
-      await saveSidecarDraft(next, previous.revision);
-      rememberDraft(next);
-    }).catch(() => setDraftError(t("草稿改动未能保存。请留在此页，检查本地存储或其他已打开的侧栏。", "Draft changes could not be saved. Stay on this page and check local storage or another open sidebar.")));
-  };
-  const discardDraft = (draft: SidecarUpdateDraft) => void run("discarding", async () => {
-    await pendingDraftEdits.current;
-    await discardSidecarDraft(draft);
-    forgetDraft(draft);
-    setDraftError("");
-    setDiscardCandidate(undefined);
-  }, () => setDraftError(t("草稿已有变化。返回项目列表后重新打开。", "The draft changed. Reopen this project from the list.")));
-  const stage = (allowImport = false, retry?: "retry-analysis" | "retry-smaller") => {
-    if (!project || !conversationId) return;
-    let phase: UpdatePhase["stage"] = "reading";
-    let smallerBatches = retry === "retry-smaller";
-    let analysisProgress: { completed: number; total: number } | undefined;
-    const resume: ProjectIncrementResume = {};
-    return run("staging", async signal => {
-      setChapterId(undefined); setImportNeeded(false); setDraftError("");
-      await pendingDraftEdits.current;
-      const db = await getDatabase();
-      const projectId = projectIdentity(project);
-      const id = sidecarDraftId(projectId, conversationId);
-      let staged = await db.get("sidecarUpdateDrafts", id);
-      signal.throwIfAborted();
-      if (staged?.preview) { openReview(staged); return; }
-      if (staged?.initialDocument) return;
-      resume.batchRun = staged?.batchRun;
-      smallerBatches ||= staged?.smallerBatches === true;
-      const saveDraft = async (update: Partial<SidecarUpdateDraft>, persistAfterPause = false) => {
-        if (!persistAfterPause) signal.throwIfAborted();
-        const next = { id, projectId, conversationId, title: chatLabel || conversationTitle, ...staged, ...update,
-          revision: crypto.randomUUID(), updatedAt: Date.now() };
-        try { await saveSidecarDraft(next, staged?.revision); }
-        catch { throw Object.assign(new Error("Could not save sidecar draft"), { code: "SIDECAR_DRAFT_SAVE" }); }
-        staged = next;
-        if (mounted.current) rememberDraft(next);
-        if (!persistAfterPause) signal.throwIfAborted();
-        return next;
-      };
-      setUpdatePhase({ stage: "reading" });
-      logUpdate({ stage: phase, state: "started" });
-      const savedChat = await db.get("conversations", conversationId);
-      signal.throwIfAborted();
-      const needsImport = !savedChat || !isCurrentHydrationComplete(savedChat) || !(savedChat.messageCount && savedChat.messageCount > 0);
-      if (needsImport && !allowImport) {
-        logUpdate({ stage: phase, state: "waiting" });
-        setImportNeeded(true);
-        return;
-      }
-      if (!retry || needsImport) {
-        if (needsImport) {
-          logUpdate({ stage: phase, state: "finished" });
-          phase = "importing";
-          logUpdate({ stage: phase, state: "started" });
-        }
-        setUpdatePhase({ stage: needsImport ? "importing" : "reading" });
-        const response = await sendSidecarMessage({ type: "ATLAS_SIDECAR_SYNC", conversationId }) as CaptureCommandResponse;
-        signal.throwIfAborted();
-        if (!response?.ok || response.summary && response.summary.conversationId !== conversationId) {
-          throw Object.assign(new Error(response?.error), { code: response?.code });
-        }
-        const latestChat = await db.get("conversations", conversationId);
-        signal.throwIfAborted();
-        setChat(latestChat);
-      }
-      logUpdate({ stage: phase, state: "finished" });
-      if (project.sections.length === 0) {
-        phase = "analyzing";
-        const [source, messages] = await Promise.all([db.get("conversations", conversationId), getMessagesForConversation(conversationId, { cache: false })]);
-        signal.throwIfAborted();
-        if (!source || !isCurrentHydrationComplete(source) || !messages.length) throw Object.assign(new Error("Source unavailable"), { code: "SIDECAR_CHAT_UNAVAILABLE" });
-        const version = sourceVersion(conversationId, messages, Date.now());
-        const mode = sidecarWritingMode(project);
-        const key = JSON.stringify([project.id, project.updatedAt, version.id, mode, zh]);
-        const reusable = staged?.initialRun?.key === key;
-        const first = reusable ? staged!.initialRun! : { key, id: `sidecar-first-${crypto.randomUUID()}` };
-        const draft = await saveDraft({ initialRun: { ...first, input: { project, version, zh } }, batchRun: undefined,
-          initialLog: reusable ? staged?.initialLog : [] });
-        await commandFirstWiki(draft.id);
-        void chrome.runtime.sendMessage({ type: "ATLAS_FIRST_WIKI_CHANGED", projectId } satisfies AtlasMessage).catch(() => undefined);
-        return;
-      }
-      phase = "analyzing";
-      logUpdate({ stage: phase, state: "started", smallerBatches });
-      setUpdatePhase({ stage: "analyzing", completed: 0, total: 0 });
-      const { previewProjectIncrement, applyProjectIncrement } = await import("./project-increment");
-      let planning = false;
-      const next = await previewProjectIncrement(project, conversationId, zh, signal, (completed, total) => {
-        if (!signal.aborted) {
-          analysisProgress = { completed, total };
-          setUpdatePhase({ stage: "analyzing", completed, total });
-        }
-      }, resume, smallerBatches, () => {
-        planning = true;
-        logUpdate({ stage: "analyzing", state: "finished", smallerBatches, ...analysisProgress });
-        phase = "organizing";
-        setUpdatePhase({ stage: "organizing" });
-        logUpdate({ stage: "organizing", state: "started" });
-      }, async batchRun => { await saveDraft({ batchRun: structuredClone(batchRun), smallerBatches, initialRun: undefined }); });
-      signal.throwIfAborted();
-      const unmatched = next?.unmatchedCitations ?? 0;
-      if (!planning || unmatched) logUpdate({ stage: "analyzing", state: unmatched ? "partial" : "finished", smallerBatches, ...analysisProgress,
-        ...(unmatched ? { code: "PROVIDER_SCHEMA_sidecar_source", reason: citationNotice(unmatched),
-          fields: next?.citationFields, unmatchedCitations: unmatched } : {}) });
-      if (next?.directoryError) logFailure(next.directoryError, recordUiFailure(next.directoryError, "sidecar-outline"), "organizing", outlineUnavailable);
-      else if (planning) logUpdate({ stage: "organizing", state: "finished" });
-      if (unmatched && !next?.changes.length) {
-        setUpdateIssue({ message: t("未能定位建议的原话，本轮未写入。可重新分析已保存的对话。", "No quotes could be located, so nothing was written. Retry with the saved chat."), action: smallerBatches ? "retry-analysis" : "retry-smaller" });
-        return;
-      }
-      if (!next || !next.changes.length && !next.removed) {
-        if (next) {
-          phase = "saving";
-          setUpdatePhase({ stage: phase });
-          logUpdate({ stage: phase, state: "started" });
-          const saved = await applyProjectIncrement(next, [], zh, false, signal, staged);
-          if (!signal.aborted) {
-            logUpdate({ stage: phase, state: "finished", reason: t("已记录本轮检查，正文没有改动。", "Review recorded; the document has no changes.") });
-            if (staged) forgetDraft(staged);
-            showSaved(saved);
-          }
-        } else {
-          if (staged) { await discardSidecarDraft(staged); forgetDraft(staged); }
-          await refresh();
-        }
-        if (!signal.aborted) setStatus(t("这轮没有需要写入的内容。", "Nothing new to write from this chat."));
-        return;
-      }
-      const questionIndices = next.changes.flatMap((item, index) => item.kind === "open_question" && item.options?.length ? [index] : []).slice(0, 3);
-      const draft = await saveDraft({ batchRun: undefined, preview: { ...next, directoryError: Boolean(next.directoryError) }, review: {
-        choices: Object.fromEntries(next.changes.flatMap((item, index) => item.operation ? [] : [[index, "include"] as const])), destinations: {}, answers: {},
-        questionIndices, questionIndex: questionIndices.length ? 0 : undefined, answerDraft: "", useOutline: false,
-      } });
-      openReview(draft);
-    }, (failure, detail) => {
-        const batchRun = resume.batchRun;
-      const failedSmallBatch = phase === "analyzing" && batchRun?.batches[batchRun.completed]?.small === true;
-      const issue = projectUpdateIssue(failure, phase, zh, failedSmallBatch);
-      logFailure(failure, detail, phase, issue.message, phase === "analyzing" ? { ...analysisProgress, smallerBatches: failedSmallBatch } : undefined);
-      setUpdateIssue(issue.action === "save" ? {
-        message: t("未能记录这次检查结果。可以用已导入的对话重试。", "Could not record this check. Retry with the saved conversation."),
-        action: "retry",
-      } : issue);
-    });
-  };
-  const advanceQuestion = (answer?: ProjectAnswer) => {
-    if (!question || questionIndex === undefined) return;
-    editReview(review => {
-      const next = { ...review.answers };
-      if (answer) next[question.index] = answer;
-      else delete next[question.index];
-      return { ...review, answers: next, answerChoice: undefined, answerDraft: "",
-        questionIndex: questionIndex + 1 < questions.length ? questionIndex + 1 : undefined };
-    });
-  };
-  const apply = () => preview && openDraft && run("applying", async signal => {
-    setUpdatePhase({ stage: "saving" });
-    logUpdate({ stage: "saving", state: "started" });
-    await pendingDraftEdits.current;
-    const { applyProjectIncrement } = await import("./project-increment");
-    signal.throwIfAborted();
-    const selection = preview.changes.flatMap((item, index) => choices[index] && (!item.operation || choices[index] === "approve_edit") ? [{
-      item, decide: choices[index] === "decide", editConfirmed: choices[index] === "approve_edit", answer: answers[index], appendTo: destinations[index],
-    }] : []);
-    const saved = await applyProjectIncrement(preview, selection, zh, useOutline && outline.length > 0, signal, openDraft);
-    if (!signal.aborted) {
-      logUpdate({ stage: "saving", state: "finished", reason: selection.length
-        ? t(`已写入 ${selection.length} 条更新。`, `${selection.length} updates saved.`)
-        : t("已记录本轮检查，正文没有改动。", "Review recorded; the document has no changes.") });
-      forgetDraft(openDraft);
-      openReview();
-      setDraftError("");
-      showSaved(saved);
-      const written = selection.length ? t(`已写入 ${selection.length} 条更新。`, `${selection.length} updates saved.`)
-        : t("已核对本轮消息。", "This round is reviewed.");
-      setStatus(preview.unmatchedCitations ? `${written} ${citationNotice(preview.unmatchedCitations)}` : written);
-    }
-  }, (failure, detail) => {
-    const issue = projectUpdateIssue(failure, "saving", zh);
-    logFailure(failure, detail, "saving", issue.message);
-    setUpdateIssue(issue);
-  });
-  const applyFirstDocument = () => firstDraft?.initialDocument && !firstStale && run("applying", async signal => {
-    setUpdatePhase({ stage: "saving" });
-    logUpdate({ stage: "saving", state: "started" });
-    const saved = await applySidecarFirstDocument(firstDraft, zh, signal);
-    if (signal.aborted) return;
-    logUpdate({ stage: "saving", state: "finished" });
-    forgetDraft(firstDraft);
-    openReview();
-    showSaved(saved);
-    void chrome.runtime.sendMessage({ type: "ATLAS_FIRST_WIKI_CHANGED", projectId: firstDraft.projectId, savedSessionId: saved.id } satisfies AtlasMessage).catch(() => undefined);
-    setStatus(t("已保存首版文档。", "First document saved."));
-  }, (failure, detail) => {
-    const issue = projectUpdateIssue(failure, "saving", zh);
-    logFailure(failure, detail, "saving", issue.message);
-    setUpdateIssue(issue);
-  });
-  const exportMarkdown = (action: "download" | "copy" = "download", preset?: WikiEdition, sourceMode?: ProjectSourceMode) => project && run("exporting", async signal => {
-    const [{ projectDocument, projectDocumentFilename }, sessions] = await Promise.all([
-      import("../export/project-document"), listFocusSessions(),
-    ]);
-    signal.throwIfAborted();
-    const saved = sidecarProjectHead(sessions, project);
-    if (!saved) throw new Error(t("找不到要导出的项目。", "The project is no longer available."));
-    if (saved.livingProject && !saved.sections.length) {
-      const title = saved.title.replace(/\s+/gu, " ");
-      const text = [`# ${title}`, saved.goal.trim()].filter(Boolean).join("\n\n") + "\n";
-      if (action === "copy") {
-        await navigator.clipboard.writeText(text);
-        if (!signal.aborted) setStatus(t("已复制 Markdown。", "Markdown copied."));
+  }, [conversationId]);
+  useEffect(() => {
+    if (choseProject.current || !loaded) return;
+    if (conversationId) {
+      const related = library.projects
+        .filter(item => item.sourceConversationIds.includes(conversationId) || item.sidecarConversationIds?.includes(conversationId))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+      if (related.length > 0) {
+        const preferred = related.find(item => projectIdentity(item) === recent) ?? related[0];
+        setActive(projectIdentity(preferred));
       } else {
-        downloadFile(text, projectDocumentFilename(saved, "md"), "text/markdown;charset=utf-8");
-      }
-      setExportOpen(false);
-      return;
-    }
-    const chosenPreset = preset ?? defaultProjectExportPreset(saved);
-    const file = projectDocument(saved, projectExportSelection(saved, chosenPreset, { sourceMode }), "md", zh);
-    const presetMeta = chosenPreset ? PROJECT_EXPORT_PRESETS.find(item => item.id === chosenPreset) : undefined;
-    const modeLabel = presetMeta ? presetMeta.label[zh ? "zh" : "en"] : "";
-    if (action === "copy") {
-      await navigator.clipboard.writeText(file.text);
-      if (!signal.aborted) {
-        setExportOpen(false);
-        setStatus(modeLabel ? t(`已复制${modeLabel}版 Markdown。`, `${modeLabel} Markdown copied.`) : t("已复制 Markdown。", "Markdown copied."));
+        setActive(undefined);
       }
       return;
     }
-    downloadFile(file.text, file.filename, file.mime);
-    if (!signal.aborted) {
-      setExportOpen(false);
-      setStatus(modeLabel ? t(`已导出${modeLabel}版 Markdown。`, `${modeLabel} Markdown exported.`) : t("已导出 Markdown。", "Markdown exported."));
+    if (canInsert && recent && library.projects.some(item => projectIdentity(item) === recent)) {
+      setActive(recent);
+    } else {
+      setActive(undefined);
+    }
+  }, [canInsert, conversationId, library.projects, loaded, recent]);
+
+  const project = library.projects.find(item => projectIdentity(item) === active);
+  const imported = project?.sections.some(item => item.origin === "markdown");
+  const versions = project && workspaceFocusVersions(library.sessions, project).filter(item => item.mode === "work" && item.id !== project.id);
+  const previous = project?.previousSessionId ? versions?.find(item => item.id === project.previousSessionId) : versions?.[0];
+  const linked = Boolean(conversationId && (project?.sourceConversationIds.includes(conversationId) || project?.sidecarConversationIds?.includes(conversationId)));
+  const readingChapter = Boolean(chapterId && tab === "handoff" && project?.sections.some(item => item.id === chapterId));
+  const reading = documentOpen || readingChapter;
+  const chatTitle = conversationDisplayTitle(conversationTitle, platformLabel) || t("当前对话", "Current conversation");
+  const projectList = !active && !creating;
+  const projectDate = new Intl.DateTimeFormat(zh ? "zh-CN" : "en", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const startProject = () => { choseProject.current = true; setName(""); setCreating(true); };
+  const run = async (work: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true); setError(""); setStatus("");
+    try { await work(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    finally { setBusy(false); }
+  };
+  const navigate = async (message: AtlasMessage) => {
+    const result = await sendSidecarMessage(message) as NavigationResponse;
+    if (!result?.ok) throw new Error(t("无法打开工作台，请重试。", "Could not open the workspace. Try again."));
+  };
+  const openProject = (id?: string) => project && void run(() => navigate({ type: "ATLAS_OPEN_REVIEW", sessionId: project.id, sectionId: id }));
+  const attachProgress = (draftToken?: string) => project && void run(async () => {
+    const result = await sendSidecarMessage({ type: "ATLAS_PROJECT_DOCUMENT_ATTACH", projectId: projectIdentity(project),
+      conversationId, versionId: project.id, updatedAt: project.updatedAt, zh,
+      ...(pageUrl && { pageUrl }), ...(draftToken && { draftToken }) }, targetTabId) as ProjectFileAttachResult | undefined;
+    if (activeChat.current !== conversationId || activePage.current !== pageUrl) return;
+    if (result?.ok) setStatus(t("已交给输入区，请确认附件显示后发送。", "Passed to the composer. Check the attachment before sending."));
+    else setError(projectFileAttachMessage(result?.reason, zh) + (draftToken
+      ? t(" 可在「查看 Agent 草稿」中下载。", " Download it under Review agent draft.")
+      : t(" 可直接拖入 AI 对话框。", " Drag directly into the AI composer.")));
+  });
+  const armDragDocument = (token: string) => {
+    if (!project || !canInsert) return;
+    void sendSidecarMessage({
+      type: "ATLAS_PROJECT_DOCUMENT_ATTACH",
+      projectId: projectIdentity(project),
+      conversationId,
+      versionId: project.id,
+      updatedAt: project.updatedAt,
+      zh,
+      ...(pageUrl && { pageUrl }),
+      token,
+    }, targetTabId).catch(() => undefined);
+  };
+  const insertContext = (text: string) => void run(async () => {
+    const result = await sendSidecarMessage({ type: "ATLAS_SIDECAR_HANDOFF", conversationId, text }) as { ok?: boolean; reason?: string } | undefined;
+    if (activeChat.current !== conversationId) return;
+    if (result?.ok) setStatus(t("已填入输入区，请确认后发送。", "Added to the composer. Review it before sending."));
+    else if (result?.reason === "draft") setStatus(t("输入区已有草稿。可复制后粘贴到需要的位置。", "Your composer already has a draft. Copy and paste where you want the context."));
+    else if (result?.reason === "changed") setStatus(t("对话已切换，请确认当前页面后重试。", "The chat changed. Check the current page and try again."));
+    else setStatus(t("当前页面无法直接填入，可拖入输入区或复制。", "Direct insert is unavailable. Drag into the composer or copy."));
+  });
+  useEffect(() => {
+    const listener = (message: AtlasMessage) => {
+      if (message.type === "ATLAS_CAPTURE_SAVED" && activeChat.current === message.summary.conversationId) {
+        setSyncRevision(value => value + 1);
+        void refresh().catch(() => undefined);
+      }
+    };
+    chrome.runtime.onMessage?.addListener(listener);
+    return () => chrome.runtime.onMessage?.removeListener(listener);
+  }, [refresh]);
+
+  const syncCurrentConversation = async (): Promise<{ ok: boolean; count?: number; pendingImages?: number; error?: string }> => {
+    if (!conversationId || !canInsert) return { ok: false };
+    const result = await sendSidecarMessage({ type: "ATLAS_SIDECAR_SYNC", conversationId }, targetTabId);
+    if (activeChat.current !== conversationId) return { ok: false };
+    if (!result?.ok) {
+      return { ok: false, error: result?.error || t("同步失败，请等 AI 回复完成或刷新网页后重试。", "Could not sync this chat. Wait for the reply to finish or refresh.") };
+    }
+    setSyncRevision(value => value + 1);
+    void refresh().catch(() => undefined);
+    const count = result.summary?.messageCount;
+    const pendingImages = result.summary?.pendingImages;
+    return {
+      ok: true,
+      count: typeof count === "number" ? count : undefined,
+      pendingImages: typeof pendingImages === "number" && pendingImages > 0 ? pendingImages : undefined,
+    };
+  };
+  const syncOnlyCurrentConversation = () => {
+    if (!conversationId || !canInsert || busy || syncingChat || syncingWorkspace) return;
+    setSyncingChat(true);
+    setProgressText(t("正在读取当前对话最新消息…", "Reading latest chat messages…"));
+    notify(null);
+    void (async () => {
+      try {
+        const res = await syncCurrentConversation();
+        if (activeChat.current !== conversationId) return;
+        if (!res.ok) {
+          if (res.error) notify({ kind: "error", text: res.error });
+          return;
+        }
+        // Seamlessly keep local workspace in sync in the same step when already authorized.
+        let workspaceResult: WorkspaceSyncResult | undefined;
+        if (project && workspaceStatus.state === "ready") {
+          setProgressText(t("正在同步到本地工作区…", "Syncing to local workspace…"));
+          workspaceResult = await syncProjectWorkspace(project, {
+            zh,
+            readPages: false,
+            onProgress: event => {
+              if (event.phase === "messages") {
+                setProgressText(t(`已处理 ${event.processed} / ${event.total} 条消息…`, `Processed ${event.processed} / ${event.total} messages…`));
+              }
+            },
+          }).catch(() => undefined);
+          setSyncRevision(v => v + 1);
+        }
+        const exportedImages = workspaceResult?.imagesExported ?? 0;
+        const missingImages = workspaceResult ? (workspaceResult.imagesMissing ?? 0) : (res.pendingImages ?? 0);
+        const baseText = typeof res.count === "number" && res.count > 0
+          ? t(`已同步当前对话（共 ${res.count} 条）`, `Chat synced (${res.count} messages)`)
+          : t("已同步当前对话", "Current chat synced");
+        const exportedSuffix = exportedImages > 0
+          ? t(`，导出 ${exportedImages} 张图片`, `, exported ${exportedImages} image(s)`)
+          : "";
+        const missingSuffix = missingImages > 0
+          ? t(`；有 ${missingImages} 张图片未下载，可刷新原对话页后重新同步`, `; ${missingImages} image(s) not downloaded — refresh original chat and sync again`)
+          : "";
+        notify({
+          kind: "info",
+          text: `${baseText}${exportedSuffix}${missingSuffix}${zh ? "。" : "."}`,
+        });
+      } catch (failure) {
+        if (activeChat.current === conversationId) {
+          notify({ kind: "error", text: failure instanceof Error ? failure.message : t("同步失败，请重试。", "Sync failed. Try again.") });
+        }
+      } finally {
+        setSyncingChat(false);
+        setProgressText("");
+      }
+    })();
+  };
+  const ensureChatPlaceholder = async () => {
+    if (!conversationId) return false;
+    const saved = await getConversation(conversationId);
+    if (!saved) {
+      await saveDiscoveredConversation({
+        id: conversationId,
+        platform: conversationPlatformGroup(platformLabel || conversationId.split(":")[0]),
+        title: chatTitle,
+        url: pageUrl ?? "",
+        updatedAt: Date.now(),
+        messageCount: 0,
+      });
+    }
+    return activeChat.current === conversationId;
+  };
+  const startBackgroundHydration = (targetChatId: string) => {
+    if (!targetChatId) return;
+    if (hydratingChatRef.current?.id === targetChatId) return;
+    const promise = (async () => {
+      const saved = await getConversation(targetChatId);
+      if (saved && isCurrentHydrationComplete(saved)) return true;
+      setSyncingChat(true);
+      try {
+        const result = await sendSidecarMessage({ type: "ATLAS_SIDECAR_SYNC", conversationId: targetChatId }, targetTabId) as CaptureCommandResponse;
+        if (!result?.ok) {
+          if (activeChat.current === targetChatId) {
+            notify({ kind: "error", text: result?.error || t("后台拉取对话未完成，可点右上角同步重试。", "Background chat sync did not finish. Click Sync to retry.") });
+          }
+          return false;
+        }
+        setSyncRevision(value => value + 1);
+        void refresh().catch(() => undefined);
+        return true;
+      } catch (failure) {
+        if (activeChat.current === targetChatId) {
+          notify({ kind: "error", text: failure instanceof Error ? failure.message : t("后台拉取对话失败，可点同步重试。", "Background chat sync failed. Click Sync to retry.") });
+        }
+        return false;
+      } finally {
+        setSyncingChat(false);
+        if (hydratingChatRef.current?.id === targetChatId) hydratingChatRef.current = null;
+      }
+    })();
+    hydratingChatRef.current = { id: targetChatId, promise };
+  };
+  const addConversation = () => project && conversationId && void run(async () => {
+    const existing = await getConversation(conversationId);
+    const alreadyHydrated = Boolean(existing && isCurrentHydrationComplete(existing));
+    if (!await ensureChatPlaceholder()) return;
+    await linkSidecarProject(project.id, conversationId);
+    await refresh();
+    setSyncRevision(value => value + 1);
+    setStatus(alreadyHydrated ? t("已加入当前对话。", "Conversation added.") : t("已加入当前对话，正在后台同步消息…", "Conversation added. Syncing messages in background…"));
+    if (!alreadyHydrated) startBackgroundHydration(conversationId);
+  });
+  const quickCreateProjectFromChat = () => conversationId && void run(async () => {
+    const existing = await getConversation(conversationId);
+    const alreadyHydrated = Boolean(existing && isCurrentHydrationComplete(existing));
+    if (!await ensureChatPlaceholder()) return;
+    const title = chatTitle.trim().slice(0, 80) || t("新项目", "New project");
+    const saved = await createLivingProject(title, "", zh ? "zh-CN" : "en");
+    await linkSidecarProject(saved.id, conversationId);
+    await refresh();
+    selectProject(projectIdentity(saved));
+    setSyncRevision(value => value + 1);
+    setStatus(alreadyHydrated
+      ? t("已用当前对话新建并进入项目。", "Created and opened a project from this chat.")
+      : t("已新建并进入项目，正在后台拉取完整对话…", "Project created. Syncing full chat in background…"));
+    if (!alreadyHydrated) startBackgroundHydration(conversationId);
+  });
+  const back = () => {
+    choseProject.current = true;
+    setSource(undefined); setEditing(undefined); setChapterId(undefined); setDocumentOpen(false); setDocumentPosition(undefined);
+    setActive(undefined); setCreating(false); setConfirmDeleteProject(false); setTab("handoff"); setExternalNoteSignal(undefined); setIncomingWorkspaceDoc(undefined); setStatus(""); setError("");
+  };
+
+  const currentProjectId = project ? projectIdentity(project) : undefined;
+  const workspaceProject = useRef(currentProjectId);
+  workspaceProject.current = currentProjectId;
+  const refreshWorkspace = useCallback(async () => {
+    const request = ++workspaceRefreshSequence.current;
+    const globalNext = await getWorkspaceRootStatus().catch(() => ({ state: "unsupported" as const }));
+    if (request !== workspaceRefreshSequence.current || workspaceProject.current !== currentProjectId) return;
+    setGlobalWorkspaceStatus(globalNext);
+    if (!currentProjectId) {
+      setWorkspaceStatus({ state: "unsupported" });
+      return;
+    }
+    const next = await getWorkspaceRootStatus(currentProjectId).catch(() => ({ state: "unsupported" as const }));
+    if (request !== workspaceRefreshSequence.current || workspaceProject.current !== currentProjectId) return;
+    setWorkspaceStatus(next);
+  }, [currentProjectId]);
+
+  const configureGlobalWorkspace = () => void run(async () => {
+    const picked = await pickWorkspaceRoot();
+    setGlobalWorkspaceStatus(picked);
+    if (currentProjectId) {
+      const next = await getWorkspaceRootStatus(currentProjectId).catch(() => ({ state: "unsupported" as const }));
+      setWorkspaceStatus(next);
+    }
+    if (picked.state === "ready") {
+      notify({ kind: "info", text: t(`已绑定默认工作区：${picked.name}，后续项目自动沿用。`, `Default workspace bound: ${picked.name}. New projects inherit it automatically.`) });
     }
   });
-  const startEdit = (chapter?: FocusSection) => {
-    if (!project || busy) return;
-    setStatus(""); setError(""); setImportNeeded(false); setUpdateIssue(undefined); setExportOpen(false);
-    setEdit({ project, chapter });
-  };
-  const closeExport = () => {
-    setExportOpen(false);
-    exportButton.current?.focus();
-  };
-  const updateLogButton = <button type="button" className="native-tool native-chat-log"
-    aria-label={t("更新日志", "Update log")} title={t("更新日志", "Update log")}
-    aria-expanded={logOpen} aria-controls={logOpen ? "native-project-update-log" : undefined}
-    onClick={() => { if (!logOpen) setUpdateLog(readProjectUpdateLog()); setLogOpen(!logOpen); }}>
-    <ScrollText size={16} aria-hidden="true"/>
-  </button>;
-  const updateFeedback = <ProjectUpdateStatus zh={zh} importNeeded={importNeeded}
-    progress={savingNoticeDismissed && updatePhase?.stage === "saving" ? undefined : updatePhase} status={status}
-    issue={updateIssue ?? (error ? { message: error } : undefined)}
-    onCancel={busy === "staging" ? cancelAction : undefined}
-    onDismissSaving={() => setSavingNoticeDismissed(true)}
-    onImport={() => void stage(true)} onRetry={() => {
-      const retry = updateIssue?.action;
-      if (retry === "save") void (preview ? apply() : applyFirstDocument());
-      else if (retry === "refresh-preview") openReview();
-      else if (retry === "retry-analysis" || retry === "retry-smaller") void stage(false, retry);
-      else void stage(true);
-    }}
-    onSettings={() => void navigate({ type: "ATLAS_OPEN_AI_SETTINGS" })}
-    onDismiss={() => { setImportNeeded(false); setUpdateIssue(undefined); setStatus(""); setError(""); }}/>;
-  const citationFeedback = preview && preview.unmatchedCitations > 0 && !citationNoticeDismissed
-    ? <ProjectNotice zh={zh} text={citationNotice(preview.unmatchedCitations)} onDismiss={() => setCitationNoticeDismissed(true)}/> : null;
 
-  return <main className="sidecar-project native-projects" data-source-reader={Boolean(sourceView) || undefined}>
-    {!reading && <header ref={navigation} className="native-project-top" data-project-list={screen === "projects" || undefined}>
-      {screen !== "projects" && <button type="button" className="native-tool native-project-back" aria-label={t("返回项目", "Back to projects")} onClick={() => go("projects")} disabled={Boolean(edit) || busy === "applying" || busy === "creating"}><ArrowLeft size={14} aria-hidden="true"/>{t("项目", "Projects")}</button>}
-      <div>
-        <button type="button" className="native-tool native-top-icon" aria-label={t("打开工作台首页", "Open workbench home")} title={t("打开工作台首页", "Open workbench home")} onClick={() => void navigate({ type: "ATLAS_OPEN", home: true })}><House size={15} aria-hidden="true"/></button>
-        <SidecarHeader zh={zh} onToggleLanguage={onToggleLanguage} showBrand={false} notifyMin={notifyMin} onChangeNotifyMin={updateNotifyMin}/>
+  const reauthorizeGlobalWorkspace = () => void run(async () => {
+    const granted = await ensureWorkspacePermission();
+    setGlobalWorkspaceStatus(granted);
+    if (currentProjectId) {
+      const next = await getWorkspaceRootStatus(currentProjectId).catch(() => ({ state: "unsupported" as const }));
+      setWorkspaceStatus(next);
+    }
+    if (granted.state === "ready") {
+      notify({ kind: "info", text: t(`已重新授权默认工作区：${granted.name}。`, `Workspace re-authorized: ${granted.name}.`) });
+    } else if (granted.state === "needs_permission") {
+      notify({ kind: "error", text: t("授权未完成，请在弹窗中允许编辑或点「更换」重新选择目录。", "Permission was not granted. Allow editing or pick the folder again.") });
+    }
+  });
+
+  useEffect(() => {
+    const sequence = workspaceRefreshSequence;
+    void refreshWorkspace();
+    return () => { sequence.current++; };
+  }, [refreshWorkspace, syncRevision, conversationId]);
+
+  useEffect(() => {
+    if (typeof chrome === "undefined" || !chrome.storage?.onChanged) return;
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === "local" && changes[LOCAL_WORKSPACE_SIGNAL]) void refreshWorkspace();
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
+  }, [refreshWorkspace]);
+
+  const ensureWorkspaceReady = async (targetProjectId: string, forcePick = false): Promise<WorkspaceRootStatus> => {
+    const syncGlobal = async () => {
+      const g = await getWorkspaceRootStatus().catch(() => ({ state: "unsupported" as const }));
+      setGlobalWorkspaceStatus(g);
+    };
+    if (forcePick || workspaceStatus.state === "unconfigured") {
+      const picked = await pickWorkspaceRoot(targetProjectId);
+      setWorkspaceStatus(picked);
+      await syncGlobal();
+      return picked;
+    }
+    if (workspaceStatus.state === "needs_permission") {
+      const granted = await ensureWorkspacePermission(targetProjectId);
+      setWorkspaceStatus(granted);
+      await syncGlobal();
+      return granted;
+    }
+    const current = await getWorkspaceRootStatus(targetProjectId);
+    if (current.state === "ready") { setWorkspaceStatus(current); return current; }
+    if (current.state === "unconfigured") { const picked = await pickWorkspaceRoot(targetProjectId); setWorkspaceStatus(picked); await syncGlobal(); return picked; }
+    if (current.state === "needs_permission") { const granted = await ensureWorkspacePermission(targetProjectId); setWorkspaceStatus(granted); await syncGlobal(); return granted; }
+    setWorkspaceStatus(current);
+    return current;
+  };
+
+  const runWorkspaceSync = async (options?: { forcePick?: boolean; silent?: boolean; pullChat?: boolean | "if-missing" }): Promise<WorkspaceSyncResult | undefined> => {
+    if (!project || syncingWorkspace || busy || syncingChat && !hydratingChatRef.current) return;
+    const targetProjectId = projectIdentity(project);
+    notify(null);
+    setSyncingWorkspace(true);
+    try {
+      // Request or verify folder access first while user gesture activation is still active.
+      const next = await ensureWorkspaceReady(targetProjectId, options?.forcePick);
+      if (next.state === "unsupported") {
+        notify({ kind: "error", text: t("当前浏览器不支持直接访问本地目录，可拖入 Markdown 或从工作台导出。", "Direct folder sync is unavailable in this browser.") });
+        return;
+      }
+      if (next.state === "needs_permission") {
+        notify({ kind: "error", text: t("浏览器已重置本地目录写入权限。请重试并允许编辑，或返回「我的项目」重新选择默认工作区。", "Folder write permission was reset. Retry and allow editing, or re-pick the workspace in My Projects.") });
+        return;
+      }
+      if (next.state !== "ready") return;
+
+      let chatSyncWarning = "";
+      const wantPull = options?.pullChat;
+      if (wantPull && hydratingChatRef.current && hydratingChatRef.current.id === conversationId) {
+        setProgressText(t("正在等待当前对话读取完成…", "Waiting for chat sync…"));
+        const hydratedOk = await hydratingChatRef.current.promise;
+        if (!hydratedOk) chatSyncWarning = t("当前对话读取未完成。", "The current conversation was not fully read.");
+      } else if (wantPull && linked && canInsert && conversationId) {
+        const saved = wantPull === "if-missing" ? await getConversation(conversationId) : undefined;
+        const needFreshCapture = wantPull === true || !saved || !saved.messageCount;
+        if (needFreshCapture) {
+          setSyncingChat(true);
+          setProgressText(t("正在读取当前对话…", "Reading current chat…"));
+          try {
+            const chatRes = await syncCurrentConversation();
+            if (!chatRes.ok) chatSyncWarning = chatRes.error || t("当前对话读取未完成。", "Could not read the current conversation.");
+          } catch (err) {
+            chatSyncWarning = err instanceof Error ? err.message : t("当前对话读取失败。", "Could not read the current conversation.");
+          } finally {
+            setSyncingChat(false);
+          }
+        }
+      }
+      if (chatSyncWarning) {
+        notify({ kind: "error", text: t(`读取对话失败：${chatSyncWarning}`, `Could not read chat: ${chatSyncWarning}`) });
+        return;
+      }
+      if (workspaceProject.current !== targetProjectId) return;
+
+      const result = await syncProjectWorkspace(project, { zh, readPages: !options?.silent, onProgress: event => {
+        if (workspaceProject.current !== targetProjectId) return;
+        setProgressText(event.phase === "messages"
+          ? t(`正在同步工作区 (${event.processed} / ${event.total})…`, `Syncing workspace (${event.processed} / ${event.total})…`)
+          : event.phase === "outputs" ? t("正在读取最新产出…", "Reading latest outputs…")
+            : t("正在准备工作区…", "Preparing workspace…"));
+      } });
+      if (workspaceProject.current !== targetProjectId) return;
+      workspaceRefreshSequence.current++;
+      setSyncRevision(value => value + 1);
+      if (result.incomingDocument) {
+        setIncomingWorkspaceDoc({ base: project, incoming: result.incomingDocument });
+        setTab("handoff");
+        if (!options?.silent) {
+          const missingHint = result.imagesMissing && result.imagesMissing > 0
+            ? t(`（另有 ${result.imagesMissing} 张图片未下载，可刷新原对话页后重新同步）`, ` (${result.imagesMissing} image(s) not downloaded — refresh original chat and sync again)`)
+            : "";
+          notify({ kind: "info", text: t(`检测到本地 项目进展.md 有更新，请预览后保存${missingHint}。`, `Updated 项目进展.md found. Preview and save below${missingHint}.`) });
+        }
+      } else if (!options?.silent) {
+        const parts: string[] = [];
+        if (result.pages.length > 0) parts.push(t(`已读取 ${result.pages.length} 个互动网页`, `Loaded ${result.pages.length} page(s)`));
+        if (result.newMessagesCount > 0) parts.push(t(`写入 ${result.newMessagesCount} 条新消息`, `wrote ${result.newMessagesCount} new msgs`));
+        if (result.imagesExported > 0) parts.push(t(`导出 ${result.imagesExported} 张图片`, `exported ${result.imagesExported} image(s)`));
+        if (result.imagesMissing && result.imagesMissing > 0) parts.push(t(`${result.imagesMissing} 张图片未下载（可刷新原对话页后重新同步）`, `${result.imagesMissing} image(s) not downloaded (refresh original chat and sync again)`));
+        if (result.skippedPages.length > 0) parts.push(t(`跳过超限网页 ${result.skippedPages.join("、")}`, `skipped ${result.skippedPages.join(", ")}`));
+        notify({
+          kind: "info",
+          text: parts.length
+            ? t(`${parts.join(" · ")}。`, `${parts.join(" · ")}.`)
+            : t("工作区与产出已是最新。", "Workspace and outputs are up to date."),
+        });
+      }
+      return result;
+    } catch (failure) {
+      const code = failure instanceof Error ? failure.message : String(failure);
+      if (code === "workspace_needs_permission") {
+        setWorkspaceStatus(prev => (prev.state === "ready" ? { ...prev, state: "needs_permission" } : prev));
+      }
+      const text = code === "workspace_needs_permission"
+        ? t("浏览器已重置本地目录写入权限，请再点顶部同步授权，或返回「我的项目」重新选择默认工作区。", "Folder write permission was reset by the browser. Click Sync to re-authorize, or re-pick the default workspace in My Projects.")
+        : code === "workspace_unconfigured"
+          ? t("尚未绑定本地工作目录，请先选择目录。", "No local workspace folder linked yet.")
+          : code === "workspace_folder_in_use"
+            ? t("该目录已关联其他项目，请更换目录后重试。", "This folder belongs to another project.")
+            : code === "project_changed"
+              ? t("项目刚有变化，请再点一次同步。", "Project changed. Click Sync again.")
+              : code === "disk_document_changed"
+                ? t("磁盘上的 项目进展.md 又有改动，请重新点一次同步。", "项目进展.md changed on disk. Sync again.")
+                : failure instanceof Error && failure.message ? failure.message : t("同步未完成，请重试。", "Sync did not finish.");
+      notify({ kind: "error", text });
+    } finally {
+      setSyncingWorkspace(false);
+      setProgressText("");
+    }
+  };
+
+  const unlinkFromList = (targetId: string) => {
+    if (!project) return;
+    void run(async () => {
+      const removed = await unlinkConversationFromProject(project.id, targetId);
+      if (removed) {
+        await refresh();
+        setSyncRevision(v => v + 1);
+        notify({ kind: "info", text: t("已解除该对话的关联。", "Conversation unlinked.") });
+      }
+    });
+  };
+
+  const sortedProjects = [...library.projects].sort((a, b) => {
+    const aLinked = Number(Boolean(conversationId && (a.sourceConversationIds.includes(conversationId) || a.sidecarConversationIds?.includes(conversationId))));
+    const bLinked = Number(Boolean(conversationId && (b.sourceConversationIds.includes(conversationId) || b.sidecarConversationIds?.includes(conversationId))));
+    return bLinked - aLinked || b.updatedAt - a.updatedAt;
+  });
+  const deleteCurrentProject = project ? () => {
+    setConfirmDeleteProject(true);
+  } : undefined;
+  const confirmDeleteCurrentProject = project ? () => {
+    setConfirmDeleteProject(false);
+    void run(async () => { await trashSidecarProject(project); back(); await refresh(); });
+  } : undefined;
+  const openHome = () => void run(() => navigate({ type: "ATLAS_OPEN", home: true }));
+  const noticeBanner = progressText ? (
+    <div className="native-notice-bar is-progress" role="status">
+      <RefreshCw size={12} className="spin native-notice-spinner" aria-hidden="true" />
+      <span>{progressText}</span>
+    </div>
+  ) : (error || status) ? (
+    <div className={`native-notice-bar${error ? " is-error" : ""}`} role={error ? "alert" : "status"}>
+      <span>{error || status}</span>
+      <button type="button" className="native-notice-dismiss" aria-label={t("关闭提示", "Dismiss notice")} onClick={() => notify(null)}>
+        <X size={13} aria-hidden="true" />
+      </button>
+    </div>
+  ) : null;
+  if (source) return <SidecarSourceReader source={source} zh={zh} onBack={() => setSource(undefined)} />;
+  return <main className="sidecar-project native-projects">
+    <header className="native-project-top">
+      {projectList ? <h1>{t("我的项目", "My projects")}</h1> : creating ? <button type="button" className="native-tool native-project-back" onClick={back} disabled={busy}
+        aria-label={t("返回项目列表", "Back to projects")}><ArrowLeft size={14} aria-hidden="true" /><span>{t("项目", "Projects")}</span></button> : project ? (
+        <span className="native-project-bar-left">
+          <button
+            type="button"
+            className="native-tool native-project-back-icon"
+            onClick={back}
+            disabled={busy}
+            aria-label={t("返回我的项目", "Back to My projects")}
+            title={t("返回我的项目", "Back to My projects")}
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+          </button>
+          <span className="native-project-bar-title" title={project.title}>
+            <span className="native-project-switcher-badge" aria-hidden="true"><FolderGit2 size={13} /></span>
+            <strong>{project.title}</strong>
+          </span>
+        </span>
+      ) : null}
+      <div className="native-top-right">
+        {project && !creating ? (
+          <>
+            <button type="button" className="native-tool native-top-icon" aria-label={t("打开工作区", "Open workspace")} title={t("打开工作区", "Open workspace")} onClick={() => openProject()}><ArrowUpRight size={15} aria-hidden="true" /></button>
+            {deleteCurrentProject ? (
+              <button type="button" className="native-tool native-top-icon is-danger" aria-label={t("删除项目", "Delete project")} title={t("删除项目", "Delete project")} disabled={busy} onClick={deleteCurrentProject}><Trash2 size={15} aria-hidden="true" /></button>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <button type="button" className="native-tool native-top-icon" aria-label={t("打开工作台首页", "Open workbench home")} title={t("打开工作台首页", "Open workbench home")} onClick={openHome}><House size={15} aria-hidden="true" /></button>
+            <button type="button" className="native-tool native-top-icon" aria-label={zh ? "Switch to English" : "切换为中文"} title={zh ? "Switch to English" : "切换为中文"} onClick={onToggleLanguage}><Languages size={15} aria-hidden="true" /></button>
+          </>
+        )}
       </div>
-      {screen === "projects" && <button type="button" className="native-tool native-new" onClick={() => go("create")}><Plus size={14} aria-hidden="true"/>{t("新建", "New")}</button>}
-    </header>}
-    <div ref={content} className="sidecar-project-body native-project-content" data-reading={reading || undefined} data-reviewing={reviewing || undefined} data-editing={Boolean(screen === "project" && edit) || undefined}>
-      {screen === "projects" && <>
-        <div className="native-project-heading"><h1>{t("我的项目", "My projects")}</h1></div>
-        {projects.length ? <ul className="native-project-list">
-          {projects.map(item => <li key={projectIdentity(item)}><button type="button" onClick={() => { setActive(projectIdentity(item)); setDeskView("document"); go("project"); }} title={item.title}><FileText size={16} aria-hidden="true"/><span>{item.title}</span><ChevronRight size={15} aria-hidden="true"/></button></li>)}
-        </ul> : loaded ? <p className="native-muted">{t("新建项目后，可以从当前对话开始积累文档。", "Create a project and start building its document from this chat.")}</p> : !error && <p role="status">{t("正在读取项目…", "Loading projects…")}</p>}
-      </>}
-      {screen === "create" && <form className="native-project-form" onSubmit={event => {
+    </header>
+    {confirmDeleteProject && project && !creating ? (
+      <div className="native-inline-confirm-bar" role="alert">
+        <span>{t("将此项目移到回收站？", "Move this project to Trash?")}</span>
+        <div className="native-inline-confirm-actions">
+          <button type="button" className="native-tool native-inline-danger" disabled={busy} onClick={confirmDeleteCurrentProject}>
+            {t("确认删除", "Delete")}
+          </button>
+          <button type="button" className="native-tool" disabled={busy} onClick={() => setConfirmDeleteProject(false)}>
+            {t("取消", "Cancel")}
+          </button>
+        </div>
+      </div>
+    ) : null}
+    <div className="sidecar-project-body native-project-content" data-reading={reading && !editing || undefined}>
+      {creating ? <form className="native-project-form" onSubmit={event => {
         event.preventDefault();
         if (!name.trim()) return;
-        void run("creating", async signal => {
-          const saved = await createLivingProject(name, "", zh ? "zh-CN" : "en", createMode);
-          showSaved(saved); setName(""); setCreateMode("concise"); setDeskView("document");
-          if (!signal.aborted) setScreen("project");
-        });
-      }}>
-        <h1>{t("新建项目", "New project")}</h1>
-        <label>{t("项目名称", "Project name")}<input autoFocus required maxLength={100} value={name} onChange={event => setName(event.target.value)}/></label>
-        <WritingModeSelect zh={zh} mode={createMode} onChange={setCreateMode} disabled={Boolean(busy)}/>
-        <div className="native-form-actions">
-          <button className="native-tool" type="button" onClick={() => go("projects")} disabled={Boolean(busy)}>{t("取消", "Cancel")}</button>
-          <button className="native-primary" type="submit" disabled={Boolean(busy) || !name.trim()}>{t("创建项目", "Create project")}</button>
-        </div>
-      </form>}
-
-      {screen === "project" && edit && <Suspense fallback={<p role="status">{t("正在打开编辑器…", "Opening editor…")}</p>}>
-        <Editor
-          key={edit.chapter?.id ?? "__new__"}
-          title={edit.chapter?.title ?? ""}
-          body={edit.chapter ? prepareEditableChapterBody(edit.project, edit.chapter) : ""}
-          zh={zh}
-          compact
-          onCancel={() => setEdit(undefined)}
-          onSave={async (title, body) => {
-            const saved = await saveManualWikiChapter(edit.project, edit.chapter, title, body, zh);
-            showSaved(saved); setChapterId(saved.activeSectionId); setEdit(undefined);
-          }}
-        />
-      </Suspense>}
-      {screen === "project" && project && !edit && <>
-        {!reading && !reviewingDraft && <>
-          <div className="native-project-heading"><h1 title={project.title}>{project.title}</h1>
-            <div className="native-project-heading-actions">
-              {!hasChapters && <button type="button" className="native-tool" onClick={() => openProject()} aria-label={t("打开完整文档", "Open full document")} title={t("打开完整文档", "Open full document")}><ArrowUpRight size={17}/></button>}
-              <button type="button" className="native-tool native-project-trash" aria-haspopup="dialog" disabled={Boolean(busy || firstRunning)}
-                aria-label={t("删除项目", "Delete project")} title={t("删除项目", "Delete project")} onClick={() => { setError(""); setTrashCandidate(project); }}>
-                <Trash2 size={17} aria-hidden="true"/>
-              </button>
+        void run(async () => { const saved = await createLivingProject(name, "", zh ? "zh-CN" : "en"); await refresh(); selectProject(projectIdentity(saved)); setCreating(false); });
+      }}><h1>{t("新建项目", "New project")}</h1><label>{t("项目名称", "Project name")}<input autoFocus required maxLength={100} value={name} onChange={event => setName(event.target.value)} /></label>
+        <div className="native-form-actions"><button type="button" className="native-tool" onClick={back} disabled={busy}>{t("取消", "Cancel")}</button><button type="submit" className="native-primary" disabled={busy || !name.trim()}>{t("创建项目", "Create project")}</button></div>
+      </form> : !project ? <section aria-label={t("项目列表", "Project list")} className="native-project-directory">
+        {globalWorkspaceStatus.state !== "unsupported" ? (
+          <div
+            className="native-dir-workspace-bar"
+            data-state={globalWorkspaceStatus.state}
+            aria-label={t("本地默认工作区", "Default local workspace")}
+          >
+            <span className="native-dir-ws-info">
+              {globalWorkspaceStatus.state === "ready" ? (
+                <i className="native-ws-dot is-ready" aria-hidden="true" />
+              ) : globalWorkspaceStatus.state === "needs_permission" ? (
+                <i className="native-ws-dot is-warn" aria-hidden="true" />
+              ) : (
+                <FolderOpen size={14} className="native-dir-ws-icon" aria-hidden="true" />
+              )}
+              <strong title={globalWorkspaceStatus.state === "ready" || globalWorkspaceStatus.state === "needs_permission" ? globalWorkspaceStatus.name : undefined}>
+                {globalWorkspaceStatus.state === "ready"
+                  ? t(`默认工作区 · ${globalWorkspaceStatus.name}`, `Workspace · ${globalWorkspaceStatus.name}`)
+                  : globalWorkspaceStatus.state === "needs_permission"
+                    ? t(`${globalWorkspaceStatus.name} · 需重新授权`, `${globalWorkspaceStatus.name} · Re-authorize`)
+                    : t("尚未绑定本地工作区", "No local workspace")}
+              </strong>
+            </span>
+            <div className="native-dir-ws-actions">
+              {globalWorkspaceStatus.state === "ready" ? (
+                <button type="button" className="native-tool native-dir-ws-btn is-ghost" disabled={busy} onClick={configureGlobalWorkspace}>
+                  {t("更换", "Change")}
+                </button>
+              ) : globalWorkspaceStatus.state === "needs_permission" ? (
+                <>
+                  <button type="button" className="native-tool native-dir-ws-btn is-action" disabled={busy} onClick={reauthorizeGlobalWorkspace}>
+                    {t("重新授权", "Authorize")}
+                  </button>
+                  <button type="button" className="native-tool native-dir-ws-btn is-ghost" disabled={busy} onClick={configureGlobalWorkspace}>
+                    {t("更换", "Change")}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="native-tool native-dir-ws-btn is-action" disabled={busy} onClick={configureGlobalWorkspace}>
+                  {t("选择目录", "Choose")}
+                </button>
+              )}
             </div>
           </div>
-          {conversationId && chatLabel && <small className="native-current-caption" title={chatLabel}>{chatLabel}</small>}
-        </>}
-        {showDeskTabs && <div className="project-desk-tabs" role="tablist" aria-label={t("项目工作区", "Project workspace")}
-          onKeyDown={event => {
-            if (busy || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-            event.preventDefault();
-            const index = deskTabs.findIndex(tab => tab.id === deskView);
-            const at = event.key === "Home" ? 0 : event.key === "End" ? deskTabs.length - 1
-              : (index + deskTabs.length + (event.key === "ArrowRight" ? 1 : -1)) % deskTabs.length;
-            setDeskView(deskTabs[at].id); setChapterId(undefined);
-            event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[at]?.focus();
-          }}>
-          {deskTabs.map(({ id, cn, en, icon: Icon }) => <button key={id} type="button" role="tab" id={`desk-tab-${id}`}
-            tabIndex={id === deskView ? 0 : -1} aria-selected={id === deskView} aria-controls="project-desk-panel"
-            data-drop-target={id === "notes" && notesTabDrop ? true : undefined}
-            disabled={Boolean(busy) && id !== deskView} onClick={() => { setDeskView(id); setChapterId(undefined); }}
-            onDragOver={id === "notes" ? event => {
-              if (!deskProjectId || busy || !isExternalStickyTextDrag(event.dataTransfer)) return;
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "copy";
-              setNotesTabDrop(true);
-            } : undefined}
-            onDragLeave={id === "notes" ? () => setNotesTabDrop(false) : undefined}
-            onDrop={id === "notes" ? event => {
-              setNotesTabDrop(false);
-              if (!deskProjectId || busy || !isExternalStickyTextDrag(event.dataTransfer)) return;
-              const { text, truncated } = extractDroppedStickyText(event.dataTransfer);
-              if (!text) return;
-              event.preventDefault();
-              void saveProjectSticky(deskProjectId, { id: crypto.randomUUID(), text, updatedAt: Date.now() }).then(() => {
-                setDeskView("notes");
-                setChapterId(undefined);
-                setExternalNoteSignal({
-                  id: Date.now(),
-                  message: truncated ? t("已保存前 2000 字为新便利贴", "Saved first 2,000 characters as a sticky note")
-                    : t("已拖入为新便利贴", "Saved dropped text as a sticky note"),
-                });
-              }).catch(() => undefined);
-            } : undefined}>
-            <Icon size={15} aria-hidden="true"/>{t(cn, en)}
-          </button>)}
-        </div>}
-        {deskProjectId && deskView !== "document" ? <div id="project-desk-panel" role="tabpanel" aria-labelledby={`desk-tab-${deskView}`}>
-          <ProjectDesk projectId={deskProjectId} conversationId={conversationId} canAttach={canInsert} view={deskView} zh={zh} externalNoteSignal={externalNoteSignal}/>
-        </div> : <div className="project-desk-document" id="project-desk-panel"
-          role={showDeskTabs ? "tabpanel" : undefined} aria-labelledby={showDeskTabs ? "desk-tab-document" : undefined}>
-        {!reading && !reviewing && <section className="native-update-card" onKeyDown={event => {
-          if (event.key === "Escape" && exportOpen) { event.stopPropagation(); closeExport(); }
-        }}>
-          <div className="native-chat-bar">
-            <WritingModeSelect zh={zh} mode={sidecarWritingMode(project)} disabled={Boolean(busy || preview || firstRunning || firstDraft?.initialDocument)} onChange={mode => void run("mode", async signal => {
-              const saved = await setSidecarWritingMode(project, mode, zh);
-              if (!signal.aborted) {
-                showSaved(saved);
-                setExportPreset(defaultProjectExportPreset(saved));
-                setExportSource(undefined);
-                setImportNeeded(false);
-                setStatus(t("下次从对话更新时使用此模式。", "This mode applies to the next chat update."));
-              }
-            })}/>
-            <div className="native-chat-actions" role="group" aria-label={t("项目操作", "Project actions")}>
-              {conversationId && <button type="button" className="native-tool native-chat-update" onClick={() => { setExportOpen(false); void stage(); }}
-                aria-label={busy === "staging" ? t("正在准备更新", "Preparing update") : t("更新项目", "Update project")}
-                title={hasChapters ? t("预览从当前对话提取的项目更新", "Preview project changes from this chat")
-                  : t("从当前对话生成首版", "Generate a first document from this chat")}
-                aria-busy={busy === "staging" || firstRunning} data-changed={changed && !showChangeBanner || undefined} data-has-delta={changed || undefined} disabled={Boolean(busy || preview || firstRunning || firstDraft?.initialDocument)}>
-                <RefreshCw size={16} aria-hidden="true"/>
-              </button>}
-              <button type="button" className="native-tool native-chat-export" ref={exportButton}
-                onClick={() => {
-                  if (!hasChapters) { void exportMarkdown("download"); return; }
-                  if (!exportOpen) setLogOpen(false);
-                  setExportOpen(!exportOpen);
-                }}
-                aria-label={t("导出 Markdown", "Export Markdown")} title={t("导出 Markdown", "Export Markdown")}
-                aria-expanded={hasChapters ? exportOpen : undefined} aria-controls={exportOpen ? `${exportId}-tray` : undefined}
-                aria-busy={busy === "exporting"} disabled={Boolean(busy)}>
-                <Download size={16} aria-hidden="true"/>
-              </button>
-              {!firstDraft && updateLogButton}
-            </div>
-          </div>
-          {exportOpen && hasChapters && !reviewingDraft && <div id={`${exportId}-tray`} className="native-export-tray" role="region" aria-label={t("导出 Markdown", "Export Markdown")}>
-            <div className="native-export-tray-head">
-              <strong>{t("导出 Markdown", "Export Markdown")}</strong>
-              <button type="button" className="native-tool native-export-close" aria-label={t("关闭导出选项", "Close export options")} onClick={closeExport}>
-                <X size={14} aria-hidden="true"/>
-              </button>
-            </div>
-            {activeExportMeta && <><div className="native-export-pills" role="group" aria-label={t("Markdown 导出模式", "Markdown export mode")}>
-              {PROJECT_EXPORT_PRESETS.map(option => (
-                <button key={option.id} type="button" className={activeExportPreset === option.id ? "is-active" : undefined}
-                  aria-pressed={activeExportPreset === option.id} disabled={Boolean(busy)}
-                  onClick={() => {
-                    if (activeExportPreset === option.id) return;
-                    setExportPreset(option.id);
-                    setExportSource(undefined);
-                  }}>
-                  {option.label[zh ? "zh" : "en"]}
-                </button>
-              ))}
-            </div>
-            <p className="native-export-hint">{activeExportMeta.summary[zh ? "zh" : "en"]}</p></>}
-            {activeExportPreset !== "brief" && <div className="native-export-source">
-              <label htmlFor={`${exportId}-source`}>{t("对话来源", "Conversation sources")}</label>
-              <span className="native-select">
-                <select id={`${exportId}-source`} value={activeExportSource} aria-describedby={`${exportId}-source-hint`}
-                  disabled={Boolean(busy)} onChange={event => setExportSource(event.currentTarget.value as ProjectSourceMode)}>
-                  {PROJECT_EXPORT_SOURCE_OPTIONS.map(option => <option key={option.id} value={option.id}>{option.label[zh ? "zh" : "en"]}</option>)}
-                </select>
-                <ChevronDown size={14} aria-hidden="true"/>
-              </span>
-              <p id={`${exportId}-source-hint`} className="native-export-hint">{activeExportSourceMeta.summary[zh ? "zh" : "en"]}</p>
-            </div>}
-            <div className="native-export-actions">
-              <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => void exportMarkdown("copy", activeExportPreset, activeExportSource)}>
-                <Copy size={14} aria-hidden="true"/>{t("复制 Markdown", "Copy Markdown")}
-              </button>
-              <button type="button" className="native-primary" disabled={Boolean(busy)} onClick={() => void exportMarkdown("download", activeExportPreset, activeExportSource)}>
-                <Download size={14} aria-hidden="true"/>{t("下载 .md", "Download .md")}
-              </button>
-            </div>
-          </div>}
-          {showChangeBanner && <div className="native-change-banner" role="status">
-            <span>{changeLabels.length ? `${t("当前对话有更新", "Chat updated")} · ${changeLabels.join(" · ")}` : t("当前对话有新内容可更新", "New content available in this chat")}</span>
-            <button type="button" className="native-tool native-update-action" onClick={() => void stage()}>{t("预览更新", "Preview")}</button>
-          </div>}
-          {updateFeedback}
-          {!reviewingDraft && !busy && visibleDrafts.length > 0 && <ul className="native-draft-list" aria-label={t("更新草稿", "Update drafts")}>
-            {visibleDrafts.map(draft => {
-              const ready = Boolean(draft.preview || draft.initialDocument);
-              const paused = draft.batchRun;
-              return <li key={draft.id}>
-                <div><strong>{draft.initialDocument ? t("首版文档待保存", "First document ready to save")
-                  : draft.preview ? t(`待核对 · ${draft.preview.changes.length} 条`, `${draft.preview.changes.length} changes to review`)
-                    : paused ? t(`整理进度 · ${paused.completed} / ${paused.batches.length}`, `Analysis · ${paused.completed} / ${paused.batches.length}`)
-                      : t("首版整理已暂停", "First document paused")}</strong>
-                <small title={draft.title}>{draft.title}</small></div>
-                <button className="native-tool native-update-action" type="button" disabled={!ready && draft.conversationId !== conversationId}
-                  title={!ready && draft.conversationId !== conversationId ? t("切回该对话后继续整理", "Return to this chat to resume") : undefined}
-                  onClick={() => ready ? resumeReview(draft) : void stage(false, "retry-analysis")}>
-                  {ready ? t("继续核对", "Continue review") : t("继续整理", "Resume analysis")}
-                </button>
-                {discardCandidate === draft.id ? <>
-                  <button type="button" className="native-tool" onClick={() => setDiscardCandidate(undefined)}>{t("取消", "Cancel")}</button>
-                  <button type="button" className="native-tool" onClick={() => discardDraft(draft)}>{t("确认丢弃", "Discard permanently")}</button>
-                </> : <button type="button" className="native-tool" onClick={() => setDiscardCandidate(draft.id)}>{t("丢弃草稿", "Discard draft")}</button>}
-              </li>;
-            })}
-          </ul>}
-          {logOpen && !firstDraft && <ProjectUpdateLog id="native-project-update-log" entries={[...updateLog, ...project.sidecarGenerationLog ?? []].sort((a, b) => a.at - b.at)} zh={zh}/>}
-          {question && citationFeedback}
-          {question && <form key={question.index} className="native-update-question" aria-label={t("写作前确认", "Before writing")} onSubmit={event => {
-            event.preventDefault();
-            if (answerToConfirm) advanceQuestion({ text: answerToConfirm, optionIndex });
-          }}>
-            <div className="native-question-header"><CircleHelp size={15} aria-hidden="true"/><span>{t("写作前确认", "Before writing")}</span><small>{(questionIndex ?? 0) + 1} / {questions.length}</small></div>
-            <h2 ref={reviewHeading} tabIndex={-1}>{question.item.text}</h2>
-            <details><summary>{t("查看讨论原话", "See original wording")}</summary><blockquote>{question.item.quote}</blockquote>
-              {questionOptions.filter(option => option.messageId !== question.item.messageId || !question.item.quote.includes(option.quote))
-                .map(option => <blockquote key={option.label}>{option.quote}</blockquote>)}
-            </details>
-            {questionOptions.length === 1 && !customAnswer && <p className="native-single-proposal">{questionOptions[0].label}</p>}
-            {questionOptions.length > 1 && <fieldset className="native-question-options" aria-label={t("可选答案", "Answer choices")}>
-              {questionOptions.map((option, index) => <label key={option.label} data-selected={answerChoice === index || undefined}>
-                <input type="radio" name="sidecar-question-answer" checked={answerChoice === index} onChange={() => editReview(review => ({ ...review, answerChoice: index }))}/>
-                <span>{option.label}</span>
-              </label>)}
-            </fieldset>}
-            {customAnswer && <textarea autoFocus value={answerDraft} maxLength={700} rows={2} onChange={event => editReview(review => ({ ...review, answerDraft: event.target.value }))}
-              aria-label={t("你的决定", "Your decision")} placeholder={t("写下你的决定", "Write your decision")}/>}
-            <div className="native-question-actions">
-              <button type="button" className="native-tool native-question-custom" onClick={() => openReview()} disabled={Boolean(draftError)}>{t("稍后继续", "Resume later")}</button>
-              {!customAnswer && <button type="button" className="native-tool" onClick={() => editReview(review => ({ ...review, answerChoice: "custom" }))}>{t("自定义回答", "Custom answer")}</button>}
-              <button type="button" className="native-tool" onClick={() => advanceQuestion()}>{t("暂不决定", "Leave open")}</button>
-              <button type="submit" className="native-primary" disabled={!answerToConfirm}>{questionOptions.length === 1 && !customAnswer ? t("采用此提案", "Use this proposal") : t("确认并继续", "Confirm and continue")}</button>
-            </div>
-          </form>}
-        </section>}
-        {showFirstWiki && firstDraft && <FirstWikiPanel key={firstDraft.id} draft={firstDraft} zh={zh}
-          actionsHost={firstActionsHost} saving={busy === "applying"} stale={firstStale}
-          extraLog={updateLog.filter(entry => entry.stage === "saving")}
-          onSave={applyFirstDocument}
-          onSettings={() => void navigate({ type: "ATLAS_OPEN_AI_SETTINGS" })}/>}
-        {!reviewingDraft && !firstDraft && busy !== "staging" && !reading && !hasChapters && <div className="native-empty-document">
-            <FileText size={18} aria-hidden="true"/>
-            <h2>{t("项目还没有记录", "No project notes yet")}</h2>
-            <div className="native-empty-actions">
-              {conversationId && !importNeeded && !projectDrafts.some(draft => draft.conversationId === conversationId) && <button type="button" className="native-primary" disabled={Boolean(busy)} onClick={() => void stage()}>
-                <FileText size={15} aria-hidden="true"/>{t("生成首版", "Generate first document")}
-              </button>}
-              <button type="button" className={conversationId ? "native-tool" : "native-primary"} disabled={Boolean(busy)} onClick={() => startEdit()}><Plus size={15} aria-hidden="true"/>{t("新建章节", "New chapter")}</button>
-            </div>
-          </div>}
-        {!reviewingDraft && hasChapters && <SidecarProjectWiki project={project} chapterId={reading ? chapterId : undefined} onRead={setChapterId} zh={zh} onOpen={openProject}
-          onEdit={startEdit} onAdd={() => startEdit()} onSource={openNoteSource} showProjectTitle={false} compact/>}
-        {preview && !question && (() => {
-          const regularIndices = preview.changes.map((item, idx) => (!item.operation ? idx : -1)).filter(idx => idx >= 0);
-          const allRegularSelected = regularIndices.length > 0 && regularIndices.every(idx => Boolean(choices[idx]));
-          const decidableIndices = preview.changes.flatMap((item, idx) => {
-            if (item.operation || item.kind === "open_question") return [];
-            const target = item.target ? preview.project.sections.find(section => section.id === item.target) : undefined;
-            if (target && !replacementPoint(target, item)) return [];
-            return [idx];
-          });
-          const allDecided = decidableIndices.length > 0 && decidableIndices.every(idx => choices[idx] === "decide");
-          return <section className="native-review" aria-labelledby="native-review-title">
-          <header className="native-review-header">
-            <div className="native-review-title-wrap">
-              <h2 id="native-review-title" ref={reviewHeading} tabIndex={-1}>{t("本轮更新", "Changes from this chat")}</h2>
-              <small className="native-review-count">{preview.changes.length}</small>
-            </div>
-            {updateLogButton}
-          </header>
-          {updateFeedback}
-          <div className="native-review-scroll">
-            {logOpen && <ProjectUpdateLog id="native-project-update-log" entries={updateLog} zh={zh}/>}
-            {previewChanged && <p className="native-muted" role="status">{t("项目有新版本，草稿已保留。请先查看当前文档。", "The project has a newer version. Your draft is kept. Review the current document first.")}</p>}
-            {citationFeedback}
-            {Boolean(preview.directoryError) && <p className="native-muted" role="status">{outlineUnavailable}</p>}
-            {preview.removed > 0 && <p className="native-muted">{t(`有 ${preview.removed} 条原消息不在当前采集中。已保存的文档和引用仍可查看。`, `${preview.removed} messages are missing from this capture. Saved text and citations are still available.`)}</p>}
-            {pendingEdits > 0 && <div className="native-review-banner" role="status">
-              <span>{t(`${pendingEdits} 项会改动已有正文，确认后才会写入`, `${pendingEdits} edits change existing text`)}</span>
-              {!previewChanged && <button type="button" className="native-tool native-update-action" disabled={Boolean(busy)} onClick={() => editReview(review => {
-                const next = { ...review.choices };
-                preview.changes.forEach((item, index) => {
-                  const target = item.target ? preview.project.sections.find(section => section.id === item.target) : undefined;
-                  if (item.operation && target && replacementPoint(target, item)) next[index] = "approve_edit";
-                });
-                return { ...review, choices: next };
-              })}>{t("全部确认", "Confirm all")}</button>}
-            </div>}
-            {(regularIndices.length > 1 || decidableIndices.length > 0) && <div className="native-review-bulk">
-              <span>{t(`已选 ${selectedCount} / ${preview.changes.length}`, `${selectedCount} of ${preview.changes.length} selected`)}</span>
-              <div className="native-review-bulk-actions">
-                {decidableIndices.length > 0 && <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => editReview(review => {
-                  const next = { ...review.choices };
-                  for (const idx of decidableIndices) next[idx] = allDecided ? "include" : "decide";
-                  return { ...review, choices: next };
-                })}>
-                  {allDecided ? t("取消全定", "Unmark decisions") : t("全部设为决定", "Decide all")}
-                </button>}
-                {regularIndices.length > 1 && <button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => editReview(review => {
-                  const next = { ...review.choices };
-                  for (const idx of regularIndices) {
-                    if (allRegularSelected) delete next[idx];
-                    else if (!next[idx]) next[idx] = "include";
-                  }
-                  return { ...review, choices: next };
-                })}>
-                  {allRegularSelected ? t("取消全选", "Unselect all") : t("全选新增", "Select all")}
-                </button>}
+        ) : null}
+        {noticeBanner}
+        {conversationId ? (() => {
+          const chatLinkedElsewhere = sortedProjects.some(item => item.sourceConversationIds.includes(conversationId) || item.sidecarConversationIds?.includes(conversationId));
+          return !chatLinkedElsewhere ? (
+            <div className="native-dir-chat-card" aria-label={t("当前对话快捷建项", "Start project from current chat")}>
+              <div className="native-dir-chat-head">
+                <span className="native-chat-platform-icon" aria-hidden="true">
+                  <AIPlatformIcon platform={conversationPlatformGroup(platformLabel || conversationId.split(":")[0])} />
+                </span>
+                <div className="native-dir-chat-copy">
+                  <strong title={chatTitle}>{chatTitle}</strong>
+                  <small>{platformLabel ? `${platformLabel} · ` : ""}{t("尚未归属项目", "Not in a project yet")}</small>
+                </div>
               </div>
-            </div>}
-            {[...changeGroups].map(([destinationId, indices]) => {
-              const isNewChapterGroup = destinationId.startsWith(NEW_CHAPTER_DESTINATION_PREFIX);
-              const newChapterTitle = isNewChapterGroup ? destinationId.slice(NEW_CHAPTER_DESTINATION_PREFIX.length).trim() : "";
-              const groupChapter = !isNewChapterGroup ? preview.project.sections.find(section => section.id === destinationId) : undefined;
-              const groupHeading = isNewChapterGroup
-                ? t(`新章节 · ${newChapterTitle || "未命名"}`, `New chapter · ${newChapterTitle || "Untitled"}`)
-                : groupChapter?.wikiDisplayTitle || groupChapter?.title || t("项目记录", "Project notes");
-              return <section className="native-change-group" key={destinationId}>
-                <h3>{groupHeading}<small>{indices.length}</small></h3>
-                <ul className="native-changes">{indices.map(index => {
-                const item = preview.changes[index];
-                const target = preview.project.sections.find(section => section.id === item.target);
-                const destination = destinations[index] ?? item.appendTo ?? "";
-                const prior = target && replacementPoint(target, item);
-                const latestTarget = previewChanged && target ? project.sections.find(section => section.id === target.id) : undefined;
-                const allowDecision = !item.operation && item.kind !== "open_question" && (!target || Boolean(prior));
-                const editLabel = item.operation === "remove" ? t("删除旧段落", "Remove old paragraph")
-                  : item.operation === "merge" ? t("合并到旧段落", "Merge into old paragraph") : t("替换旧段落", "Replace old paragraph");
-                const editShortTag = item.operation === "remove" ? t("删除", "Remove")
-                  : item.operation === "merge" ? t("合并", "Merge") : t("替换", "Replace");
-                const isApprovedEdit = Boolean(item.operation && choices[index] === "approve_edit");
-                const isSelected = Boolean(choices[index]);
-                const kindBadge = item.operation ? (isApprovedEdit ? t(`已确认${editShortTag}`, "Confirmed") : editShortTag)
-                  : prior && choices[index] === "decide" ? t("替换正文", "Replace paragraph")
-                  : answers[index] || choices[index] === "decide" ? t("你的决定", "Your decision")
-                  : target ? t("待核对变更", "Change to review")
-                  : item.kind === "open_question" ? t("待决", "Open")
-                  : item.kind === "proposal" ? t("提案", "Proposal")
-                  : destination ? t("补充", "Add") : null;
-                return <li key={index}
-                  data-requires-confirmation={Boolean(item.operation) || undefined}
-                  data-approved={isApprovedEdit || undefined}
-                  data-unselected={!isSelected && !item.operation || undefined}>
-                  {!item.operation && <input className="native-change-checkbox" type="checkbox" id={`native-change-${index}`} checked={isSelected} disabled={Boolean(busy)} onChange={event => editReview(review => {
-                    const next = { ...review.choices };
-                    if (event.target.checked) next[index] = "include";
-                    else delete next[index];
-                    return { ...review, choices: next };
-                  })}/>}
-                  <div className="native-change-content">
-                    <div className="native-change-heading">
-                      {item.operation ? <strong className="native-change-title">{item.title}</strong> : <label className="native-change-title" htmlFor={`native-change-${index}`}>{item.title}</label>}
-                      {kindBadge && <small className="native-change-kind" data-kind={isApprovedEdit ? "decided" : item.operation ? "edit" : answers[index] || choices[index] === "decide" ? "decided" : item.kind}>
-                        {kindBadge}
-                      </small>}
-                    </div>
-                    {destination && destination === item.appendTo && item.afterHeading && (
-                      <div className="native-change-subsection">↳ {item.afterHeading.replace(/^#+\s/u, "")}</div>
-                    )}
-                    {prior && <div className="native-change-before"><small>{t("原段落", "Before")}</small><div className="native-change-before-prose sidecar-reading-content"><ReaderGuide content={prior.text} zh={zh} complete hideCitationAnnotations/></div></div>}
-                    <div className="native-change-prose sidecar-reading-content"><ReaderGuide content={answers[index]?.text ?? item.text} zh={zh} complete hideCitationAnnotations/></div>
-                    {item.table && item.operation !== "remove" && !answers[index] && <details className="native-change-table"><summary>{t("复用原表", "Reuse source table")}</summary>
-                      <ReaderGuide content={item.table} zh={zh} complete hideCitationAnnotations/>
-                    </details>}
-                    {target && !prior && <details className="native-change-current">
-                      <summary>{previewChanged ? t("草稿依据的版本", "Draft’s base version") : t("当前文档", "Current document")} · {target.title}</summary>
-                      <blockquote>{target.body}</blockquote>
-                    </details>}
-                    {latestTarget && latestTarget.body !== target?.body && <details className="native-change-current">
-                      <summary>{t("当前版本", "Current version")} · {latestTarget.title}</summary><blockquote>{latestTarget.body}</blockquote>
-                    </details>}
-                    <div className="native-change-actions">
-                      <div className="native-change-meta-actions">
-                        {!target && <label className="native-change-destination">
-                          <select id={`native-change-destination-${index}`} title={destination.startsWith(NEW_CHAPTER_DESTINATION_PREFIX)
-                            ? t(`新建章节：${destination.slice(NEW_CHAPTER_DESTINATION_PREFIX.length).trim() || item.title}`, `New chapter: ${destination.slice(NEW_CHAPTER_DESTINATION_PREFIX.length).trim() || item.title}`)
-                            : t(`写入章节：${projectChapters.find(chapter => chapter.id === destination)?.title ?? "项目记录"}`, `Save to: ${projectChapters.find(chapter => chapter.id === destination)?.title ?? "Project notes"}`)}
-                            aria-label={t(`「${item.title}」写入位置`, `Save ${item.title} to`)}
-                            value={destination.startsWith(NEW_CHAPTER_DESTINATION_PREFIX) ? NEW_CHAPTER_DESTINATION_PREFIX : destination} disabled={Boolean(busy)}
-                            onChange={event => {
-                              const raw = event.currentTarget.value;
-                              const next = raw === NEW_CHAPTER_DESTINATION_PREFIX ? `${NEW_CHAPTER_DESTINATION_PREFIX}${item.title}` : raw;
-                              editReview(review => ({ ...review, destinations: { ...review.destinations, [index]: next } }));
-                              requestAnimationFrame(() => document.getElementById(raw === NEW_CHAPTER_DESTINATION_PREFIX ? `native-change-new-chapter-${index}` : `native-change-destination-${index}`)?.focus({ preventScroll: true }));
-                            }}>
-                            <option value="">{t("项目记录", "Project notes")}</option>
-                            {projectChapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.wikiDisplayTitle || chapter.title}</option>)}
-                            <option value={NEW_CHAPTER_DESTINATION_PREFIX}>{t("+ 新建章节…", "+ New chapter…")}</option>
-                          </select>
-                        </label>}
-                        {!target && destination.startsWith(NEW_CHAPTER_DESTINATION_PREFIX) && (
-                          <input id={`native-change-new-chapter-${index}`} className="native-new-chapter-input" type="text" maxLength={80}
-                            disabled={Boolean(busy)}
-                            value={destination.slice(NEW_CHAPTER_DESTINATION_PREFIX.length)}
-                            aria-label={t("新章节名称", "New chapter name")}
-                            placeholder={t("输入新章节名", "Chapter title")}
-                            onChange={event => {
-                              const value = event.currentTarget.value;
-                              editReview(review => ({ ...review, destinations: { ...review.destinations, [index]: `${NEW_CHAPTER_DESTINATION_PREFIX}${value}` } }));
-                            }}/>
-                        )}
-                        <button type="button" className="native-tool native-change-source-btn" onClick={() => openSource({ title: preview.source.title, messageId: item.messageId, messages: preview.version.messages })}>{t("查看原话", "View source")}</button>
-                      </div>
-                      <div className="native-change-primary-actions">
-                        {item.kind === "open_question" && <button type="button" className="native-tool native-answer-pill" disabled={!choices[index] || Boolean(busy)}
-                          onClick={() => editReview(review => {
-                            const answer = review.answers[index];
-                            return { ...review, questionIndices: [index], questionIndex: 0,
-                              answerChoice: answer?.optionIndex ?? (answer && item.options?.length ? "custom" : undefined), answerDraft: answer?.text ?? "" };
-                          })}>
-                          {answers[index] ? t("修改回答", "Edit answer") : t("现在回答", "Answer now")}
-                        </button>}
-                        {allowDecision && <label className="native-decision-pill" data-active={choices[index] === "decide" || undefined} data-disabled={!choices[index] || Boolean(busy) || undefined}>
-                          <input type="checkbox" checked={choices[index] === "decide"} disabled={!choices[index] || Boolean(busy)} onChange={event => editReview(review => ({ ...review, choices: { ...review.choices, [index]: event.target.checked ? "decide" : "include" } }))}/>
-                          <span>{target ? t("替换并确认", "Replace and confirm") : t("设为决定", "Mark as decided")}</span>
-                        </label>}
-                        {item.operation && <label className="native-confirm-edit" data-approved={isApprovedEdit || undefined}>
-                          <input type="checkbox" checked={isApprovedEdit} disabled={!prior || Boolean(busy) || previewChanged}
-                            onChange={event => editReview(review => {
-                              const next = { ...review.choices };
-                              if (event.target.checked) next[index] = "approve_edit";
-                              else delete next[index];
-                              return { ...review, choices: next };
-                            })}/>
-                          <span>{t(`确认${editLabel}`, `Confirm: ${editLabel}`)}</span>
-                        </label>}
-                      </div>
-                    </div>
-                  </div>
-                </li>;
-                })}</ul>
-              </section>;
-            })}
-            {outline.length > 0 && <details className="native-preview-outline">
-              <summary>{t("章节建议", "Suggested chapters")}</summary>
-              <ul>{outline.map(page => <li key={page.notes[0].id}>
-                <strong>{page.title}</strong>
-                <ul>{page.notes.map(note => <li key={note.id}>{note.saved && <small>{t("移入已有条目", "Move saved note")} · </small>}{note.title}</li>)}</ul>
-              </li>)}</ul>
-              <label><input type="checkbox" checked={useOutline} disabled={Boolean(busy)} onChange={event => editReview(review => ({ ...review, useOutline: event.target.checked }))}/>
-                {t("写入时应用章节建议", "Apply suggested chapters when saving")}
-              </label>
-            </details>}
-          </div>
-          <footer className="native-review-footer">
-            {!hasSelection && (preview.unmatchedCitations || pendingEdits > 0) && !previewChanged && (
-              <p className="native-review-disabled-hint">
-                {pendingEdits > 0
-                  ? t("请先勾选要写入的条目或确认上方旧段落修改。", "Select items or confirm an existing-text edit above first.")
-                  : t("请至少勾选一项要写入的更新。", "Select at least one change to apply.")}
-              </p>
-            )}
-            <small aria-live="polite">{t(`已选 ${selectedCount} / ${preview.changes.length}`, `${selectedCount} of ${preview.changes.length} selected`)}</small>
-            <button type="button" className="native-tool" onClick={() => openReview()} disabled={Boolean(busy || draftError)}>{t("稍后继续", "Resume later")}</button>
-            <button type="button" className="native-primary" onClick={apply} disabled={Boolean(busy || previewChanged || updateIssue?.action === "refresh-preview" || draftError || (preview.unmatchedCitations || pendingEdits) && !hasSelection)}>{hasSelection ? t("写入所选", "Apply selected") : t("标记已核对", "Mark reviewed")}</button>
-          </footer>
-        </section>;
-        })()}
-        </div>}
+              <button
+                type="button"
+                className="native-primary native-dir-quick-create"
+                disabled={busy}
+                onClick={quickCreateProjectFromChat}
+              >
+                <Sparkles size={13} aria-hidden="true" />
+                <span>{busy ? t("正在新建…", "Creating…") : t("用此对话新建项目", "New project from this chat")}</span>
+              </button>
+            </div>
+          ) : null;
+        })() : null}
+
+        <div className="native-dir-section-head">
+          <h2>{sortedProjects.length > 0 ? t(`全部项目 · ${sortedProjects.length}`, `All projects · ${sortedProjects.length}`) : t("全部项目", "All projects")}</h2>
+          <button type="button" className="native-tool native-new" disabled={busy} onClick={startProject}>
+            <Plus size={13} aria-hidden="true" />{t("新建项目", "New project")}
+          </button>
+        </div>
+
+        {sortedProjects.length ? <ul className="native-project-list">{sortedProjects.map(item => {
+          const totalSources = new Set([...item.sourceConversationIds, ...item.sidecarConversationIds ?? []]).size;
+          const isChatLinked = Boolean(conversationId && (item.sourceConversationIds.includes(conversationId) || item.sidecarConversationIds?.includes(conversationId)));
+          return <li key={projectIdentity(item)}>
+            <button type="button" onClick={() => selectProject(projectIdentity(item))} aria-label={item.title} title={item.title}>
+              <span className="native-project-list-icon"><FolderGit2 size={16} aria-hidden="true" /></span>
+              <span className="native-project-list-text"><strong>{item.title}</strong><small>
+                {isChatLinked ? <em className="native-list-linked-tag">{t("当前对话", "This chat")}</em> : null}
+                {totalSources > 0 && <span>{t(`${totalSources} 条对话`, `${totalSources} ${totalSources === 1 ? "chat" : "chats"}`)}</span>}
+                <time dateTime={new Date(item.updatedAt).toISOString()}>{projectDate.format(item.updatedAt)}</time>
+              </small></span>
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </li>;
+        })}</ul> : loaded ? <p className="native-project-list-empty">{t("还没有项目。点上方一键新建，或新建项目开始整理。", "No projects yet. Create one above to organize your cross-AI chats.")}</p> : null}
+      </section> : editing ? <Suspense fallback={<p role="status">{t("正在打开编辑器…", "Opening editor…")}</p>}><Editor
+        key={editing.chapter?.id ?? "new"} title={editing.chapter?.title ?? ""} body={editing.chapter ? prepareEditableChapterBody(project, editing.chapter) : ""}
+        compact zh={zh} onCancel={() => setEditing(undefined)} onSave={async (title, body) => {
+          const next = await saveManualWikiChapter(project, editing.chapter, title, body, zh);
+          await refresh(); setChapterId(next.activeSectionId); setEditing(undefined);
+        }} /></Suspense> : documentOpen ? <ProjectDocumentReader project={project} zh={zh}
+          scrollTop={documentPosition?.version === project.id ? documentPosition.top : 0}
+          onBack={() => { setDocumentOpen(false); setDocumentPosition(undefined); }}
+          onSource={(ref, top) => { setDocumentPosition({ version: project.id, top }); setSource({ project, ...ref }); }} /> : readingChapter ?
+          <SidecarProjectWiki project={project} chapterId={chapterId} zh={zh} onRead={setChapterId} onOpen={openProject} compact showProjectTitle={false}
+            onEdit={chapter => setEditing({ chapter })} onSource={(ref, quote) => setSource({ project, ...ref, quote })} /> : <>
+        <ProjectSources
+          project={project}
+          zh={zh}
+          busy={busy}
+          syncRevision={syncRevision}
+          conversationId={conversationId}
+          chatTitle={chatTitle}
+          platformLabel={platformLabel}
+          linked={linked}
+          canRefreshChat={Boolean(linked && canInsert && conversationId)}
+          syncingChat={syncingChat}
+          onRefreshChat={syncOnlyCurrentConversation}
+          onAddCurrentChat={addConversation}
+          onOpen={id => void run(() => navigate({ type: "ATLAS_OPEN_CONVERSATION", conversationId: id }))}
+          onUnlink={unlinkFromList}
+        />
+        <div className="project-desk-tabs" role="tablist" aria-label={t("项目工作区", "Project workspace")} onKeyDown={event => {
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          event.preventDefault();
+          const index = tabs.findIndex(item => item.id === tab);
+          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + tabs.length + (event.key === "ArrowLeft" ? -1 : 1)) % tabs.length;
+          setTab(tabs[next].id); event.currentTarget.querySelectorAll("button")[next]?.focus();
+        }}>{tabs.map(({ id, cn, en, icon: Icon }) => <button key={id} type="button" role="tab" id={`${tabsId}-${id}`} aria-controls={`${tabsId}-panel-${id}`} aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
+          data-drop-target={id === "assets" && notesDrop || undefined} onClick={() => setTab(id)}
+          onDragOver={id === "assets" ? event => {
+            if (busy || !isExternalStickyTextDrag(event.dataTransfer)) return;
+            event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setNotesDrop(true);
+          } : undefined} onDragLeave={id === "assets" ? () => setNotesDrop(false) : undefined}
+          onDrop={id === "assets" ? event => {
+            setNotesDrop(false);
+            if (busy || !isExternalStickyTextDrag(event.dataTransfer)) return;
+            const { text, truncated } = extractDroppedStickyText(event.dataTransfer);
+            if (!text) return;
+            event.preventDefault();
+            void run(async () => {
+              await saveProjectSticky(projectIdentity(project), { id: crypto.randomUUID(), text, updatedAt: Date.now() });
+              setTab("assets");
+              setAssetView("notes");
+              setExternalNoteSignal({ id: Date.now(), message: truncated ? t("已保存前 2000 字为新便利贴", "Saved the first 2,000 characters as a sticky note") : t("已拖入为新便利贴", "Saved dropped text as a sticky note") });
+            });
+          } : undefined}><Icon size={14} aria-hidden="true" /><span>{t(cn, en)}</span>
+          </button>)}</div>
+        <div role="tabpanel" id={`${tabsId}-panel-${tab}`} aria-labelledby={`${tabsId}-${tab}`}>
+          {noticeBanner}
+          {tab === "handoff" ? <>
+            <ProjectContextCards key={projectIdentity(project)} project={project} previous={previous} zh={zh} canInsert={canInsert}
+              conversationId={conversationId} busy={busy || syncingChat} syncRevision={syncRevision}
+              workspaceStatus={workspaceStatus} syncingWorkspace={syncingWorkspace}
+              incomingWorkspaceDoc={incomingWorkspaceDoc} onClearIncomingWorkspaceDoc={() => setIncomingWorkspaceDoc(undefined)}
+              onSyncWorkspace={runWorkspaceSync}
+              onInsert={insertContext} onAttach={attachProgress} onDragDocument={armDragDocument}
+              onNotify={notify}
+              onSave={async (base, draft, agentToken) => {
+                const saved = agentToken ? await applyLocalAgentDraft(base, agentToken, zh) : await saveAgentMarkdown(base, draft, zh);
+                await refresh();
+                notify({ kind: "info", text: t("已保存总结文档。", "Summary document saved.") });
+                return saved;
+              }}
+              onDeleteDocument={async base => {
+                await clearProjectMarkdownDocument(base, zh);
+                await refresh();
+                notify({ kind: "info", text: t("已删除总结文档。", "Summary document removed.") });
+              }}
+              onRead={() => { setDocumentOpen(true); notify(null); void refresh().catch(() => undefined); }}
+              onCopy={text => void run(async () => { await navigator.clipboard.writeText(text); notify({ kind: "info", text: t("已复制 Markdown。", "Markdown copied.") }); })} />
+            {!imported && <SidecarProjectWiki project={project} zh={zh} onRead={setChapterId} onOpen={openProject} compact showProjectTitle={false}
+              onAdd={() => setEditing({})} onEdit={chapter => setEditing({ chapter })} onSource={(ref, quote) => setSource({ project, ...ref, quote })} />}
+          </> : <ProjectDesk key={projectIdentity(project)} projectId={projectIdentity(project)} conversationId={conversationId}
+            canAttach={canInsert} view={assetView} onViewChange={setAssetView} zh={zh} externalNoteSignal={assetView === "notes" ? externalNoteSignal : undefined} />}
+        </div>
       </>}
-      {screen === "project" && loaded && !project && !edit && <p role="status">{t("项目已移除。", "This project was removed.")}</p>}
-      {status && !showUpdateCard && <ProjectNotice zh={zh} text={status} onDismiss={() => setStatus("")}/>}
-      {error && !showUpdateCard && <ProjectNotice zh={zh} text={error} error onDismiss={() => setError("")}/>}
+      {(creating || reading || editing) ? noticeBanner : null}
     </div>
-    {showFirstWiki && <footer ref={setFirstActionsHost} className="first-wiki-actions native-first-actions"/>}
-    {draftError && !sourceView && <p className="native-draft-error" role="alert">{draftError}</p>}
-    {showUndo && project && <footer className="native-document-footer"><button type="button" className="native-tool" disabled={Boolean(busy)} onClick={() => void run("undoing", async signal => {
-        const { undoProjectIncrement } = await import("./project-increment");
-        signal.throwIfAborted();
-        const saved = await undoProjectIncrement(project, zh);
-        if (!signal.aborted) { showSaved(saved); setStatus(t("已撤销上次写入。", "Last update undone.")); }
-      })}><Undo2 size={14} aria-hidden="true"/>{t("撤销上次写入", "Undo last update")}</button></footer>}
-    {sourceView && <SidecarSourceReader source={sourceView} zh={zh} onBack={() => setSourceView(undefined)}/>}
-    {trashCandidate && <SidecarSheet title={t("删除项目", "Delete project")} zh={zh} onClose={() => {
-      if (busy !== "deleting") { setTrashCandidate(undefined); setError(""); }
-    }} footer={<div className="native-trash-actions">
-      <button type="button" disabled={busy === "deleting"} onClick={() => { setTrashCandidate(undefined); setError(""); }}>{t("取消", "Cancel")}</button>
-      <button type="button" className="native-trash-confirm" disabled={busy === "deleting"} onClick={confirmTrash}>{t("移到回收站", "Move to Trash")}</button>
-    </div>}>
-      <p>{t(`「${trashCandidate.title}」可以从工作台回收站恢复。`, `“${trashCandidate.title}” can be restored from Workbench Trash.`)}</p>
-      {error && <p role="alert">{error}</p>}
-    </SidecarSheet>}
   </main>;
 }

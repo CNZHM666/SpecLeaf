@@ -79,7 +79,10 @@ assert.equal(rows.length, 1); assert.equal(rows[0].content, "Updated imported co
 assert.equal((await read("conversations"))[0].messageCount, 1);
 assert.equal(await read("messageSearchDocuments").then(rows => rows.length), 0, "Import worker must not eagerly load a page's search index");
 // Exercise the production async reply boundary with a closed content channel.
-Object.assign(context.chrome.runtime, { getURL: path => `chrome-extension://atlas/${path}`, getManifest: () => manifest });
+Object.assign(context.chrome.runtime, { id: "atlas", getURL: path => `chrome-extension://atlas/${path}`, getManifest: () => manifest });
+for (const type of ["ATLAS_AGENT_CONNECT", "ATLAS_TASK_START_DIRECT", "ATLAS_PAGE_GENERATE", "ATLAS_PAGE_UPDATE", "ATLAS_PAGE_CANCEL"]) {
+  assert.equal(listener({ type }, { url: "chrome-extension://atlas/sidecar.html" }, () => assert.fail(`Retired route ${type} should not reply`)), false);
+}
 Object.assign(context.chrome.tabs, {
   get: async () => ({ id: 42, active: true, url: `https://chatgpt.com/c/${conversationId}` }),
   sendMessage: async (_tabId, message) => {
@@ -135,6 +138,14 @@ async function optionalCommand(message, sender = {}) {
     new Promise((_, reject) => { timer=setTimeout(()=>reject(new Error(`Worker message ${message.type} did not reply`)),5000); }),
   ]); } finally { clearTimeout(timer); }
 }
+const pageId = "worker-legacy-page", pageProject = "worker-page-project";
+const pageWrite = db.transaction("projectPages", "readwrite");
+pageWrite.objectStore("projectPages").put({ id: pageId, projectId: pageProject, title: "Offline page" });
+await new Promise((resolveWrite, reject) => { pageWrite.oncomplete = resolveWrite; pageWrite.onabort = () => reject(pageWrite.error); });
+const deletePage = { type: "ATLAS_PAGE_DELETE", pageId, projectId: pageProject };
+assert.equal((await optionalCommand(deletePage, { id: "atlas", url: "https://example.com/" })).ok, false);
+assert.equal((await optionalCommand(deletePage, { id: "atlas", url: "chrome-extension://atlas/atlas.html" })).ok, true);
+assert.ok(!(await read("projectPages")).some(page => page.id === pageId));
 async function waitForReaderCount(count) {
   for (let attempt = 0; attempt < 100 && registeredReaders.size !== count; attempt++) {
     await new Promise(resolve => setTimeout(resolve, 10));
@@ -156,29 +167,6 @@ hasClaudePermission = false;
 onWebPermissionRemoved();
 await waitForReaderCount(0);
 assert.equal((await optionalCommand({type:"ATLAS_CAPTURE_BATCH",capture:optionalCapture},optionalSender)).ok,false);
-
-const analysisEntry = (await readdir(resolve(root, "assets"))).find(name => /^project-analysis-worker-.+\.js$/u.test(name));
-assert.ok(analysisEntry, "The production project analysis worker must exist");
-const analysis = await moduleAt(resolve(root, "assets", analysisEntry));
-await analysis.link(linker); await analysis.evaluate();
-const runId = "worker-project-run", otherRunId = "worker-other-run";
-const records = db.transaction(["organizationRuns", "aiUsageEvents", "focusSessions"], "readwrite");
-records.objectStore("organizationRuns").put({ id: runId, title: "Project", targetType: "conversation", targetIds: [conversationId], startedAt: 1, updatedAt: 1, status: "completed", stage: "proposal_ready", progress: 100, events: [] });
-records.objectStore("aiUsageEvents").put({ id: otherRunId, runId: otherRunId, createdAt: 2, taskType: "other", providerId: "test", modelId: "test", conversationIds: [], inputTokens: 0, outputTokens: 0, tokenSource: "provider", status: "completed", attempt: 1 });
-records.objectStore("focusSessions").put({ id: "worker-project", runId, title: "Project", goal: "Project", mode: "work", locale: "en", sourceConversationIds: [conversationId], createdAt: 1, updatedAt: 1,
-  activeSectionId: "one", completedSectionIds: [], notes: "", evidence: [], sections: [{ id: "one", title: "Workflow", kind: "finding", body: "A named character reference &copy; in a saved chapter.", evidenceIds: [] }] });
-await new Promise((resolveWrite, reject) => { records.oncomplete = resolveWrite; records.onabort = () => reject(records.error); });
-let analysisTimer;
-try {
-  const result = await new Promise((resolveAnalysis, reject) => {
-    context.postMessage = resolveAnalysis;
-    analysisTimer = setTimeout(() => reject(new Error("Project analysis worker did not reply")), 5000);
-    context.onmessage({ data: { runId, sourceConversationIds: [conversationId] } });
-  });
-  assert.equal(result.error, undefined);
-  assert.ok(result.csv?.includes(`"${runId}"`));
-  assert.ok(!result.csv.includes(otherRunId));
-} finally { clearTimeout(analysisTimer); }
 
 // Exercise real background message dispatch and reassembly with Chrome's worker import restriction.
 const projectId = "worker-file-project";
@@ -225,4 +213,4 @@ try {
   assert.ok(Buffer.concat(received.map(chunk => Buffer.from(chunk.data, "base64"))).equals(bytes));
 } finally { blockDynamicImports = false; }
 db.close();
-console.info("ATLAS_WORKER_IMPORT_OK: production capture, optional reader, JSON import, scoped analysis CSV and project file transfer passed without a DOM or user data.");
+console.info("ATLAS_WORKER_IMPORT_OK: production capture, optional reader, JSON import and project file transfer passed without a DOM or user data.");

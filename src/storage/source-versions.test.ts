@@ -22,9 +22,9 @@ it("retains distinct widget revisions and restores their payloads through a loca
   expect((await (await getDatabase()).get("sourceVersions", previous["source-version"]))?.messages[0].uiParts).toEqual(first.uiParts);
 });
 it("keeps original versions immutable and deduplicates repeated imports without changing export revision", async () => {
-  await saveConversationCapture(capture("原方案 A"), { warmIndex: false });
-  await saveConversationCapture(capture("新方案 B"), { warmIndex: false });
-  await saveConversationCapture(capture("新方案 B"), { warmIndex: false });
+  await saveConversationCapture(capture("原方案 A"));
+  await saveConversationCapture(capture("新方案 B"));
+  await saveConversationCapture(capture("新方案 B"));
   const db = await getDatabase(), versions = await db.getAllFromIndex("sourceVersions", "by-conversation", "source-version");
   expect(versions).toHaveLength(2);
   expect((await db.get("conversations", "source-version"))?.sourceRevision).toBe("export-revision");
@@ -53,9 +53,9 @@ it("distinguishes two citations of the same message across versions", async () =
   expect(await readSessionSource(combined, "source-version", "m", "missing-historical-version")).toEqual([]);
 });
 it("includes retained originals in backup and restores them without stale reading caches", async () => {
-  await saveConversationCapture(capture("原方案 A"), { warmIndex: false });
+  await saveConversationCapture(capture("原方案 A"));
   const backup = await createAtlasBackup();
-  await saveConversationCapture(capture("新方案 B"), { warmIndex: false });
+  await saveConversationCapture(capture("新方案 B"));
   await getMessagesForConversation("source-version");
   await restoreAtlasBackup(backup);
   expect((await getMessagesForConversation("source-version"))[0].content).toBe("原方案 A");

@@ -1,4 +1,4 @@
-ChatAtlas runtime dependency and bundled asset license texts
+SpecLeaf runtime dependency and bundled asset license texts
 Generated from package-lock.json, installed packages and selected local assets.
 
 ===== @lobehub/icons-static-svg@1.97.0 (selected local SVG assets) =====

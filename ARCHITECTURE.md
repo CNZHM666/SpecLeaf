@@ -1,6 +1,8 @@
-# ChatAtlas 架构
+# SpecLeaf 架构
 
 **简体中文** · [English](docs/en/ARCHITECTURE.md)
+
+当前版本使用对话库、Agent Markdown 回导和项目阅读。旧生成、抽取、向量检索和自动整理管线已移除。下方的生成流程记录适用于阅读旧项目和了解其保存格式。当前用法见 [对话整理与 Markdown 回导](AI_WORKFLOWS.md)。
 
 对话文件导入支持 ChatGPT、Claude、Gemini（Google Takeout JSON）和 DeepSeek 的官方导出，以及其他 AI 的 Markdown／JSON 对话记录。Claude、Gemini、DeepSeek、豆包、Kimi、通义千问（含 Qwen 国际站）提供网页适配试用：浏览器授予网站权限后默认自动运行；支持原生侧栏、本地查找、项目关联、已加载消息同步、原文定位和输入框填入。网页历史导入读取已加载标题并逐条保存已加载正文；仅保存当前已加载的消息，不保证完整历史。ChatGPT 保留专用历史列表与正文同步。新增适配尚未经登录网站逐一验收；BYOK 模型服务商与对话来源平台相互独立。
 
@@ -8,7 +10,7 @@
 
 Manifest V3 Chrome 扩展有两个入口：`atlas.html` 为工作台，`sidecar.html` 为原生侧栏及兼容嵌入界面。`src/background/` 管理扩展动作、权限、同步与经过验证的页面操作；`src/content/` 适配支持的 AI 网页。固定站点权限覆盖 ChatGPT 与六类网页来源；自定义 API 地址仍按需申请可选权限。
 
-`src/storage/` 通过 IndexedDB 保存对话、来源版本、项目、笔记、收藏、用量与可复用 AI 结果。既有数据库名、存储键、`atlas-*` 标识、协议和备份格式保持兼容；产品显示名称是 ChatAtlas。改名不迁移用户数据或清空模型缓存。
+`src/storage/` 通过 IndexedDB 保存对话、来源版本、项目、笔记、收藏、用量与可复用 AI 结果。既有数据库名、存储键、`atlas-*` 标识、协议和备份格式保持兼容；产品显示名称是 SpecLeaf。改名不迁移用户数据或清空模型缓存。
 
 ## 原文到知识
 

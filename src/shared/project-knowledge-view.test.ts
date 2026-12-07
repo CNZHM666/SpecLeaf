@@ -1,13 +1,10 @@
-import {expect,it,vi} from "vitest";
-import {projectSession} from "../test/project-fixture";
-import {prepareManualWikiReview} from "../ai/wiki-manual-review";
-import {knowledgeFactText,projectKnowledgeIntroduction,projectKnowledgeSection,projectKnowledgeView,relatedProjectFacts,type ProjectKnowledgeFact} from "./project-knowledge-view";
-import {projectSnapshot} from "./project-snapshot";
-import {projectOverviewText} from "./project-overview";
-import {sourceMessageSignature} from "./source-signature";
-import {validateWikiClaims,type WikiClaim} from "./wiki-claims";
-import type {ConversationMessage} from "./types";
-import {knowledgeBodyPresentation} from "./wiki-knowledge-prose";
+import { expect,it } from "vitest";
+import { projectSession } from "../test/project-fixture";
+import { knowledgeFactText,projectKnowledgeIntroduction,projectKnowledgeSection,relatedProjectFacts,type ProjectKnowledgeFact } from "./project-knowledge-view";
+import { sourceMessageSignature } from "./source-signature";
+import { type WikiClaim } from "./wiki-claims";
+import type { ConversationMessage } from "./types";
+import { knowledgeBodyPresentation } from "./wiki-knowledge-prose";
 
 function fixture(){
  const session=projectSession();session.projectState=undefined;
@@ -32,29 +29,6 @@ it("keeps unresolved versioned alternatives in rewrite navigation without assert
  expect(context.facts.every(fact=>fact.status==="uncertain"&&fact.adoption!=="accepted"&&fact.implementation!=="reported")).toBe(true);
  expect(context.coverage).toEqual({included:2,omitted:0});expect(session).toEqual(before);
 });
-it("projects one current stage and the same introduction into saved Brief, overview and context, without model calls",()=>{
- const {session,originals}=fixture();session.brief={summary:"来自第一个写作批次的独立摘要",confirmed:[],turningPoints:[],openQuestions:["旧的悬空问题？"]};
- const network=vi.spyOn(globalThis,"fetch");try{
- const next=prepareManualWikiReview(session,originals),view=projectKnowledgeView(next);
- expect(view.stages.map(fact=>fact.claim.text)).toEqual(["当前项目进入M3阶段。"]);expect(view.facts.find(fact=>fact.sectionId==="s1")?.historical).toBe(true);
- expect(next.brief!.summary).toBe(projectKnowledgeIntroduction(next));expect(projectOverviewText(next)).toBe(next.brief!.summary);expect(next.brief!.summary).not.toContain("独立摘要");expect(next.brief!.openQuestions).toEqual(["旧的悬空问题？"]);
- expect(projectKnowledgeSection(next.sections[1],next).body).toContain("此前的阶段记录");expect(projectSnapshot(next).filter(block=>block.role==="status")[0].text).toContain("M3");expect(network).not.toHaveBeenCalled();expect(session.brief.summary).toContain("独立摘要");
- }finally{network.mockRestore();}
-});
-it("does not replace stages in another version, from an AI plan or with unknown conversation order",()=>{
- const {session,originals}=fixture();session.sections[2].claims![0].scope="V0.2";let next=prepareManualWikiReview(session,originals);
- expect(projectKnowledgeView(next).stages).toHaveLength(2);expect(projectSnapshot(next).filter(block=>block.role==="status").map(block=>block.text).join(" ")).toMatch(/V0.1.*V0.2/u);expect(projectKnowledgeView(next).conflicts).toHaveLength(0);
- session.sections[2].claims![0].scope="V0.1";originals[2].conversationId="other";session.evidence[2].conversationId="other";session.sourceConversationIds.push("other");session.sourceRoles!.other={m2:"user"};session.sourceSignatures!.other={m2:sourceMessageSignature(originals[2].content)};
- next=prepareManualWikiReview(session,originals);expect(projectKnowledgeView(next).stages).toHaveLength(2);
-});
-it("recognizes a report beyond the 240-character excerpt, invalidates changed sources and never accepts model-owned receipts",()=>{
- const {session,originals}=fixture(),text="已完成本地检索。";originals[1].content="已有背景。".repeat(100)+"我已经完成本地检索。";
- session.evidence[1].excerpt=originals[1].content.slice(0,240);session.evidence[1].sourceSignature=sourceMessageSignature(originals[1].content);session.sourceSignatures!.source.m1=session.evidence[1].sourceSignature;
- session.sections[1].body=text;session.sections[1].claims=[{text,quote:"我已经完成本地检索。",evidenceIds:["e1"],overviewRole:"progress",workStatus:"reported"}];
- const next=prepareManualWikiReview(session,originals);expect(projectKnowledgeSection(next.sections[1],next).body).toBe("用户报告："+text);
- next.sourceSignatures!.source.m1="changed";next.evidence[1].sourceSignature="changed";expect(projectKnowledgeSection(next.sections[1],next).body).toContain("（未核实）");
- const parsed=validateWikiClaims([{...next.sections[1].claims![0],sourceReading:{status:"reported",reported:true}}],["e1"])![0];expect(parsed.sourceReading).toBeUndefined();
-});
 it("qualifies unsupported completion, removes subjective maturity scores, and preserves actual code, quotes and metrics",()=>{
  const body="系统建立了E2E BenchKit测试套件。\n\n最终评估UI成熟度达9/10分，建议锁定主框架。\n\n回归测试结果为9/10。\n\n```ts\nconst completed = true;\n```\n\n> 用户原文：我已经完成测试。";
  const result=knowledgeBodyPresentation(body);expect(result).toContain("（未核实）");expect(result).not.toContain("成熟度达9/10");expect(result).toContain("建议锁定主框架");expect(result).toContain("测试结果为9/10");expect(result).toContain("const completed = true;");expect(result).toContain("> 用户原文：我已经完成测试。");expect(knowledgeBodyPresentation(result)).toBe(result);
@@ -64,15 +38,6 @@ it("does not let a clipped supported clause or a future instruction certify adja
  const claim:WikiClaim={text:"目录存在",quote:"目录存在",evidenceIds:["e1"]};
  const result=knowledgeBodyPresentation("目录存在，系统已经完成全部测试，必须继续开发。",[claim],true,()=>({reported:true}));
  expect(result).toContain("（未核实）");
-});
-
-it("does not use import timestamps to order unrelated conversations",()=>{
- const {session,originals}=fixture();
- originals[1].createdAt=1700000000000;originals[2].createdAt=1800000000000;originals[2].conversationId="other";
- session.evidence[2].conversationId="other";session.sourceConversationIds.push("other");session.sourceRoles!.other={m2:"user"};session.sourceSignatures!.other={m2:sourceMessageSignature(originals[2].content)};
- const next=prepareManualWikiReview(session,originals);expect(projectKnowledgeView(next).stages).toHaveLength(2);
- originals[1].sourceCreatedAt=1700000000000;originals[2].sourceCreatedAt=1800000000000;
- expect(projectKnowledgeView(prepareManualWikiReview(session,originals)).stages.map(fact=>fact.claim.text)).toEqual(["当前项目进入M3阶段。"]);
 });
 
 it("keeps attributed UI advice in the Wiki while projecting a concise qualified purpose, preserving personal overviews",()=>{

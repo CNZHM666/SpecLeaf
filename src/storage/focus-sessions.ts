@@ -2,7 +2,6 @@ import { isDeletedProject, listDeletedProjects } from "./project-deletion";
 import type { FocusSession } from "../shared/focus-session";
 import { projectQueryThreadId } from "./project-query-threads";
 import { getDatabase } from "./db";
-import {focusTaskResult} from "../shared/focus-task-result";
 import { renamedCanvas } from "./canvases";
 import { compactWikiSourceBlocks } from "../shared/wiki-knowledge";
 import { sameProject } from "../shared/project-continuation";
@@ -58,7 +57,7 @@ export async function setFocusSessionDeleted(id: string, deleted: boolean): Prom
 export async function saveFocusSession(session: FocusSession, expectedEditSignature?: string): Promise<FocusSession> {
   if (session.wikiKnowledge) session = { ...session, wikiKnowledge: compactWikiSourceBlocks(session.wikiKnowledge) };
   const db = await getDatabase();
-  const tx=db.transaction(["focusSessions","focusGenerationTasks","messages","canvases"],"readwrite");
+  const tx=db.transaction(["focusSessions","messages","canvases"],"readwrite");
   const sessions = tx.objectStore("focusSessions");
   const previous = await sessions.get(session.id);
   const canvas = session.canvasId ? await tx.objectStore("canvases").get(session.canvasId) : undefined;
@@ -97,18 +96,11 @@ export async function saveFocusSession(session: FocusSession, expectedEditSignat
       sidecarConversationIds: previous.sidecarConversationIds?.filter(id=>!session.sourceConversationIds.includes(id)) };
   }
   await sessions.put(session);
-  let tasksChanged=false;
-  for(const task of await tx.objectStore("focusGenerationTasks").getAll())if(focusTaskResult(task,[session])&&(task.status!=="preview"||task.sessionId!==session.id)){
-    await tx.objectStore("focusGenerationTasks").put({...task,status:"preview",sessionId:session.id,errorCode:undefined,updatedAt:Date.now()});
-    tasksChanged=true;
-  }
   await tx.done;
   if (session.mode === "work" && session.status !== "preview" && !session.ledgerTest
     && (!previous || previous.status === "preview" || focusEditSignature(previous) !== focusEditSignature(session))) {
     notifyProjectChange({type:"ATLAS_PROJECT_VERSION_SAVED"});
   }
-  if(tasksChanged&&typeof window!=="undefined")window.dispatchEvent(new Event("atlas-focus-tasks-changed"));
-  if (session.status !== "preview" && JSON.stringify([previous?.sourceSignatures, previous?.scope]) !== JSON.stringify([session.sourceSignatures, session.scope])) void import("../search/semantic-index").then(module => module.refreshProjectVectors(session)).catch(() => undefined);
   return session;
 }
 
@@ -136,10 +128,15 @@ export async function renameFocusProject(session: FocusSession, name: string): P
 }
 
 /** Attach the result and its explicitly confirmed sources together. */
-export async function attachFocusSession(session: FocusSession, target: { canvasId: string } | { name: string }): Promise<FocusSession> {
+export async function attachFocusSession(session: FocusSession, target: { canvasId: string } | { name: string; sourceIds?: string[] }): Promise<FocusSession> {
   if (session.status === "preview") throw new Error("请先保存并查看预览 / Save and view the preview first.");
   const db = await getDatabase();
-  const tx = db.transaction(["canvases", "focusSessions", "canvasMemberships", "sourceRelations", "knowledgeCards", "cards", "projectQueryThreads"], "readwrite");
+  const tx = db.transaction(["canvases", "focusSessions", "canvasMemberships", "sourceRelations", "knowledgeCards", "cards", "projectQueryThreads", "conversations"], "readwrite");
+  const sourceIds = "name" in target ? [...new Set(target.sourceIds ?? [])] : [];
+  const sourceMatches = await Promise.all(sourceIds.map(id => tx.objectStore("conversations").getKey(id)));
+  if (sourceMatches.some(id => id === undefined)) {
+    void tx.done.catch(() => undefined); tx.abort(); throw new Error("A selected conversation is no longer available.");
+  }
   const now = Date.now();
   const canvas = "canvasId" in target ? await tx.objectStore("canvases").get(target.canvasId) : {
     id: crypto.randomUUID(), name: target.name.trim(), title: target.name.trim(), type: "topic" as const,
@@ -159,13 +156,13 @@ export async function attachFocusSession(session: FocusSession, target: { canvas
     }
     for (const card of await tx.objectStore("cards").getAll()) if (card.canvasId === canvas.id) for (const id of card.conversationIds) existingSources.add(id);
   }
-  await tx.objectStore("canvases").put({ ...canvas, sourceConversationIds: [...new Set([...existingSources, ...session.sourceConversationIds])], updatedAt: now });
+  await tx.objectStore("canvases").put({ ...canvas, sourceConversationIds: [...new Set([...existingSources, ...session.sourceConversationIds, ...sourceIds])], updatedAt: now });
   const previousSession = await tx.objectStore("focusSessions").get(session.id);
   if (previousSession?.deletedAt || previousSession && focusEditSignature(previousSession) !== focusEditSignature(session)) {
     void tx.done.catch(() => undefined); tx.abort(); throw new Error("The saved project changed before it could be attached.");
   }
   const current = previousSession ?? session;
-  const saved = { ...current, ...(current.wikiKnowledge ? { wikiKnowledge: compactWikiSourceBlocks(current.wikiKnowledge) } : {}),
+  const saved = { ...current, ...(sourceIds.length ? { sidecarConversationIds: sourceIds } : {}), ...(current.wikiKnowledge ? { wikiKnowledge: compactWikiSourceBlocks(current.wikiKnowledge) } : {}),
     canvasId: canvas.id, status: session.status, updatedAt: now };
   const previousThreadId = projectQueryThreadId(session), nextThreadId = projectQueryThreadId(saved);
   if (previousThreadId !== nextThreadId) {
@@ -179,19 +176,18 @@ export async function attachFocusSession(session: FocusSession, target: { canvas
   await tx.objectStore("focusSessions").put(saved);
   await tx.done;
   notifyProjectChange({type:"ATLAS_PROJECT_VERSION_SAVED"});
-  void import("../search/semantic-index").then(module => module.refreshProjectVectors(saved)).catch(() => undefined);
   return saved;
 }
 
-export function createLivingProject(name: string, goal: string, locale: NonNullable<FocusSession["locale"]>, sidecarWritingMode?: FocusSession["sidecarWritingMode"]) {
+export function createLivingProject(name: string, goal: string, locale: NonNullable<FocusSession["locale"]>, sourceIds?: string[]) {
   const id = crypto.randomUUID(), now = Date.now();
   const title = name.trim();
   return attachFocusSession({
-    id, rootSessionId: id, title, goal: goal.trim(), locale, livingProject: true, sidecarWritingMode,
+    id, rootSessionId: id, title, goal: goal.trim(), locale, livingProject: true,
     mode: "work", strategy: "work", status: "ready", sourceConversationIds: [],
     evidence: [], sections: [], activeSectionId: "", completedSectionIds: [], notes: "",
     createdAt: now, updatedAt: now,
-  }, { name: title });
+  }, { name: title, sourceIds });
 }
 
 export { focusMarkdown } from "../shared/focus-markdown";

@@ -1,6 +1,8 @@
-# ChatAtlas architecture
+# SpecLeaf architecture
 
 [简体中文](../../ARCHITECTURE.md) · **English**
+
+The current release uses the conversation library, agent Markdown import, and project reading. The former generation, extraction, vector search, and automatic organization pipelines have been removed. The earlier generation flow below describes how older project records were created. See the [current Markdown workflow](AI_WORKFLOWS.md).
 
 
 File import accepts official exports from ChatGPT, Claude, Gemini (Google Takeout JSON) and DeepSeek, plus Markdown/JSON transcripts from other AIs. Beta website adapters for Claude, Gemini, DeepSeek, Doubao, Kimi and Qianwen (including Qwen international) run automatically after browser website permission. They support the native sidebar, local search, project association, loaded-message sync, source location and composer insertion. Website history import reads loaded titles and saves loaded bodies one at a time; it saves currently loaded messages, not guaranteed full history. ChatGPT retains its dedicated history inventory and body sync. The new adapters still need signed-in live-site acceptance; BYOK model providers are independent of conversation-source support.
@@ -9,7 +11,7 @@ File import accepts official exports from ChatGPT, Claude, Gemini (Google Takeou
 
 The Manifest V3 Chrome extension has two HTML entry points: `atlas.html` (workbench) and `sidecar.html` (native sidebar and compatible embedded surface). `src/background/` manages extension actions, permissions, sync and validated host operations. `src/content/` adapts supported AI websites. Fixed host permissions cover ChatGPT and the six website adapters; custom API endpoints still use optional permissions.
 
-`src/storage/` uses IndexedDB for conversations, source versions, projects, notes, favorites, usage and reusable AI results. Existing database names, store keys, `atlas-*` identifiers, message protocols and backup schemas retain their previous identities for compatibility. ChatAtlas is the user-facing product name. Renaming the UI does not migrate user data or invalidate existing model caches.
+`src/storage/` uses IndexedDB for conversations, source versions, projects, notes, favorites, usage and reusable AI results. Existing database names, store keys, `atlas-*` identifiers, message protocols and backup schemas retain their previous identities for compatibility. SpecLeaf is the user-facing product name. Renaming the UI does not migrate user data or invalidate existing model caches.
 
 ## Source to knowledge
 

@@ -1,4 +1,4 @@
-# ChatAtlas documentation
+# SpecLeaf documentation
 
 [简体中文](../README.md) · **English**
 

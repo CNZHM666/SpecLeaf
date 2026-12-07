@@ -2,7 +2,20 @@ import {cleanup,render} from "@testing-library/react";
 import {afterEach,expect,it} from "vitest";
 import {SourceMessageContent} from "./SourceMessageContent";
 import {evidenceSourceRanges} from "../evidence-highlight";
+import type { ConversationMessage } from "../../shared/types";
 afterEach(cleanup);
+it.each([
+ ["user", "###### **你说** 我打算去搞国外测试了", "我打算去搞国外测试了"],
+ ["assistant", "###### Gemini 说", "可以先准备一份测试计划。"],
+] as const)("hides legacy Gemini %s labels while retaining the original citation coordinates", (role, heading, quote) => {
+ const content = `${heading}\n\n${quote}`;
+ const message: ConversationMessage = { id: "msg", conversationId: "gemini:old", role, content, contentHash: "", preview: "", messageIndex: 0, createdAt: 1, updatedAt: 1 };
+ const { container } = render(<SourceMessageContent message={message} zh locatable/>);
+ expect(container.textContent).toBe(quote);
+ const start = content.lastIndexOf(quote);
+ const ranges = evidenceSourceRanges(container, content, [{ start, end: start + quote.length, kind: "quote" }]);
+ expect(ranges.map(item => item.range.toString())).toEqual([quote]);
+});
 it.each(["**加粗文字**","`inline_code`","- 列表文字","[链接文字](https://example.com)"])("maps Markdown source offsets safely: %s",content=>{
  const {container}=render(<SourceMessageContent content={content} zh/>);
  const ranges=evidenceSourceRanges(container,content,[{start:0,end:content.length,kind:"quote"}]);

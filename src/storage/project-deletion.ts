@@ -40,7 +40,7 @@ export async function restoreProject(id: string): Promise<void> {
  * used by surviving projects remain; all removals commit together. */
 export async function emptyProjectTrash(): Promise<void> {
   const db = await getDatabase();
-  const tx = db.transaction(["canvases", "focusSessions", "canvasMemberships", "knowledgeCards", "knowledgeRelations", "sourceRelations", "cards", "edges", "viewports", "readingProgress", "reviewMarks", "projectQueryThreads", "projectHistoryTasks", "focusGenerationTasks", "homeResults", "projectDesks", "projectFiles", "sidecarUpdateDrafts"], "readwrite");
+  const tx = db.transaction(["canvases", "focusSessions", "canvasMemberships", "knowledgeCards", "knowledgeRelations", "sourceRelations", "cards", "edges", "viewports", "readingProgress", "reviewMarks", "projectQueryThreads", "projectHistoryTasks", "focusGenerationTasks", "homeResults", "projectDesks", "projectFiles", "sidecarUpdateDrafts", "agentUpdates", "agentTasks", "agentTaskRepositories"], "readwrite");
   const projects = (await tx.objectStore("canvases").getAll()).filter(item => item.id !== OVERVIEW_CANVAS_ID && item.type !== "overview" && isDeletedProject(item));
   const projectIds = new Set(projects.map(item => item.id));
   const sessions = await tx.objectStore("focusSessions").getAll();
@@ -63,6 +63,10 @@ export async function emptyProjectTrash(): Promise<void> {
     for (const kind of ["history", "evolution"]) await tx.objectStore("projectHistoryTasks").delete(`${kind}:${id}`);
   }
   for (const id of new Set([...projectIds, ...[...removedRoots].filter(id => !keptRoots.has(id))])) {
+    await tx.objectStore("agentUpdates").delete(id);
+    await tx.objectStore("agentTaskRepositories").delete(id);
+    const tasks = tx.objectStore("agentTasks");
+    for (const key of await tasks.index("by-project").getAllKeys(id)) await tasks.delete(key);
     const drafts = tx.objectStore("sidecarUpdateDrafts");
     for (const key of await drafts.index("by-project").getAllKeys(id)) await drafts.delete(key);
   }
@@ -86,7 +90,7 @@ export async function emptyProjectTrash(): Promise<void> {
     if (thread.id.startsWith("project:") && projectIds.has(thread.id.slice(8)) || thread.id.startsWith("result:") && removedRoots.has(thread.id.slice(7)) && !keptRoots.has(thread.id.slice(7))) await tx.objectStore("projectQueryThreads").delete(thread.id);
   }
   for (const task of await tx.objectStore("focusGenerationTasks").getAll()) if (task.sessionId && sessionIds.has(task.sessionId) || task.scopeCanvasId && projectIds.has(task.scopeCanvasId)) await tx.objectStore("focusGenerationTasks").delete(task.id);
-  for (const record of await tx.objectStore("homeResults").getAll()) if ("answer" in record && (sessionIds.has(record.answer.id) || record.answer.canvasId && projectIds.has(record.answer.canvasId))) await tx.objectStore("homeResults").delete(record.id);
+  for (const record of await tx.objectStore("homeResults").getAll()) if (record.answer && (sessionIds.has(record.answer.id) || record.answer.canvasId && projectIds.has(record.answer.canvasId))) await tx.objectStore("homeResults").delete(record.id);
   await tx.done;
   if (projectIds.size || sessionIds.size) notifyProjectChange({type:"ATLAS_PROJECT_VERSION_SAVED"});
   if (typeof window !== "undefined") window.dispatchEvent(new Event("atlas-focus-tasks-changed"));

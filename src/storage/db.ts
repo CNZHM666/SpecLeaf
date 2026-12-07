@@ -2,26 +2,33 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { AISettings, AIUsageEvent, AnalysisDiagnostics, AtlasCanvas, CanvasCard, CanvasEdge, CanvasMembership, CanvasViewport, Conversation, ConversationGraph, ConversationMessage, ConversationSemanticProfile, ImportDiagnostics, ImportItemStatus, ImportJob, KnowledgeCard, KnowledgeProposal, KnowledgeRelation, MessageAnchor, OrganizationPlan, OrganizationRun, QuestionSnapshot, SemanticDecisionCache, SourceRelation } from "../shared/types";
 
 export interface AtlasDB extends DBSchema {
+  agentTasks: { key: string; value: import("../shared/agent-task").AgentTask; indexes: { "by-project": string } };
+  agentTaskRepositories: { key: string; value: { projectId: string; repository: string } };
+  agentUpdates: { key: string; value: import("../shared/agent-update").AgentUpdate };
+  projectPages: { key: string; value: import("../shared/project-pages").ProjectPage; indexes: { "by-project": string } };
+  projectPageRuns: { key: string; value: import("../shared/project-pages").ProjectPageRun };
+  localWorkspaces: { key: string; value: import("../shared/local-workspace").WorkspaceRootRecord | import("../shared/local-workspace").WorkspaceRootUnlinkedRecord | import("../shared/local-workspace").WorkspaceProjectRecord };
+  agentMarkdownHandoffs: { key: string; value: import("./agent-markdown").AgentMarkdownHandoff };
   projectFiles: { key: string; value: import("./project-desk").ProjectFile; indexes: { "by-project": string } };
   projectDesks: { key: string; value: import("./project-desk").ProjectDesk };
-  sidecarUpdateDrafts: { key: string; value: import("./sidecar-update-drafts").SidecarUpdateDraft; indexes: { "by-project": string; "by-revision": [string, string] } };
+  sidecarUpdateDrafts: { key: string; value: { id: string; projectId: string; [field: string]: unknown }; indexes: { "by-project": string; "by-revision": [string, string] } };
   imageAssets: { key: string; value: import("../shared/conversation-images").ConversationImageAsset };
   discussionHighlights: { key: string; value: import("./discussion-highlights").DiscussionHighlightEdit; indexes: { "by-conversation": string } };
-  homeResults: { key: string; value: import("./home-results").HomeResult; indexes: { "by-created": number } };
+  homeResults: { key: string; value: { id: string; answer?: import("../shared/focus-session").FocusSession; [field: string]: unknown }; indexes: { "by-created": number } };
   messageSearchDocuments: { key: string; value: import("../search/message-search-store").MessageSearchDocument; indexes: { generation: string } };
   messageSearchManifests: { key: string; value: import("../search/message-search-store").MessageSearchManifest; indexes: { generation: string; conversation: [string, string] } };
   messageSearchState: { key: string; value: import("../search/message-search-store").MessageSearchState };
   contextFavorites: { key: string; value: import("./context-favorites").ContextFavorite };
   sidecarSearches: { key: string; value: import("./context-favorites").SidecarSearch };
-  projectHistoryTasks: { key: string; value: import("./project-history-tasks").ProjectHistoryTask };
+  projectHistoryTasks: { key: string; value: { id: string; [field: string]: unknown } };
   sourceVersions: { key: string; value: import("./source-versions").SourceVersion; indexes: { "by-conversation": string } };
   knowledgeIndexes: { key: string; value: import("../shared/knowledge-index").KnowledgeIndex };
   projectQueryThreads: { key: string; value: import("./project-query-threads").ProjectQueryThread };
-  focusGenerationTasks: { key: string; value: import("./focus-generation-tasks").FocusGenerationTask; indexes: { "by-updated": number } };
+  focusGenerationTasks: { key: string; value: { id: string; sessionId?: string; scopeCanvasId?: string; [field: string]: unknown }; indexes: { "by-updated": number } };
   focusSessions: { key: string; value: import("../shared/focus-session").FocusSession; indexes: { "by-updated": number; "by-run": string; "by-canvas": string; "by-root-session": string } };
   reviewMarks: { key: string; value: { id: string; cardId: string; canvasId: string; conversationId: string; messageId: string; kind: "conclusion" | "decision"; originalText: string; updateNote: string; createdAt: number; updatedAt: number }; indexes: { "by-card": string } };
   readingProgress: { key: string; value: import("./reading-progress").ReadingProgress; indexes: { "by-updated": number } };
-  transcriptIndexes: { key: string; value: { id: string; fingerprint: string; passages: import("../search/transcript-index").TranscriptPassage[] } };
+  transcriptIndexes: { key: string; value: { id: string; [field: string]: unknown } };
   canvases: { key: string; value: AtlasCanvas; indexes: { "by-updated": number } };
   cards: { key: string; value: CanvasCard; indexes: { "by-updated": number } };
   edges: { key: string; value: CanvasEdge };
@@ -60,12 +67,18 @@ export interface AtlasDB extends DBSchema {
 let database: Promise<IDBPDatabase<AtlasDB>> | undefined;
 
 export function getDatabase(): Promise<IDBPDatabase<AtlasDB>> {
-  database ??= openDB<AtlasDB>("ai-conversation-atlas", 29, {
+  database ??= openDB<AtlasDB>("ai-conversation-atlas", 34, {
     blocking(_currentVersion, _blockedVersion, event) {
       (event.target as IDBDatabase).close();
       database = undefined;
     },
     upgrade(db, _oldVersion, _newVersion, transaction) {
+      if (!db.objectStoreNames.contains("agentTasks")) db.createObjectStore("agentTasks", { keyPath: "id" }).createIndex("by-project", "projectId");
+      if (!db.objectStoreNames.contains("agentTaskRepositories")) db.createObjectStore("agentTaskRepositories", { keyPath: "projectId" });
+      if (!db.objectStoreNames.contains("agentUpdates")) db.createObjectStore("agentUpdates", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("projectPages")) db.createObjectStore("projectPages", { keyPath: "id" }).createIndex("by-project", "projectId");
+      if (!db.objectStoreNames.contains("projectPageRuns")) db.createObjectStore("projectPageRuns", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("localWorkspaces")) db.createObjectStore("localWorkspaces", { keyPath: "id" });
       if (!db.objectStoreNames.contains("projectFiles")) db.createObjectStore("projectFiles", { keyPath: "id" }).createIndex("by-project", "projectIds", { multiEntry: true });
       if (!db.objectStoreNames.contains("projectDesks")) db.createObjectStore("projectDesks", { keyPath: "id" });
       if (!db.objectStoreNames.contains("sidecarUpdateDrafts")) db.createObjectStore("sidecarUpdateDrafts", { keyPath: "id" }).createIndex("by-project", "projectId");
@@ -84,6 +97,7 @@ export function getDatabase(): Promise<IDBPDatabase<AtlasDB>> {
       if (!db.objectStoreNames.contains("sidecarSearches")) db.createObjectStore("sidecarSearches", { keyPath: "id" });
       if (!db.objectStoreNames.contains("projectHistoryTasks")) db.createObjectStore("projectHistoryTasks", { keyPath: "id" });
       if (!db.objectStoreNames.contains("sourceVersions")) db.createObjectStore("sourceVersions", { keyPath: "id" }).createIndex("by-conversation", "conversationId");
+      if (!db.objectStoreNames.contains("agentMarkdownHandoffs")) db.createObjectStore("agentMarkdownHandoffs", { keyPath: "id" });
       if (!db.objectStoreNames.contains("knowledgeIndexes")) db.createObjectStore("knowledgeIndexes", { keyPath: "id" });
       if (!db.objectStoreNames.contains("projectQueryThreads")) db.createObjectStore("projectQueryThreads", { keyPath: "id" });
       if (!db.objectStoreNames.contains("focusGenerationTasks")) {

@@ -4,6 +4,8 @@ import { buildConversationCapture } from "./capture-builder";
 import {fillProjectComposer} from "./project-handoff";
 import {webConversation,type WebCapturePlatform} from "../shared/web-capture";
 import {createContentHash,previewMessage} from "./message-identity";
+import { verifyCodeTaskReply, verifyGeminiCodexReply } from "./agent-handoff-entry";
+import { codeTaskPrompt, geminiCodexTaskPrompt, parseCodeTaskProposal, parseGeminiCodexTask } from "../shared/gemini-codex-task";
 afterEach(()=>{document.body.innerHTML="";document.title="";});
 it.each<[{ platform: WebCapturePlatform; url: string; user: string; assistant: string }]>([
  [{ platform: "claude", url: "https://claude.ai/chat/photos", user: 'class="font-user-message"', assistant: 'class="font-claude-response"' }],
@@ -15,10 +17,16 @@ it.each<[{ platform: WebCapturePlatform; url: string; user: string; assistant: s
 ])("retains $platform uploads, generated images and native component positions", ({ platform, url, user, assistant }) => {
  const response = `<div ${assistant}><p>Before</p><img src="https://example.test/generated.png"><section data-component-type="interactive"><h2>Options</h2><input type="checkbox"></section><p>After</p></div>`;
  document.body.innerHTML = `<main><div ${user}><button><img src="https://example.test/upload.png"></button></div>${platform === "gemini" ? `<model-response>${response}</model-response>` : response}</main>`;
- const messages = new WebChatAdapter(platform, () => url).parseMessages();
+ const adapter = new WebChatAdapter(platform, () => url);
+ const messages = adapter.parseMessages();
  expect(messages).toHaveLength(2); expect(messages[0].text).toContain("upload.png");
  expect(messages[1].text).toMatch(/Before[\s\S]*generated.png[\s\S]*【原平台交互内容】[\s\S]*After/u);
  expect(messages[1].uiParts).toHaveLength(1);
+ const reply = { type: "ATLAS_TASK_VERIFY_REPLY" as const, conversationId: adapter.detectConversation()!.id,
+   sourceUrl: url, position: messages[1].index, text: messages[1].text };
+ expect(verifyCodeTaskReply(adapter, reply, () => false)).toBe(true);
+ expect(verifyCodeTaskReply(adapter, { ...reply, text: `${reply.text} changed` }, () => false)).toBe(false);
+ expect(verifyCodeTaskReply(adapter, reply, () => true)).toBe(false);
 });
 it.each<[{platform:WebCapturePlatform;url:string;editor:string}]>([
  [{platform:"claude",url:"https://claude.ai/chat/a",editor:'<div class="ProseMirror" contenteditable="true"></div>'}],
@@ -59,6 +67,64 @@ it("keeps a growing answer identity stable when the platform omits message IDs",
 it("captures Gemini custom elements, tables and only the visible response branch",async()=>{
  document.body.innerHTML='<main><user-query data-turn-id="q"><div class="query-text">Compare options</div></user-query><model-response data-response-id="answer"><message-content><table><tr><th>Mode</th><th>State</th></tr><tr><td>Local</td><td>Saved</td></tr></table><button>Edit</button></message-content></model-response><model-response hidden>Abandoned branch</model-response></main>';
  const adapter=new WebChatAdapter("gemini",()=>"https://gemini.google.com/app/native-thread");expect(adapter.parseMessages().map(message=>message.role)).toEqual(["user","assistant"]);expect(adapter.parseMessages()[1].text).toContain("| Mode | State |\n| --- | --- |\n| Local | Saved |");
+});
+
+it("reads the structured task from Gemini's rendered response and verifies that exact answer before execution", () => {
+  document.body.innerHTML = '<main><user-query>Plan a change</user-query><model-response data-response-id="answer"><message-content><pre><code></code></pre></message-content></model-response></main>';
+  const task = { title: "Fix display", instruction: "Reuse the existing view.\nKeep both color themes.", acceptanceCriteria: ["Check the narrow view."] };
+  const code = document.querySelector("code")!;
+  code.textContent = JSON.stringify({ type: "specleaf.codex-task.v1", ...task }, null, 2);
+  let url = "https://gemini.google.com/u/1/app/native-thread";
+  const adapter = new WebChatAdapter("gemini", () => url);
+  const answer = adapter.parseMessages()[1];
+  expect(parseGeminiCodexTask(answer.text)).toEqual(task);
+  const request = { type: "ATLAS_TASK_VERIFY_GEMINI" as const, conversationId: "gemini:native-thread", sourceUrl: url,
+    text: answer.text, platformMessageId: answer.stableId, position: answer.index };
+  const verify = () => verifyGeminiCodexReply(adapter, request, () => adapter.isStreaming());
+  expect(verify()).toBe(true);
+  document.querySelector("model-response")!.setAttribute("aria-busy", "true");
+  expect(verify()).toBe(false);
+  document.querySelector("model-response")!.removeAttribute("aria-busy");
+  url = "https://gemini.google.com/u/2/app/native-thread";
+  expect(verify()).toBe(false);
+  url = request.sourceUrl;
+  code.textContent = code.textContent.replace("Fix display", "Regenerated plan");
+  expect(verify()).toBe(false);
+});
+
+it("preserves a normal reply when the Gemini task contract is malformed, unfinished or ambiguous", () => {
+  const prompt = geminiCodexTaskPrompt(true);
+  const example = prompt.slice(prompt.indexOf("```"));
+  expect(parseGeminiCodexTask(example)?.acceptanceCriteria).toHaveLength(1);
+  expect(parseGeminiCodexTask(example.slice(0, -3))).toBeUndefined();
+  expect(parseGeminiCodexTask(`${example}\n\n${example}`)).toBeUndefined();
+  expect(parseGeminiCodexTask(example.replace('"instruction":', '"repository":'))).toBeUndefined();
+  expect(parseGeminiCodexTask(example.replace('"acceptanceCriteria": [', '"remote": "https://example.test", "acceptanceCriteria": ['))).toBeUndefined();
+});
+
+it("generates a platform-neutral proposal and rejects ambiguous mixes of new and legacy proposals", () => {
+  const prompt = codeTaskPrompt(false);
+  const example = prompt.slice(prompt.indexOf("```"));
+  const legacy = example.replace("specleaf.code-task.v1", "specleaf.codex-task.v1");
+  expect(prompt).not.toMatch(/Gemini|Codex/u);
+  const parsed = parseCodeTaskProposal(example);
+  expect(parsed).toMatchObject({ protocol: "specleaf.code-task.v1", task: { acceptanceCriteria: ["A verifiable acceptance criterion"] } });
+  expect(parseCodeTaskProposal(legacy)).toEqual({ ...parsed, protocol: "specleaf.codex-task.v1" });
+  expect(parseCodeTaskProposal(`${example}\n\n${legacy}`)).toBeUndefined();
+  expect(parseCodeTaskProposal(`${example}\n\n${legacy.slice(0, -3)}`)).toBeUndefined();
+});
+
+it("binds a ChatGPT reply to the same thread and stable assistant ID across project and regular URLs", () => {
+  const element = document.createElement("article");
+  const answer = { index: 2, role: "assistant" as const, stableId: "answer", text: "Assistant reply", element };
+  const conversation = { id: "abc", title: "Thread", url: "https://chatgpt.com/g/example/c/abc" };
+  const adapter = { detectConversation: () => conversation, parseMessages: () => [answer] };
+  const request = { type: "ATLAS_TASK_VERIFY_REPLY" as const, sourceUrl: "https://chatgpt.com/c/abc", conversationId: "abc",
+    platformMessageId: "answer", position: 1, text: answer.text };
+  expect(verifyCodeTaskReply(adapter, request, () => false)).toBe(true);
+  expect(verifyCodeTaskReply(adapter, { ...request, platformMessageId: "other" }, () => false)).toBe(false);
+  expect(verifyCodeTaskReply(adapter, { ...request, sourceUrl: "https://chatgpt.com.example/c/abc" }, () => false)).toBe(false);
+  expect(verifyCodeTaskReply({ ...adapter, parseMessages: () => [answer, answer] }, request, () => false)).toBe(false);
 });
 it("reads DeepSeek messages without its reasoning block and coalesces a native answer's fragments",async()=>{
  document.body.innerHTML='<main><div data-message-id="u" data-message-author-role="user">Question</div><div data-message-id="a"><div class="ds-think-content"><div class="ds-markdown">Reasoning</div></div><div class="ds-markdown">First paragraph</div><div class="ds-markdown">Second paragraph</div></div></main>';
@@ -111,3 +177,18 @@ it("scrolls up to load earlier history until the question appears, then stops",a
   expect(found?.textContent).toBe("Earlier question");expect(loads).toBe(2);
  }finally{window.scrollTo=original;}
 },10_000);
+it("loads earlier lazy-loaded turns during full history scroll capture",async()=>{
+ const adapter=new WebChatAdapter("gemini",()=>"https://gemini.google.com/app/long-thread");
+ document.body.innerHTML='<main><user-query><div class="query-text">Turn 3</div></user-query><model-response><message-content>Answer 3</message-content></model-response></main>';
+ let loads=0;
+ const scrollTo=(()=>{
+  loads++;
+  if(loads===1)document.querySelector("main")!.insertAdjacentHTML("afterbegin",'<user-query><div class="query-text">Turn 2</div></user-query><model-response><message-content>Answer 2</message-content></model-response>');
+  if(loads===2)document.querySelector("main")!.insertAdjacentHTML("afterbegin",'<user-query><div class="query-text">Turn 1</div></user-query><model-response><message-content>Answer 1</message-content></model-response>');
+ }) as typeof window.scrollTo;
+ const original=window.scrollTo;window.scrollTo=scrollTo;
+ try{
+  await adapter.loadFullHistory({ stepDelayMs: 10, maxSteps: 6 });
+  expect(adapter.parseMessages().map(m=>m.text)).toEqual(["Turn 1","Answer 1","Turn 2","Answer 2","Turn 3","Answer 3"]);
+ }finally{window.scrollTo=original;}
+});

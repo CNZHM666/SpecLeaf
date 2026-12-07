@@ -1,15 +1,13 @@
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach,describe,expect,it,vi } from "vitest";
 import { getDatabase } from "../storage/db";
 import { getConversation } from "../storage/conversations";
-import { getMessagesForConversation } from "../storage/messages";
+import { getMessagesForConversation,searchStoredMessages } from "../storage/messages";
 import { importChatGPTExport } from "./export-import";
-import { normalizeHistoryConversation, normalizeHistoryItem } from "./chatgpt-normalizer";
-import { historyImportStatus, startHistoryImport, type HistoryAdapter } from "./import-runner";
-import { loadTranscriptPassages, queueTranscriptIndexRefresh } from "../search/transcript-index";
+import { normalizeHistoryConversation,normalizeHistoryItem } from "./chatgpt-normalizer";
+import { historyImportStatus,startHistoryImport,type HistoryAdapter } from "./import-runner";
 import { ChatGPTExportAdapter } from "./chatgpt-export-adapter";
 
-vi.mock("../search/transcript-index", async (original) => ({ ...await original<typeof import("../search/transcript-index")>(), queueTranscriptIndexRefresh: vi.fn() }));
 
 function exportFile(records: unknown[], name = "conversations.json"): File {
   return { name, text: async () => JSON.stringify(records) } as File;
@@ -26,7 +24,6 @@ describe("official ChatGPT JSON bulk import", () => {
     await db.clear("messages");
     await db.clear("importJobs");
     await db.clear("transcriptIndexes");
-    vi.mocked(queueTranscriptIndexRefresh).mockClear();
   });
 
   it("imports locally, then skips identical records without duplicating messages", async () => {
@@ -39,11 +36,8 @@ describe("official ChatGPT JSON bulk import", () => {
 
   it("does not schedule background full-text work for bulk imports, while on-demand search still works", async () => {
     await importChatGPTExport(exportFile([record("lazy-index", 1_700_000_000, "All original text remains searchable.")]));
-    expect(queueTranscriptIndexRefresh).not.toHaveBeenCalled();
     expect(await (await getDatabase()).count("transcriptIndexes")).toBe(0);
-    const source = (await getConversation("lazy-index"))!;
-    expect((await loadTranscriptPassages([source])).passages[0].text).toBe("All original text remains searchable.");
-    expect(await (await getDatabase()).count("transcriptIndexes")).toBe(1);
+    expect((await searchStoredMessages("remains searchable")).map(match => match.content)).toEqual(["All original text remains searchable."]);
   });
 
   it("updates one changed conversation and isolates a malformed sibling", async () => {
@@ -102,6 +96,5 @@ describe("official ChatGPT JSON bulk import", () => {
     await startHistoryImport(adapter, "incremental");
     await vi.waitFor(async () => expect(await historyImportStatus()).toMatchObject({ status: "completed", discovered: 130, hydrated: 130 }), { timeout: 15_000 });
     expect(fetch.mock.calls.map(([id]) => id).sort()).toEqual(["fresh-0", "fresh-1", "fresh-2"]);
-    expect(queueTranscriptIndexRefresh).not.toHaveBeenCalled();
   }, 20_000);
 });

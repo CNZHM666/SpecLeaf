@@ -1,13 +1,9 @@
-import { expect, it } from "vitest";
+import { expect,it } from "vitest";
 import { curateWikiUnits } from "./wiki-knowledge-select";
 import { chooseGroupHomes } from "./wiki-knowledge-groups";
-import { planRequiredWikiSourceBlocks, reconcileRequiredWikiSourceBlocks } from "./wiki-source-coverage";
-import { wikiUnitStatuses, writeWikiDraft } from "./wiki-knowledge-write";
-import type { StructuredAIRequest } from "./provider";
-import type { WikiExplanationGroup, WikiKnowledgeLedger, WikiKnowledgeOrganization, WikiKnowledgeUnit, WikiSubject } from "../shared/wiki-knowledge";
-
-// Phase 2, step 3: selection and placement by explanation group.
-const signal = new AbortController().signal;
+import { planRequiredWikiSourceBlocks,reconcileRequiredWikiSourceBlocks } from "./wiki-source-coverage";
+import { wikiUnitStatuses } from "./wiki-knowledge-state";
+import type { WikiExplanationGroup,WikiKnowledgeLedger,WikiKnowledgeOrganization,WikiKnowledgeUnit,WikiSubject } from "../shared/wiki-knowledge";
 const unit = (index: number, subject: string, statement: string, extra: { adoption?: WikiKnowledgeUnit["adoption"]["status"]; role?: "user" | "assistant"; kind?: WikiKnowledgeUnit["kind"] } = {}): WikiKnowledgeUnit =>
   ({ id: `unit:${index}`, subject, statement, kind: extra.kind ?? "mechanism", details: [], evidence: { evidenceId: `e${index}`, conversationId: "c", messageId: `m${index}`, messageIndex: index, role: extra.role ?? "assistant", pasted: false, quote: statement }, adoption: { status: extra.adoption ?? "proposal" }, delivery: "unknown" });
 const subject = (id: string, name: string, units: WikiKnowledgeUnit[]): WikiSubject => ({ id, name, aliases: [], unitIds: units.map(item => item.id) });
@@ -166,27 +162,6 @@ it("counts a point repeated in other messages as repeated discussion, and two un
   const sameMessage = { ...again, evidence: { ...again.evidence, messageId: principle.evidence.messageId } };
   const once = ledger([...sidebar, ...context.slice(0, 4), sameMessage], { subjects: [subject("s:sidebar", "侧边栏", sidebar), subject("s:context", "上下文", [...context.slice(0, 4), sameMessage])] });
   expect(curate(once).report.echoed_points).toBeUndefined();
-});
-
-it("writes a group's members together at its home chapter and only points to it from the other chapter", async () => {
-  const search = [unit(1, "检索", "侧边栏搜索只覆盖已导入的对话。"), unit(2, "检索", "全文索引使用 Orama。")];
-  const sidebar = [unit(4, "侧边栏", "侧边栏搜索只覆盖已导入或授权同步的对话。"), unit(5, "侧边栏", "侧边栏只放搜索入口。")];
-  const found = group("g:1", "侧边栏搜索只覆盖已导入的对话。", "s:sidebar", [[sidebar[0], "adds", ["或授权同步"]], [search[0], "restates"]]);
-  const book = ledger([...search, ...sidebar], { subjects: [subject("s:search", "检索", search), subject("s:sidebar", "侧边栏", sidebar)], groups: [found],
-    chapters: [{ id: "c:search", title: "检索", question: "如何找回？", group: "", subtopics: [{ title: "全文索引", subjectIds: ["s:search"] }] }, { id: "c:sidebar", title: "侧边栏", question: "侧边栏做什么？", group: "", subtopics: [{ title: "搜索入口", subjectIds: ["s:sidebar"] }] }] });
-  const calls: Array<{ chapter: string; statements: string[]; elsewhere: Array<{ subject: string; chapter: string }> }> = [];
-  const ai = { generateStructured: async <T,>(request: StructuredAIRequest<T>): Promise<T> => {
-    const data = JSON.parse(request.prompt) as { presentation: string; chapter: { title: string }; elsewhere?: Array<{ subject: string; chapter: string }>; subtopics: Array<{ title: string; units: Array<{ id: string; statement: string }> }> };
-    if (data.presentation === "wiki_unit_propositions") return request.validate({ same: [] });
-    calls.push({ chapter: data.chapter.title, statements: data.subtopics.flatMap(topic => topic.units.map(item => item.statement)), elsewhere: data.elsewhere ?? [] });
-    return request.validate({ opening: "", subtopics: data.subtopics.map(topic => ({ title: topic.title, paragraphs: [{ text: topic.units.map(item => item.statement).join(""), unitIds: topic.units.map(item => item.id), claims: [{ text: topic.units.map(item => item.statement).join(""), unitIds: topic.units.map(item => item.id) }] }] })) });
-  } };
-  await writeWikiDraft({ ledger: book, ai, locale: "zh-CN", signal });
-  const searchCall = calls.find(call => call.chapter === "检索")!, sidebarCall = calls.find(call => call.chapter === "侧边栏")!;
-  expect(searchCall.statements).toEqual(["全文索引使用 Orama。"]);
-  expect(searchCall.elsewhere).toContainEqual({ subject: found.core, chapter: "侧边栏" });
-  // The members sit together, the home's own member first.
-  expect(sidebarCall.statements).toEqual(["侧边栏搜索只覆盖已导入或授权同步的对话。", "侧边栏搜索只覆盖已导入的对话。", "侧边栏只放搜索入口。"]);
 });
 
 it("always shows a rule giving a measure and a point said in three or more messages, beyond the quota", () => {

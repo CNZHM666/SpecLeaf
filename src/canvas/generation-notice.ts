@@ -58,7 +58,6 @@ export function wikiPreviewQuality(ledger: WikiKnowledgeLedger | undefined, zh: 
   return [
     ...wikiCoverageNotices(ledger, zh, undefined, false),
     coverage.failed ? zh ? `读取失败可重试 ${coverage.failed} 条` : `${coverage.failed} source messages can be retried` : "",
-    coverage.pending ? zh ? `依据不足待判断 ${coverage.pending} 条` : `${coverage.pending} source messages need an evidence decision` : "",
     critical ? zh ? `正文校验问题 ${critical} 项` : `${critical} article checks need review` : "",
   ].filter(Boolean);
 }

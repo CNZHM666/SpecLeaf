@@ -1,8 +1,7 @@
-import { expect, it } from "vitest";
+import { expect,it } from "vitest";
 import { projectSession } from "../test/project-fixture";
-import { carryWikiNavigation, createWikiGroup, placeWikiPage, wikiSections, wikiCategory, wikiReadingLocation } from "./wiki-navigation";
-import { projectStateSignature, projectStateModel } from "./project-state";
-import { carryReviewNotes } from "../canvas/review-notes";
+import { carryWikiNavigation,wikiSections,wikiCategory,wikiReadingLocation } from "./wiki-navigation";
+import { projectStateSignature,projectStateModel } from "./project-state";
 
 it("classifies mixed titles by their primary subject and preserves user categories", () => {
   const session = projectSession();
@@ -33,36 +32,11 @@ it("keeps Wiki labels independent from current-plan validity and source order", 
   expect(session.sections.map(item => item.id)).toEqual(["one", "two"]);
 });
 
-it("retains manual labels, groups and collapse state through a grounded update", () => {
-  const old = projectSession(); old.sections[0] = { ...old.sections[0], title: "个人标题", wikiOriginalTitle: "核心流程", wikiGroup: "我的分组", wikiGroupEdited: true };
-  old.wikiOrder = ["one"]; old.wikiCollapsedGroups = { "我的分组": true };
-  const next = projectSession(); next.sections[0] = { ...next.sections[0], id: "new", title: "新的架构说明", wikiGroup: "AI 分组" };
-  const carried = carryReviewNotes(old, next);
-  expect(carried.sections?.[0]).toMatchObject({ id: "new", title: "个人标题", wikiGroup: "我的分组", wikiOriginalTitle: "新的架构说明" });
-  expect(carried.wikiOrder).toEqual(["new"]);
-  expect(carried.wikiCollapsedGroups).toEqual(old.wikiCollapsedGroups);
-});
-
 it("does not attach a personal label to an ambiguous new page", () => {
   const old = projectSession(); old.sections[0].wikiOriginalTitle = "Original";
   const next = projectSession(); next.sections = ["a", "b"].map(id => ({ ...next.sections[0], id }));
   const carried = carryWikiNavigation(old, next);
   expect(carried.sections.every(section => !section.wikiOriginalTitle)).toBe(true);
-});
-
-it("persists empty chapters and drag placement across grounded updates without changing prose or source order", () => {
-  const original = projectSession();
-  original.sections.push({ ...original.sections[0], id: "two", title: "其他页面" });
-  const created = createWikiGroup(original, "我的章节");
-  expect(created.wikiGroups).toEqual(["我的章节"]);
-  const moved = placeWikiPage(created, "two", "我的章节");
-  expect(moved.sections.map(item => [item.id, item.body])).toEqual(original.sections.map(item => [item.id, item.body]));
-  expect(moved.sections[1]).toMatchObject({ wikiGroup: "我的章节", wikiGroupEdited: true });
-  expect(moved.sourceMessageOrder).toEqual(original.sourceMessageOrder);
-  expect(() => createWikiGroup(moved, " 我的章节 ")).toThrow("already exists");
-  const updated = carryReviewNotes(moved, projectSession());
-  expect(updated.wikiGroups).toEqual(["我的章节"]);
-  expect(original.wikiGroups).toBeUndefined();
 });
 
 it("unifies bilingual generated groups while preserving explicit personal group names", () => {

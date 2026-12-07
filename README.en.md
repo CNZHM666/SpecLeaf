@@ -2,23 +2,28 @@
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo2.png">
     <source media="(prefers-color-scheme: light)" srcset="docs/images/logo1.png">
-    <img src="docs/images/logo1.png" alt="SpecLeaf" width="88">
+    <img src="docs/images/logo1.png" alt="SpecLeaf" width="92">
   </picture>
 </p>
 
 <h1 align="center">SpecLeaf</h1>
 
 <p align="center">
-  <strong>One living project summary from your AI chats, with links back to the original messages</strong>
+  <strong>Turn your scattered AI chats into lasting treasure</strong>
 </p>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <b>English</b> · <b>v0.1.8 Alpha</b> · Local-First · MIT
+  Transform conversations across ChatGPT, Claude, Gemini, DeepSeek, and more into living,<br>
+  <b>source-cited Markdown docs</b> and <b>offline interactive pages</b>.
 </p>
 
 <p align="center">
-  <a href="https://cnzhm666.github.io/SpecLeaf/?lang=en#/overview"><b>🚀 Live Demo (No Install)</b></a>
-  · <a href="https://github.com/CNZHM666/SpecLeaf/releases/download/v0.1.8/SpecLeaf-extension-v0.1.8.zip"><b>⬇️ Download v0.1.8 ZIP</b></a>
+  <a href="README.md">简体中文</a> · <b>English</b> · <b>v0.2.0</b> · Local-First · MIT
+</p>
+
+<p align="center">
+  <a href="https://cnzhm666.github.io/SpecLeaf/?lang=en"><b>🚀 Live Showcase (No Install)</b></a>
+  · <a href="https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip"><b>⬇️ Download v0.2.0 ZIP</b></a>
   · <a href="#preview">Preview</a>
   · <a href="#install-on-chrome-or-edge">Install</a>
   · <a href="docs/en/CHANGELOG.md">Changelog</a>
@@ -26,67 +31,78 @@
 </p>
 
 <p align="center">
-  Come back to a project after a few days and remember where you left off.<br>
-  <strong>SpecLeaf</strong> is a local-first extension for Chrome and Edge. Bring together AI chats about the same project to see <strong>where things stand, what you decided, and what’s still open</strong>. Review changes as you keep chatting, and open the original messages to see how you reached a decision.
+  Never lose a good discussion—and review what you learned anytime.<br>
+  <strong>SpecLeaf</strong> is a local-first Chrome / Edge extension that sits quietly beside your AI chats, syncs multi-platform conversations to a local workspace, and pairs with <strong>Codex / Claude Code Skills</strong> to turn raw transcripts into traceable project docs, interactive product panoramas, and minimalist study studios.
 </p>
 
 > [!NOTE]
-> **Alpha · Chrome / Edge (Edge Add-ons listing coming soon).** Local reading, keyword search, project files, sticky notes, and Markdown export require no AI key. Generating and updating summaries uses your own model API (BYOK, direct to provider). Verify key conclusions against inline citations and back up your data before upgrading.
+> **v0.2.0 · Chrome / Edge · Local-First.** Capture, local workspace sync, citation review, and offline HTML viewing all run locally with zero cloud lock-in. Pair with **Codex** or **Claude Code** using SpecLeaf's layered built-in Skills to generate and update artifacts on demand.
 
 ## What problem does it solve?
 
-| The problem | How SpecLeaf helps |
+| The everyday AI chat headache | How SpecLeaf turns it into an asset |
 | :--- | :--- |
-| One project sprawls across several AI chats | Bring selected conversations into one project and see its progress, decisions, and open questions in one overview |
-| A decision changes and the old version is still in the chat | Preview additions, merges, and replacements before saving them to the relevant chapter |
-| You remember the decision but forget why you made it | See your decisions, AI suggestions, and open questions separately, then follow a citation to the original message and its context |
+| One project or course sprawls across ChatGPT, Claude, and Gemini | Native sidecar collects multi-platform chats and syncs them into one local workspace folder |
+| You remember the conclusion, but not why you chose it or who proposed it | Every key point carries a `[1]` source citation that opens the exact original Q&A |
+| Long walls of Markdown are tedious to revisit or study from | Compile chats into self-contained **offline interactive HTML pages** with diagrams, quadrants, quizzes, and flashcards |
+| Rigid summary templates rarely fit every workflow | **Custom Mode** is selected by default on top of layered Skills—describe anything freely, or pick a built-in preset |
 
-## Why use SpecLeaf?
+## What's New in v0.2.0
 
-- **Organize as you chat in the sidebar.** Start a project, generate its first summary, and review what changed. Files and sticky notes stay within reach for reuse in chat.
-- **Review the whole project in the Workbench.** Open chapters from the overview, filter knowledge points by status, and read the original conversation beside the summary.
-- **Export Markdown for reuse.** Copy or download Brief, Handoff, or Audit from the sidebar or Workbench to keep a copy, share it with someone, or continue the discussion in another AI tool.
-- **Local-first, with BYOK AI on demand.** Conversations, the knowledge ledger, wiki versions, files, and notes stay in your browser's IndexedDB. Reading, keyword search, and export run locally. When you generate or update a summary, the selected material is sent directly to your configured provider.
+- **🧭 Native Sidecar + Local Workspace Sync**: Built for ChatGPT, Claude, Gemini, DeepSeek, Doubao, Kimi, and Qwen. Your chats, Markdown specs, project files, sticky notes, and generated HTML pages stay as plain local files you own.
+- **✨ Default "Custom Mode" + Layered Base Skills**: Start by typing what you want in plain language (architecture review, exam drill bank, troubleshooting playbook, postmortem…), or switch to built-in presets (**Project Progress / Interactive Page / Both** and **Product Panorama / Study Review / Troubleshooting / Procedure**). Powered by layered [specleaf-summarize](skills/specleaf-summarize/SKILL.en.md) and [specleaf-interactive-page](skills/specleaf-interactive-page/SKILL.en.md) Skills.
+- **🎨 Offline Interactive HTML Pages**:
+  - **Product Panorama**: interactive evolution timeline, clickable system architecture graph, 2D quadrant chart with on-canvas axis labels and positioned tags, and before/after decision comparison cards.
+  - **Minimalist Study Studio**: persistent two-column layout with live question matrix and chapter filter, balanced native MathML math rendering, step-by-step written reveals, flashcards, and auto-tracked learning paths.
+- **🔍 Clickable `[1]` Source Provenance Everywhere**: Click any citation badge in either Markdown docs or offline interactive pages to inspect the original conversation quote and distinguish your own decisions from AI suggestions.
 
 ## Preview
 
-**[🚀 Try the English live demo (No install / No API key)](https://cnzhm666.github.io/SpecLeaf/?lang=en#/overview)** · See where a sample project stands, then open a decision’s original conversation.
+**[🚀 Open the Live Interactive Showcase (No install / No API key)](https://cnzhm666.github.io/SpecLeaf/?lang=en)** — switch between three real interactive demos right in your browser:
+
+1. **🧭 Product Panorama Demo**: clickable architecture graph, on-chart 2D quadrant positioning, and trade-off cards.
+2. **📐 Study Studio Demo**: two-column minimalist quiz studio, balanced MathML formulas, step-by-step reveals, and flashcards.
+3. **🗂️ Extension Workbench Demo**: document overview, knowledge ledger, original-quote drawer, and Brief / Handoff / Audit exports.
 
 <p align="center">
-  <img src="docs/images/demo.gif" alt="Organize and update a project summary beside an AI chat, verify original quotes, and export Markdown" width="920">
+  <img src="docs/images/workbench-preview.png" alt="SpecLeaf workbench with chapter outline, interactive HTML pages, cited Markdown, and original quote verification drawer" width="960">
 </p>
 
 ## Quick start (3 steps)
 
-1. **Start a project.** Open the SpecLeaf side panel on any supported AI site and click **New** (or organize existing conversations from the **Project Workbench**). Configure your own model API in **Settings → AI settings** when ready to generate or update.
-2. **Generate and update the summary.** Click **Update** for the first summary. As the discussion continues, open the preview and confirm what to save.
-3. **Pick up where you left off.** Open the overview to check progress and open questions, then follow citations from the chapters if you need the original wording. Copy or download Markdown when you want to use the summary elsewhere.
+1. **Collect chats right beside your AI**: Open the SpecLeaf sidecar on ChatGPT, Claude, Gemini, or DeepSeek, create or pick a project, and link a local workspace folder—SpecLeaf syncs the selected chats and built-in Skills automatically.
+2. **Describe what you want to build**: Type your own goal in **Custom Mode** (e.g., *"Turn these discussions into a product panorama page with an architecture graph and 2D quadrant"* or *"Build a step-by-step calculus drill studio"*), then copy the ready-to-run prompt into **Codex** or **Claude Code**.
+3. **Read, interact, and trace every claim**: Generated Markdown docs and offline HTML pages appear right inside your project. Click `[1]` anytime to inspect the original quote, and keep updating incrementally as your chats continue.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  A["Create or open project in sidebar"] --> B["Sync & review chat updates"]
-  B --> C["Save decisions & citations to ledger"]
-  C --> D["Review progress, original messages & versions"]
-  C --> E["Export Brief / Handoff / Audit Markdown"]
+  A["Multi-platform AI chats"] --> B["SpecLeaf sidecar syncs to local workspace"]
+  B --> C["Custom Mode / Layered Skills (Codex · Claude Code)"]
+  C --> D["Cited Markdown + Single-file offline interactive HTML"]
+  D --> E["Review in Sidecar & Workbench · Trace [1] quotes"]
 ```
 
-- **Source material and generated prose stay separate.** Original messages, source versions, knowledge units, generated chapters, personal edits, project files, and sticky notes are stored as distinct records. Every confirmation records its question, answer, and source quote.
-- **Updates protect personal edits.** Manually edited chapters are never silently overwritten; incremental updates preview every proposed addition or revision before writing, with one-click undo.
-- **BYOK requests go directly to your provider.** API keys stay in your browser. Generation, incremental previews, optional semantic search, and connection tests talk directly to the provider you configure.
+- **Plain local files**: Transcripts, Markdown specs, attachments, and interactive HTML pages live in your chosen local workspace and browser storage—no hosted backend required.
+- **Extension + Agent separation**: SpecLeaf handles capture, organization, provenance mapping, and interactive review while delegating synthesis to your local coding agent or optional BYOK model connection.
 
 [Architecture](docs/en/ARCHITECTURE.md) · [AI workflow](docs/en/AI_WORKFLOWS.md) · [Privacy](docs/en/PRIVACY.md)
 
+## Roadmap · Coming Next
+
+- **🧩 SpecLeaf Workshop (Templates & Skills)**: Building on v0.2.0's clean separation of **Base Contract + Custom Mode + Preset Templates**, we plan to add a community workshop where users can share and import custom interactive page templates and Skills (interview prep studios, paper breakdowns, trip boards, mistake notebooks, and more).
+- **🏪 Store listings**: Preparing Chrome Web Store and Edge Add-ons submissions.
+
 ## Install on Chrome or Edge
 
-**[⬇️ Download v0.1.8 Alpha (ZIP)](https://github.com/CNZHM666/SpecLeaf/releases/download/v0.1.8/SpecLeaf-extension-v0.1.8.zip)** · [Release notes](https://github.com/CNZHM666/SpecLeaf/releases/tag/v0.1.8)
+**[⬇️ Download v0.2.0 Extension (ZIP)](https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip)** · [View v0.2.0 release notes](https://github.com/CNZHM666/SpecLeaf/releases/tag/v0.2.0)
 
-Chrome and Edge share the same ZIP (Edge Add-ons store listing coming soon). Manual install:
+Chrome and Edge share the same ZIP. Manual install takes 3 steps:
 
-1. Download the ZIP and extract it to a permanent folder.
+1. Download and extract the ZIP to a permanent folder.
 2. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
-3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. You can open or pin **SpecLeaf** from the browser's Extensions menu.
+3. Click **Load unpacked** and select the folder that directly contains `manifest.json`. Pin **SpecLeaf** from your browser's Extensions menu.
 
 <details>
 <summary>Download & unpack with Claude Code / Codex</summary>
@@ -94,14 +110,14 @@ Chrome and Edge share the same ZIP (Edge Add-ons store listing coming soon). Man
 Paste this prompt into an AI coding agent with terminal access, then load the folder it returns in your browser.
 
 ```text
-Download the SpecLeaf v0.1.8 Alpha extension ZIP from this URL.
-https://github.com/CNZHM666/SpecLeaf/releases/download/v0.1.8/SpecLeaf-extension-v0.1.8.zip
-Extract it to a folder I can keep. Verify that the folder directly contains manifest.json, then give me its absolute path and the steps to load it in Chrome or Edge.
+Download the SpecLeaf v0.2.0 extension ZIP from this URL:
+https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip
+Extract it to a permanent folder, verify that the folder directly contains manifest.json, then give me its absolute path and the steps to load it in Chrome or Edge.
 ```
 
 </details>
 
-**Upgrading an existing install.** Back up your data in **Settings → Local data**, replace the files in your existing extension folder, and click reload on the Extensions page.
+**Upgrading from an earlier version**: Back up your data in **Settings → Local data**, overwrite the files in your extension folder with the new ZIP contents, and click reload on the Extensions page.
 
 ## Build from source
 
@@ -109,12 +125,13 @@ Requires **Node.js 22**.
 
 ```sh
 npm ci
-npm run check   # Validate and build, then load dist/ as an unpacked extension
-npm run dev     # Start dev mode and load dist-dev/
+npm run check       # Validate and build, then load dist/ as an unpacked extension
+npm run dev         # Start dev mode and load dist-dev/
+npm run build:demo  # Build the live interactive showcase into dist-demo/
 ```
 
 [User guide](docs/en/GETTING_STARTED.md) · [Contributing](docs/en/CONTRIBUTING.md) · [MIT license](LICENSE) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
 
 ## Community & Contributing
 
-Share your workflow, generated wikis, and feedback on [LINUX DO](https://linux.do) or in [GitHub Discussions](https://github.com/CNZHM666/SpecLeaf/discussions). Bug reports, feature ideas, and PRs are all welcome—see [Contributing](docs/en/CONTRIBUTING.md) to get started. If SpecLeaf helps your workflow, consider leaving a ⭐ Star!
+Share what you build with SpecLeaf, showcase interactive pages, or propose template ideas on [LINUX DO](https://linux.do) or in [GitHub Discussions](https://github.com/CNZHM666/SpecLeaf/discussions). Bug reports, feature ideas, and PRs are always welcome—see [Contributing](docs/en/CONTRIBUTING.md). If SpecLeaf turns your chats into something useful, consider leaving a ⭐ Star!

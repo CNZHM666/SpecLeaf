@@ -53,10 +53,6 @@ export function wikiProjectQuestions(ledger: WikiKnowledgeLedger, zh: boolean, r
   });
 }
 
-export const WIKI_PREWRITING_DECISIONS = 3;
-export const wikiPrewritingProjectQuestions = (ledger: WikiKnowledgeLedger, zh: boolean) =>
-  wikiProjectQuestions(ledger, zh).filter(item => item.kind !== "writing" || item.question.stage !== "writing").slice(0, WIKI_PREWRITING_DECISIONS);
-
 const projectWritingOption = (option: WikiWritingQuestion["options"][number]) => option.actions.some(action => action.do !== "open");
 export const projectWritingOptions = (question: WikiWritingQuestion) => question.options.filter(projectWritingOption);
 

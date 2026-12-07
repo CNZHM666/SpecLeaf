@@ -1,4 +1,4 @@
-# 参与 ChatAtlas
+# 参与 SpecLeaf
 
 **简体中文** · [English](docs/en/CONTRIBUTING.md)
 
@@ -12,12 +12,12 @@
 | --- | --- |
 | `src/content` / `src/background` | AI 网页与扩展集成 |
 | `src/sync` / `src/storage` | 导入与持久化 |
-| `src/ai` | 生成、复用、预算和验证 |
+| `src/ai` | 模型连接及旧项目阅读兼容 |
 | `src/export` | 项目文件与来源定位 |
 | `src/context` | 兼容的上下文处理 |
 | `src/canvas` / `src/sidecar` | 工作台与侧栏 |
 | `src/search` | 检索 |
-| `evaluation/memory-search/cases.ts` | 自编回归夹具 |
+| `skills/specleaf-summarize` | Agent 整理对话的 Markdown 与引用约定 |
 
 `src/shared/atlas/` 是同步的前端契约副本；权威文件在独立后端仓库，修改时先协调权威文件再同步。不要从历史本地文件重建或部署后端。旧托管适配器用于兼容测试，公开构建禁用托管配置。
 

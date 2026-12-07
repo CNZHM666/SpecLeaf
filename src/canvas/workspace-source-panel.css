@@ -194,7 +194,7 @@
 .workspace-source-points { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :is(.focus-workspace,.focus-preview) .workspace-source-panel .workspace-source-points button { min-height: 28px; width: 28px; padding: 0; border-color: transparent; }
 :is(.focus-workspace,.focus-preview) .workspace-source-panel .workspace-source-points button:not(:disabled):hover { border-color: var(--border); }
-.workspace-source-kind { flex-shrink: 0; padding: 1px 9px; font-size: 12px; font-weight: 600; line-height: 1.8; border-radius: 999px; color: var(--muted); background: var(--surface-muted); border: 1px solid var(--border); }
+.workspace-source-kind { min-width: 0; max-width: 50%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 1px 9px; font-size: 12px; font-weight: 600; line-height: 1.8; border-radius: 999px; color: var(--muted); background: var(--surface-muted); border: 1px solid var(--border); }
 .workspace-source-kind:is(.is-decision,.is-report,.is-preference) { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .workspace-source-kind.is-approximate { border-style: dashed; }
 .workspace-source-point-note { margin: 0; padding: 8px 20px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border); }
@@ -313,6 +313,13 @@
 .workspace-source-panel .workspace-source-switch button[aria-pressed="true"] { background: var(--surface-solid); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px #0f172a1f; }
 .workspace-source-tools { display: inline-flex; align-items: center; gap: 2px; }
 .workspace-source-tools .workspace-source-points { margin: 0; }
+.workspace-source-position {
+  flex: none; margin-inline-end: 4px; padding: 3px 7px; border-radius: 6px;
+  background: var(--surface-muted); color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.workspace-source-panel.is-document-citation > .workspace-source-card-head { flex-wrap: wrap; }
+.workspace-source-panel.is-document-citation .workspace-source-tools { margin-inline-start: auto; }
+.workspace-source-panel.is-document-citation .workspace-source-rule-role::before { content: none; }
 :is(.focus-workspace,.focus-preview,.project-context-dialog) .workspace-source-panel .workspace-source-tools button,
 .workspace-source-panel .workspace-source-tools button { width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); }
 :is(.focus-workspace,.focus-preview,.project-context-dialog) .workspace-source-panel .workspace-source-tools button:not(:disabled):hover { background: var(--surface-muted); color: var(--text); }
@@ -399,6 +406,9 @@
   border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
   border-left: 3px solid var(--accent); padding-left: 13px;
   background: var(--surface-solid); opacity: 1;
+}
+.workspace-source-panel.is-document-citation .workspace-source-message:is(.is-user-message,.is-source-target) {
+  border-color: var(--border); background: var(--surface-solid);
 }
 :is(.focus-workspace,.focus-preview,.project-context-dialog) .workspace-source-panel button.workspace-source-back-to-quote,
 .workspace-source-panel button.workspace-source-back-to-quote {

@@ -4,11 +4,11 @@ import {wikiOutline,type WikiHeading} from "../wiki-document";
 
 /** The chapter's main reading sections share the quiet tick navigation used by
  * the Reader. Nested headings remain in the article, without another long tree. */
-export function WikiSectionLocator({headings,contentRef,scrollRef,zh,selector=".chapter-guide :is(h1,h2,h3,h4,h5,h6)",label,observeMutations=true}:{
+export function WikiSectionLocator({headings,contentRef,scrollRef,zh,selector=".chapter-guide :is(h1,h2,h3,h4,h5,h6)",label,observeMutations=true,flat=false}:{
   headings:WikiHeading[];contentRef:RefObject<HTMLDivElement|null>;
-  scrollRef?:RefObject<HTMLElement|null>;zh:boolean;selector?:string;label?:string;observeMutations?:boolean;
+  scrollRef?:RefObject<HTMLElement|null>;zh:boolean;selector?:string;label?:string;observeMutations?:boolean;flat?:boolean;
 }) {
-  const sections=useMemo(()=>wikiOutline(headings),[headings]);
+  const sections=useMemo(()=>flat?headings:wikiOutline(headings),[flat,headings]);
   const [active,setActive]=useState(0),[expanded,setExpanded]=useState(false);
   const activeIndex=useRef(0);
   const [placement,setPlacement]=useState<{host:HTMLElement;top:number;right:number;height:number}>();

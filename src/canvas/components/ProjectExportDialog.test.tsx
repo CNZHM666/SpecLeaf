@@ -98,25 +98,6 @@ it.each(["md","html","txt","json"] as const)("includes selected examples in the 
  expect(texts[0]).toContain("项目总览");expect(texts[0]).toContain("保留正文说明");expect(texts[0]).toContain(example);
  if(format==="md")expect(texts[0]).toContain("参考示例附录");
 });
-it("exports this project's generation record as a CSV when ticked",async()=>{
- const create=vi.fn().mockReturnValue("blob:fixture");vi.stubGlobal("URL",class extends URL{static createObjectURL=create;static revokeObjectURL=vi.fn();});
- const names:string[]=[];vi.spyOn(HTMLAnchorElement.prototype,"click").mockImplementation(function(this:HTMLAnchorElement){names.push(this.download);});
- const terminate=vi.fn();
- let receive: ((event: { data: { csv: string } }) => void) | undefined;
- const post=vi.fn();
- vi.stubGlobal("Worker",class{set onmessage(callback: typeof receive){receive=callback;} postMessage=post;terminate=terminate;});
- const session={...contextKnowledge().session,title:"AI电路生成平台",runId:"run-1"} as Parameters<typeof ProjectExportDialog>[0]["session"];
- render(<ProjectExportDialog session={session} zh onClose={vi.fn()}/>);
- fireEvent.click(screen.getByText("诊断文件"));
- fireEvent.click(screen.getByRole("checkbox",{name:/生成记录/}));
- fireEvent.click(screen.getByRole("button",{name:"导出"}));
- expect(screen.getByText("正在准备生成记录…")).toBeInTheDocument();
- await waitFor(()=>expect(post).toHaveBeenCalledWith({runId:"run-1",sourceConversationIds:session.sourceConversationIds,quality:expect.objectContaining({sessionId:session.id,updatedAt:session.updatedAt})}));
- receive?.({data:{csv:"\uFEFFrun_id\r\nrun-1\r\n"}});
- await screen.findByText("文件和生成记录已导出");
- expect(names.some(name=>name.endsWith("-analysis.csv"))).toBe(true);
- expect(terminate).toHaveBeenCalledOnce();
-});
 
 it("offers brief, handoff, and audit presets for drafted wikis regardless of writingMode and defaults to the draft mode",async()=>{
  const create=vi.fn().mockReturnValue("blob:fixture");

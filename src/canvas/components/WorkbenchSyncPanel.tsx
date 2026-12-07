@@ -2,9 +2,9 @@ import {ChatGPTFileImport} from "./ChatGPTFileImport";
 import { AIPlatformFilter } from "./AIPlatformFilter";
 import { AIPlatformIcon } from "./AIPlatformIcon";
 import { conversationPlatformGroup, platformName } from "../../shared/platforms";
-import { BookOpen, CheckCircle2, CircleAlert, FolderPlus, LoaderCircle, Pause, RefreshCw, Search, SearchX, Square, SquareCheck, SquareMinus, Upload, X } from "lucide-react";
+import { ArrowDownToLine, BookOpen, CheckCircle2, CircleAlert, FolderPlus, LoaderCircle, Pause, RefreshCw, Search, SearchX, Square, SquareCheck, SquareMinus, Upload, X } from "lucide-react";
 import { createPortal } from "react-dom";
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Conversation, ConversationMessage, ImportJob } from "../../shared/types";
 import type { FocusSession } from "../../shared/focus-session";
 import type { MessageSourceRange } from "../../shared/message-location";
@@ -15,7 +15,7 @@ import { isCurrentHydrationComplete } from "../../sync/import-state";
 import { usePreferences } from "../preferences";
 import { useStableCallback } from "../hooks/useStableCallback";
 
-const WorkbenchSourceList = memo(function WorkbenchSourceList({ visible, selectedIds, readyIds, activeIds, retryingIds, disabled, emptyMessage, emptyHint, onSelectedIds, zh, matches, related, onOpen, onOpenProject, showSyncStatus }: {
+const WorkbenchSourceList = memo(function WorkbenchSourceList({ visible, selectedIds, readyIds, activeIds, retryingIds, disabled, emptyMessage, emptyHint, emptyActionLabel, onEmptyAction, onSelectedIds, zh, matches, related, onOpen, onOpenProject, showSyncStatus }: {
   showSyncStatus: boolean;
   matches?: Map<string, MessageSearchHit>;
   related?: Map<string, FocusSession[]>;
@@ -29,6 +29,8 @@ const WorkbenchSourceList = memo(function WorkbenchSourceList({ visible, selecte
   disabled: boolean;
   emptyMessage: string;
   emptyHint: string;
+  emptyActionLabel?: string;
+  onEmptyAction?: () => void;
   onSelectedIds: (ids: Set<string>) => void;
   zh: boolean;
 }) {
@@ -62,15 +64,16 @@ const WorkbenchSourceList = memo(function WorkbenchSourceList({ visible, selecte
         <small className="workbench-source-platform"><AIPlatformIcon platform={conversationPlatformGroup(conversation.platform)} />{platformName(conversation.platform,zh?"zh-CN":"en")}</small>
       </div>;
     })}
-    {!visible.length ? <div className="workbench-sync-empty"><div className="workbench-sync-empty-icon" aria-hidden="true"><SearchX size={20} /></div><strong>{emptyMessage}</strong><span>{emptyHint}</span></div> : null}
+    {!visible.length ? <div className="workbench-sync-empty"><div className="workbench-sync-empty-icon" aria-hidden="true"><SearchX size={18} /></div><strong>{emptyMessage}</strong><span>{emptyHint}</span>{emptyActionLabel && onEmptyAction ? <button type="button" className="workbench-empty-reset" onClick={onEmptyAction}>{emptyActionLabel}</button> : null}</div> : null}
   </div>;
 });
 
-export const WorkbenchSyncPanel = memo(function WorkbenchSyncPanel({ conversations, importJob: suppliedImportJob, importSource, selectedIds, onSelectedIds, onScan, onHydrate, onZip, onPause, onResume, onConnect, heading, onToggle, expanded = true, compact = false, initialImport = false, forceIntroductory = false, controlsHost,statusHost, sessions, onOpen, onOpenProject, onLinkProject, onUseSources, onPreviewAction, titleOnly = false }: {
+export const WorkbenchSyncPanel = memo(function WorkbenchSyncPanel({ conversations, importJob: suppliedImportJob, importSource, selectedIds, onSelectedIds, onScan, onHydrate, onZip, onPause, onResume, onConnect, heading, onToggle, expanded = true, compact = false, initialImport = false, forceIntroductory = false, controlsHost,statusHost, sessions, onOpen, onOpenProject, onLinkProject, onUseSources, onExportAgent, onPreviewAction, titleOnly = false }: {
   onPreviewAction?: () => void;
   titleOnly?: boolean;
   forceIntroductory?: boolean;
   onUseSources?: (ids: string[]) => void;
+  onExportAgent?: () => void;
   /** Saved projects: each row says which ones it belongs to, and selected rows can join one. */
   sessions?: FocusSession[];
   onOpen?: (id: string, message?: ConversationMessage, sourceRange?: MessageSourceRange) => void;
@@ -207,6 +210,15 @@ export const WorkbenchSyncPanel = memo(function WorkbenchSyncPanel({ conversatio
     catch (failure) { setCommandError(failure instanceof Error ? failure.message : zh ? "加入失败，请重试。" : "Could not add. Try again."); }
     finally { setSubmitting(false); }
   };
+  const resetFilters = useCallback(() => {
+    setFilter("all");
+    setPlatform("");
+    setQuery("");
+    setVisibleCount(8);
+  }, []);
+  const emptyActionLabel = conversations.length > 0 && (filter !== "all" || platform || query.trim())
+    ? (zh ? "查看全部对话" : "Show all conversations")
+    : undefined;
   const toggleMatching = () => {
     const next = new Set(selectedIds);
     for (const item of listed) {
@@ -238,36 +250,39 @@ export const WorkbenchSyncPanel = memo(function WorkbenchSyncPanel({ conversatio
     {statusHost?createPortal(syncStatus,statusHost):null}
     {!heading ? top : null}
     {expanded && !introductory && conversations.length > 0 ? <>
-      <div className="workbench-platform-row"><AIPlatformFilter conversations={conversations} value={platform} zh={zh} onChange={value=>{setPlatform(value);setVisibleCount(8);setSearchLayout(undefined);if(listRef.current)listRef.current.scrollTop=0;}}/></div>
-      <div className="workbench-sync-toolbar">
-      {showSync && <div className="workbench-sync-tabs" role="tablist" aria-label={zh ? "对话同步状态" : "Conversation sync status"}>{([
-        { id: "all", label: zh ? "全部" : "All", count: platformSources.length },
-        { id: "ready", label: zh ? "已同步" : "Synced", count: platformReady },
-        { id: "pending", label: zh ? "待同步" : "Pending", count: platformSources.length - platformReady },
-      ] as const).map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={filter === tab.id} onClick={() => { setFilter(tab.id); setVisibleCount(8); if (listRef.current) listRef.current.scrollTop = 0; }}><span>{tab.label}</span> <span className="source-count">{tab.count}</span></button>)}</div>}
-      <div className="workbench-sync-selection-actions"><label className="workbench-sync-search"><Search size={14} aria-hidden="true" /><span className="sr-only">{zh ? "搜索对话标题" : "Search conversation titles"}</span><input value={query} onBlur={() => {if(!query.trim())setSearchLayout(undefined);}} onChange={(event) => { preserveSearchLayout(); setQuery(event.target.value); setVisibleCount(8); if (listRef.current) listRef.current.scrollTop = 0; }} placeholder={!titleOnly && showSync && onOpen ? zh ? "搜索标题或内容" : "Search titles or content" : zh ? "搜索对话标题" : "Search conversation titles"} /></label></div>
+      <div className="workbench-filter-bar">
+        <div className="workbench-platform-row"><AIPlatformFilter conversations={conversations} value={platform} zh={zh} onChange={value=>{setPlatform(value);setVisibleCount(8);setSearchLayout(undefined);if(listRef.current)listRef.current.scrollTop=0;}}/></div>
+        <div className="workbench-sync-toolbar">
+        {showSync && <div className="workbench-sync-tabs" role="tablist" aria-label={zh ? "对话同步状态" : "Conversation sync status"}>{([
+          { id: "all", label: zh ? "全部" : "All", count: platformSources.length },
+          { id: "ready", label: zh ? "已同步" : "Synced", count: platformReady },
+          { id: "pending", label: zh ? "待同步" : "Pending", count: platformSources.length - platformReady },
+        ] as const).map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={filter === tab.id} onClick={() => { setFilter(tab.id); setVisibleCount(8); if (listRef.current) listRef.current.scrollTop = 0; }}><span>{tab.label}</span> <span className="source-count">{tab.count}</span></button>)}</div>}
+        <div className="workbench-sync-selection-actions"><label className="workbench-sync-search"><Search size={14} aria-hidden="true" /><span className="sr-only">{zh ? "搜索对话标题" : "Search conversation titles"}</span><input value={query} onBlur={() => {if(!query.trim())setSearchLayout(undefined);}} onChange={(event) => { preserveSearchLayout(); setQuery(event.target.value); setVisibleCount(8); if (listRef.current) listRef.current.scrollTop = 0; }} placeholder={!titleOnly && showSync && onOpen ? zh ? "搜索标题或内容" : "Search titles or content" : zh ? "搜索对话标题" : "Search conversation titles"} />{query ? <button type="button" className="workbench-search-clear" aria-label={zh ? "清空搜索" : "Clear search"} onClick={() => { setQuery(""); setSearchLayout(undefined); setVisibleCount(8); }}><X size={13} aria-hidden="true" /></button> : null}</label></div>
+        </div>
       </div>
       <div className="workbench-sync-list-header">
         <button className="workbench-match-selection" title={selectionLabel} aria-label={selectionLabel} aria-pressed={allMatchingSelected ? true : someMatchingSelected ? "mixed" : false} type="button" onClick={toggleMatching} disabled={!listed.length || searchPending}><SelectionIcon size={15} aria-hidden="true" />{zh ? "全选" : "Select all"}</button>
         <span className="workbench-list-col-meta">{zh ? `共 ${listed.length} 条对话` : `${listed.length} conversations`}</span>
       </div>
-      <div className={`workbench-sync-list-viewport ${listed.length <= 8 ? "is-short" : ""} ${!listed.length ? "is-empty" : ""}`} style={searchLayout ? {height:searchLayout.list,minHeight:searchLayout.list,maxHeight:searchLayout.list} : undefined} ref={listRef}><WorkbenchSourceList showSyncStatus={showSync} visible={visible} selectedIds={selectedIds} readyIds={readyIds} activeIds={activeIds} retryingIds={retryingIds} disabled={false} emptyMessage={!showSync ? (zh ? "没有找到相关对话" : "No matching conversations") : query.trim() ? zh ? "没有找到相关对话" : "No matching conversations" : platform && !platformSources.length ? zh ? "该平台暂无对话" : "No conversations from this AI yet" : filter === "ready" ? zh ? "暂无已同步的对话" : "No synced conversations yet" : zh ? "暂无待同步的对话" : "No pending conversations"} emptyHint={!showSync ? (zh ? "试试其他关键词或 AI 平台。" : "Try another keyword or AI platform.") : query.trim() ? zh ? "试试其他关键词，或切换 AI 分类与同步状态。" : "Try another keyword, AI platform or sync filter." : platform && !platformSources.length ? zh ? "导入该平台的对话文件后，就会显示在这里。" : "Import a conversation file from this AI to see it here." : zh ? "切换同步状态查看其他对话。" : "Switch the sync filter to see other conversations."} onSelectedIds={changeSelection} zh={zh} matches={matches} related={related} onOpen={onOpen} onOpenProject={onOpenProject} />{listed.length > visibleCount ? <button type="button" className="workbench-sync-more" onClick={() => setVisibleCount((count) => count + 40)}>{zh ? `加载更多（已显示 ${visible.length}/${listed.length} 条）` : `Load more (${visible.length}/${listed.length} shown)`}</button> : null}</div>
+      <div className={`workbench-sync-list-viewport ${listed.length <= 8 ? "is-short" : ""} ${!listed.length ? "is-empty" : ""}`} style={searchLayout ? {height:searchLayout.list,minHeight:searchLayout.list,maxHeight:searchLayout.list} : undefined} ref={listRef}><WorkbenchSourceList showSyncStatus={showSync} visible={visible} selectedIds={selectedIds} readyIds={readyIds} activeIds={activeIds} retryingIds={retryingIds} disabled={false} emptyMessage={!showSync ? (zh ? "没有找到相关对话" : "No matching conversations") : query.trim() ? zh ? "没有找到相关对话" : "No matching conversations" : platform && !platformSources.length ? zh ? "该平台暂无对话" : "No conversations from this AI yet" : filter === "ready" ? zh ? "暂无已同步的对话" : "No synced conversations yet" : zh ? "暂无待同步的对话" : "No pending conversations"} emptyHint={!showSync ? (zh ? "试试其他关键词或 AI 平台。" : "Try another keyword or AI platform.") : query.trim() ? zh ? "试试其他关键词，或切换 AI 分类与同步状态。" : "Try another keyword, AI platform or sync filter." : platform && !platformSources.length ? zh ? "导入该平台的对话文件后，就会显示在这里。" : "Import a conversation file from this AI to see it here." : zh ? "所有打开或导入的对话都已同步完成。" : "All imported conversations are already synced."} emptyActionLabel={emptyActionLabel} onEmptyAction={resetFilters} onSelectedIds={changeSelection} zh={zh} matches={matches} related={related} onOpen={onOpen} onOpenProject={onOpenProject} />{listed.length > visibleCount ? <button type="button" className="workbench-sync-more" onClick={() => setVisibleCount((count) => count + 40)}>{zh ? `加载更多（已显示 ${visible.length}/${listed.length} 条）` : `Load more (${visible.length}/${listed.length} shown)`}</button> : null}</div>
       {(selectedCount > 0 || (showSync && matchingPendingIds.length > 0)) ? <div ref={footerRef} className={`workbench-sync-footer${selectedCount > 0 ? " has-selection" : ""}`} style={searchLayout?.footer ? { minHeight: searchLayout.footer } : undefined}>
         <div className="workbench-selection-buttons">
           {selectedCount ? <div className="workbench-selection-summary"><span>{zh ? `已选 ${selectedCount} 条` : `${selectedCount} selected`}</span><button className="workbench-footer-icon" type="button" aria-label={zh ? `清空已选 ${selectedCount} 条` : `Clear all ${selectedCount} selected`} title={zh ? "清空选择" : "Clear selection"} onClick={() => onSelectedIds(new Set())}><X size={14} aria-hidden="true" /></button></div> : null}
         </div>
         <div className="workbench-footer-actions">
           {showSync && active && selectedAccepted ? <small className="workbench-selection-progress" role="status" title={selectedWaiting ? zh ? "平台限流或连接波动，正在等待重试" : "Waiting to retry after a platform or connection error" : zh ? "所选对话正在同步，排队项将优先读取" : "Selected conversations are syncing; queued selections have priority"}><span className="workbench-progress-dot" aria-hidden="true" />{selectedWaiting ? zh ? `${selectedWaiting} 等待重试` : `${selectedWaiting} waiting to retry` : [selectedActive ? zh ? `${selectedActive} 同步中` : `${selectedActive} syncing` : "", selectedPendingIds.length > selectedActive ? zh ? `${selectedPendingIds.length - selectedActive} 排队` : `${selectedPendingIds.length - selectedActive} queued` : ""].filter(Boolean).join(" · ")}</small> : null}
-          {selectedCount > 0 && projects.length > 0 && onLinkProject && !joining ? <button className="workbench-footer-icon" type="button" aria-label={zh ? "加入项目" : "Add to project"} title={zh ? "加入项目" : "Add to project"} onClick={() => { setJoining(true); setJoined(undefined); setCommandError(""); }}><FolderPlus size={16} aria-hidden="true" /></button> : null}
-          {selectedCount > 0 && onUseSources ? <button className="workbench-use-sources" type="button" aria-label={zh ? `用于本次整理 ${selectedCount} 条` : `Use ${selectedCount} for this task`} onClick={() => onUseSources(conversations.filter(item => selectedIds.has(item.id)).map(item => item.id))}>{zh ? "用于本次整理" : "Use for this task"}</button> : null}
+          {selectedCount > 0 && projects.length > 0 && onLinkProject && !joining ? <button className="workbench-join-project" type="button" aria-label={zh ? "加入项目" : "Add to project"} title={zh ? "将所选对话加入已有项目" : "Add selected conversations to an existing project"} onClick={() => { setJoining(true); setJoined(undefined); setCommandError(""); }}><FolderPlus size={14} aria-hidden="true" /><span>{zh ? "加入项目" : "Add to project"}</span></button> : null}
+          {selectedCount > 0 && onUseSources ? <button className={`workbench-use-sources${!(showSync && selectedPendingIds.length > 0 && !(active && selectedAccepted)) ? " is-primary" : ""}`} type="button" aria-label={zh ? `用 ${selectedCount} 条对话新建项目` : `Create project from ${selectedCount} conversations`} onClick={() => onUseSources(conversations.filter(item => selectedIds.has(item.id)).map(item => item.id))}>{zh ? "新建项目" : "New project"}</button> : null}
           {showSync && matchingPendingIds.length > 0 && !selectedCount ? <button type="button" disabled={Boolean(active) || searchPending || submitting} onClick={() => void requestSync(matchingPendingIds)}>{submitting ? zh ? "正在提交同步…" : "Requesting sync…" : query.trim() || filter !== "all" || platform ? zh ? `同步当前结果 ${matchingPendingIds.length} 条` : `Sync ${matchingPendingIds.length} matching` : zh ? `同步全部 ${matchingPendingIds.length} 条` : `Sync all ${matchingPendingIds.length}`}</button> : null}
-          {showSync && selectedSyncedIds.length > 0 && !selectedPendingIds.length && !active ? <button type="button" disabled={scanning || importingFile || submitting} title={zh ? "从 AI 平台重新读取所选对话的正文，替换已保存的内容" : "Read the selected conversations again from their AI and replace the saved copy"} onClick={() => void requestSync(selectedSyncedIds, true)}><RefreshCw size={14} aria-hidden="true" />{submitting ? zh ? "提交中…" : "Requesting…" : zh ? `重新同步 ${selectedSyncedIds.length} 条` : `Sync ${selectedSyncedIds.length} again`}</button> : null}
+          {showSync && selectedSyncedIds.length > 0 && !selectedPendingIds.length && !active ? <button type="button" disabled={scanning || importingFile || submitting} title={zh ? "从 AI 平台重新读取所选对话的正文，替换已保存的内容" : "Read the selected conversations again from their AI and replace the saved copy"} onClick={() => void requestSync(selectedSyncedIds, true)}><RefreshCw size={13} aria-hidden="true" />{submitting ? zh ? "提交中…" : "Requesting…" : zh ? `重新同步 ${selectedSyncedIds.length} 条` : `Sync ${selectedSyncedIds.length} again`}</button> : null}
           {showSync && selectedPendingIds.length > 0 && !(active && selectedAccepted) ? <button type="button" className="primary" disabled={scanning || importingFile || submitting} aria-label={submitting ? zh ? "正在提交同步…" : "Requesting sync…" : active ? zh ? `优先同步所选 ${selectedPendingIds.length} 条` : `Prioritize ${selectedPendingIds.length} selected` : zh ? `同步所选 ${selectedPendingIds.length} 条` : `Sync ${selectedPendingIds.length} selected`} onClick={() => void requestSync(selectedPendingIds)}>{submitting ? zh ? "提交中…" : "Requesting…" : active ? zh ? "优先同步" : "Sync first" : zh ? "同步所选" : "Sync selected"}</button> : null}
+          {selectedCount > 0 && onExportAgent ? <button type="button" className="workbench-export-agent" onClick={onExportAgent}><ArrowDownToLine size={14} aria-hidden="true"/>{zh ? "导出给 Agent" : "Export for agent"}</button> : null}
         </div>
       </div> : null}
     </> : null}
     {joining && selectedCount && onLinkProject ? <form className="workbench-sync-join" onSubmit={event => { event.preventDefault(); void join(); }}><select aria-label={zh ? "加入哪个项目" : "Choose a project"} value={target} onChange={event => setTarget(event.target.value)}><option value="">{zh ? "选择项目" : "Choose project"}</option>{projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select><button type="submit" className="primary" disabled={!target || submitting}>{zh ? `加入 ${selectedCount} 条` : `Add ${selectedCount}`}</button><button type="button" onClick={() => setJoining(false)}>{zh ? "取消" : "Cancel"}</button></form> : null}
-    {joined ? <p className="workbench-sync-joined" role="status">{joined.already ? zh ? `所选对话已在「${joined.title}」中。` : `The selected conversations are already in "${joined.title}".` : zh ? `已加入「${joined.title}」，在项目里点更新即可整理进来。` : `Added to "${joined.title}". Update the project to organize them.`}{onOpenProject ? <button type="button" onClick={() => onOpenProject(joined.id)}>{zh ? "查看项目" : "View project"}</button> : null}</p> : null}
+    {joined ? <p className="workbench-sync-joined" role="status">{joined.already ? zh ? `所选对话已在「${joined.title}」中。` : `The selected conversations are already in "${joined.title}".` : zh ? `已加入「${joined.title}」。` : `Added to "${joined.title}".`}{onOpenProject ? <button type="button" onClick={() => onOpenProject(joined.id)}>{zh ? "查看项目" : "View project"}</button> : null}</p> : null}
     {commandError ? <p className="workbench-sync-command-error" role="alert">{commandError}</p> : null}
   </section>;
   return heading ? <>{top}{content}</> : content;

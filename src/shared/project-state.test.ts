@@ -1,7 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { moduleSignature, projectStateChanges, projectStateModel, projectStateSignature, projectVersionSignature, validateProjectState } from "./project-state";
-import { projectSession, projectFixture, projectWire, projectText } from "../test/project-fixture";
-import { carryReviewNotes } from "../canvas/review-notes";
+import { describe,expect,it } from "vitest";
+import { moduleSignature,projectStateChanges,projectStateModel,projectStateSignature,projectVersionSignature,validateProjectState } from "./project-state";
+import { projectSession,projectFixture,projectWire,projectText } from "../test/project-fixture";
 it("moves edited-module relations to historical review without inheriting old proof",()=>{
  const session=projectSession(),original=structuredClone(session.projectState),module=session.projectState!.modules[0];session.projectMaintenance={modules:{[module.id]:{...module,purpose:"个人付款方案"}}};
  const model=projectStateModel(session)!;expect(model.modules[0]).toMatchObject({quote:"",evidenceIds:[],userEdited:true});expect(model.relations).toEqual([]);expect(model.pendingRelations).toHaveLength(1);expect(session.projectState).toEqual(original);
@@ -53,16 +52,6 @@ describe("maintained project state", () => {
     expect(projectStateModel(session)?.modules[0]).toMatchObject({ purpose: "我的职责定义", userEdited: true, changed: true });
     session.projectState!.modules = [];
     expect(projectStateModel(session)?.modules[0]).toMatchObject({ purpose: "我的职责定义", missing: true });
-  });
-  it("preserves task records and edits across revisions without making stale AI actions look completed", () => {
-    const previous = projectSession();
-    previous.projectMaintenance = { actions: { "action:test": { text: "完成规则校验测试", done: true }, "user:task": { text: "联系试用者", done: false } } };
-    const next = { ...projectFixture, id: "new", sections: [{ ...projectFixture.sections[0], body: "新的讨论内容" }] };
-    const carried = { ...next, ...carryReviewNotes(previous, next) };
-    expect(projectStateModel(carried)?.stale).toBe(true);
-    expect(projectStateModel(carried)?.actions[0].done).toBe(false);
-    expect(projectStateModel(carried)?.actions.some(item => item.personal && item.text === "联系试用者")).toBe(true);
-    expect(carried.projectMaintenance?.actions?.["action:test"].done).toBe(true);
   });
   it("ignores query excerpts and personal cards in the material signature, but invalidates source/body edits", () => {
     const session = projectSession(), signature = projectStateSignature(session);

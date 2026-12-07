@@ -10,7 +10,6 @@ import { WorkspaceEvidenceContext } from "../workspace-evidence-context";
 import type { WikiKnowledgeUnit } from "../../shared/wiki-knowledge";
 import { sourceMessageSignature } from "../../shared/source-signature";
 import { readSessionSource } from "../../storage/source-versions";
-import { withWikiEvidenceOmitted, wikiCoverageItems } from "../../shared/wiki-coverage-notices";
 
 afterEach(() => { cleanup(); vi.mocked(readSessionSource).mockClear(); });
 vi.mock("../../storage/source-versions", async importOriginal => ({
@@ -33,34 +32,6 @@ it("keeps saved sidebar decisions with chapter links and leaves loose questions 
  fireEvent.click(within(saved.closest("li")!).getByRole("button",{name:"查看章节"}));
  expect(onRead).toHaveBeenCalledWith("firmware",undefined);
 });
-it("opens a blocked knowledge item from evidence review and can keep it omitted without confirming it", async () => {
- const {session,messages}=contextKnowledge(), source=messages[1];
- const unit:WikiKnowledgeUnit={id:"reference-gap",subject:"StudyDash",facet:"参考价值",statement:"包含尚待核对的数据范围。",
-  kind:"fact",details:[],delivery:"unknown",adoption:{status:"unknown"},about:{name:"StudyDash",role:"reference"},
-  evidence:{evidenceId:"missing-ref",conversationId:source.conversationId,messageId:source.id,messageIndex:1,role:"assistant",pasted:false,
-    quote:"已保留的原始摘录。",sourceSignature:sourceMessageSignature(source.content)}};
- session.wikiKnowledge={version:1,status:"partial",generatedAt:1,materials:1,draft:{version:1,generatedAt:1,status:"complete",report:{},chapters:[]},
-  batches:[{status:"ok",sourceIds:["missing-ref"],rejected:{},units:[unit],fidelityResults:{
-    [unit.id]:{version:11,signature:"checked",blocked:true,reasons:["assertion topic: different heading"]}}}]};
- vi.mocked(readSessionSource).mockResolvedValueOnce([source]);
- const onOmitEvidence=vi.fn().mockResolvedValue(undefined);
- const view=render(<DocumentOverview session={session} zh onRead={vi.fn()} onLocate={vi.fn()} onOmitEvidence={onOmitEvidence}/>);
- fireEvent.click(screen.getByRole("button",{name:"核对依据 · 1"}));
- const queue=within(screen.getByRole("region",{name:"待核对知识点"}));
- fireEvent.click(queue.getByText("StudyDash · 参考价值"));
- expect(queue.getByText("已保留的原始摘录。")).toBeInTheDocument();
- fireEvent.click(queue.getByRole("button",{name:"查看原始消息"}));
- expect(await queue.findByText("原始消息")).toBeInTheDocument();
- expect(readSessionSource).toHaveBeenCalledWith(session, source.conversationId, source.id, undefined);
- fireEvent.click(queue.getByRole("button",{name:"保留省略"}));
- expect(onOmitEvidence).toHaveBeenCalledWith(unit,true);
- const saved=withWikiEvidenceOmitted(session.wikiKnowledge,unit,true);
- expect(wikiCoverageItems(saved)[0].omitted).toBe(true);
- expect(saved.decisions).toBeUndefined();
- view.rerender(<DocumentOverview session={{...session,wikiKnowledge:saved}} zh onRead={vi.fn()} onLocate={vi.fn()} onOmitEvidence={onOmitEvidence}/>);
- expect(queue.getByText(/已保留省略/u)).toBeInTheDocument();
-});
-
 it("shows incomplete title editing and lets users review a suggested name without applying it automatically",()=>{
  const session=contextKnowledge().session,onRename=vi.fn();
  session.wikiTitleReview={version:2,status:"partial",requested:3,accepted:2,rejected:[{id:"c:0",reason:"missing"}]};
@@ -124,6 +95,8 @@ it("lays out its heading and inline header tools cleanly",()=>{
  expect(row).toHaveTextContent("文档总览");expect(container.querySelector(".document-overview-heading > h1")).toHaveTextContent(session.title);
  const evidence=within(screen.getByRole("navigation",{name:"文档工具"})).getByRole("button",{name:"核对依据"});
  expect(evidence).toHaveAttribute("title","核对依据");
+  expect(evidence).toHaveClass("wiki-chapter-tool", "has-attention");
+  expect(evidence).toHaveTextContent("核对依据");
  expect(container.querySelector(".document-overview-heading small")).toBeNull();
 });
 it("keeps plan content without mounting sources and history in the overview",async()=>{

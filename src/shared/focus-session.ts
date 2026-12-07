@@ -111,7 +111,7 @@ export interface FocusSection {
   evidenceReview?: { mode?: "manual"; status: "unanchored" | "partial" | "anchored" | "verified"; invalidClaims: number; checkedClaims: number; totalClaims: number;
     coverage?: { version: number; signature: string; importantStatements: number; uncoveredStatements: number } };
   /** Local authored cards are personal understanding, not generated historical evidence. */
-  origin?: "user";
+  origin?: "user" | "markdown";
   userEdited?: boolean;
   /** Local route within this chapter. Kept separately from the project chapter order. */
   understandingPath?: FocusSection[];

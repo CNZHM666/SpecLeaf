@@ -1,10 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach,beforeEach,describe,expect,it,vi } from "vitest";
 import type { AISettings } from "../shared/types";
 import { createAIProvider } from "./provider";
-import { requestMessages } from "./request-policy";
-import { MIN_CACHEABLE_PREFIX_CHARACTERS, cacheablePrefix, resetPromptCacheTracking, splitCacheablePrefix } from "./prompt-cache";
-import { WIKI_COMPOSITION_INSTRUCTIONS } from "./wiki-composition-instructions";
-import { topicPlanInstructions } from "./wiki-topic-plan";
+import { cacheablePrefix,resetPromptCacheTracking,splitCacheablePrefix } from "./prompt-cache";
 
 const settings = (provider: AISettings["provider"], baseUrl: string, model = "model-a"): AISettings => ({ id: "ai-settings", provider, baseUrl, apiKey: "test-secret", model, streaming: false, updatedAt: 1 });
 const stable = `${"Stable writing rules. ".repeat(260)}`;
@@ -24,15 +21,6 @@ describe("provider prompt cache prefix", () => {
     expect(splitCacheablePrefix("short").prefix).toBe("short");
     expect(cacheablePrefix("short")).toBeUndefined();
   });
-
-  it("keeps real Wiki writing batches on one identical cacheable prefix", () => {
-    const wire = (owner: string) => requestMessages({ taskType: "focus_session", system: WIKI_COMPOSITION_INSTRUCTIONS + topicPlanInstructions([{ ownerId: owner, title: owner, question: owner, group: "", sectionIds: [owner] }]),
-      prompt: JSON.stringify({ intent: "Organize", mode: "work", strategy: "work", locale: "en", coverage: { stage: "synthesis", final: true }, passages: [{ id: `p-${owner}`, text: "Source", wikiOwnerId: owner }], wikiTopics: [{ ownerId: owner, title: owner, question: owner }] }) })[0].content;
-    const first = cacheablePrefix(wire("chapter-a")), second = cacheablePrefix(wire("chapter-b"));
-    expect(first).toBeDefined();
-    expect(first!.length).toBeGreaterThanOrEqual(MIN_CACHEABLE_PREFIX_CHARACTERS);
-    expect(second).toBe(first);
-  });
 });
 
 describe("Anthropic prompt caching", () => {
@@ -50,7 +38,7 @@ describe("Anthropic prompt caching", () => {
     const blocks = bodyOf(fetchMock, 1).system as Array<{ text: string; cache_control?: unknown }>;
     expect(blocks[0]).toMatchObject({ type: "text", text: stable, cache_control: { type: "ephemeral" } });
     expect(blocks[1].cache_control).toBeUndefined();
-    expect(blocks.map(block => block.text).join("")).toBe(requestMessages(request(batchSystem("b")))[0].content);
+    expect(blocks.map(block => block.text).join("")).toBe(batchSystem("b") + "\nReturn strict JSON.");
     expect(usage[0]).toMatchObject({ inputTokens: 1300, cachedInputTokens: 1200 });
   });
 
@@ -100,6 +88,6 @@ describe("Gemini implicit caching", () => {
     const usage: unknown[] = [];
     await createAIProvider(settings("gemini", "https://generativelanguage.googleapis.com/v1beta", "gemini-test")).generateStructured({ ...request(batchSystem("a")), onUsage: value => usage.push(value) });
     expect(usage[0]).toMatchObject({ inputTokens: 3000, cachedInputTokens: 2048 });
-    expect(bodyOf(fetchMock, 0).systemInstruction.parts[0].text).toBe(requestMessages(request(batchSystem("a")))[0].content);
+    expect(bodyOf(fetchMock, 0).systemInstruction.parts[0].text).toBe(batchSystem("a") + "\nReturn strict JSON.");
   });
 });

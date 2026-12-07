@@ -46,12 +46,12 @@
 .reader-guide-prose .wiki-table-heading-title strong { font-size: 13.5px; font-weight: 600; color: var(--text); }
 .reader-guide-prose .wiki-table-heading > :is(a,details) { flex: none; margin-inline-start: auto; font-size: 12px; }
 .conversation-answer-markdown.reader-guide-prose a[href^="#atlas-original-"] {
-  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-  min-width: 0; height: 21px; margin: 0 2px 0 4px; padding: 0 7px;
-  border: 1px solid var(--border); border-radius: 999px;
-  background: var(--surface-solid); color: var(--muted);
-  font-size: 11px; font-weight: 550; line-height: 1; text-decoration: none;
-  vertical-align: 0.08em; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 0; max-width: 100%; min-height: 21px; margin: 0 2px; padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--border)); border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-solid)); color: var(--accent);
+  font-size: 11.5px; font-weight: 550; line-height: 1.15; text-decoration: none;
+  vertical-align: .07em; cursor: pointer;
   transition: background-color .14s ease, border-color .14s ease, color .14s ease;
 }
 .conversation-answer-markdown.reader-guide-prose a[href^="#atlas-original-"]::after {

@@ -1,9 +1,8 @@
-import { expect, it } from "vitest";
-import type { WikiDraftChapter, WikiKnowledgeUnit } from "../shared/wiki-knowledge";
-import { englishDraftPunctuation, englishPunctuation, joinSentence, withStop } from "../shared/wiki-sentences";
-import { decidedValuesNotes, reportedStatusRows } from "../shared/wiki-section-status";
+import { expect,it } from "vitest";
+import type { WikiDraftChapter,WikiKnowledgeUnit } from "../shared/wiki-knowledge";
+import { englishDraftPunctuation,englishPunctuation,joinSentence,withStop } from "../shared/wiki-sentences";
+import { decidedValuesNotes,reportedStatusRows } from "../shared/wiki-section-status";
 import { droppedEmptyHeadings } from "./wiki-stray-paragraphs";
-import { namedListItems } from "./wiki-knowledge-write";
 import { similarStatements } from "../shared/wiki-knowledge";
 
 const unit = (id: string, statement: string, extra: Partial<WikiKnowledgeUnit> = {}, section?: string): WikiKnowledgeUnit => ({ id, subject: "", statement, kind: "decision", details: [], evidence: { evidenceId: id, conversationId: "c", messageId: id, messageIndex: 1, role: "assistant", pasted: false, quote: statement, ...(section ? { section } : {}) }, adoption: { status: "proposal" }, delivery: "unknown", ...extra });
@@ -39,13 +38,6 @@ it("drops a subtopic heading left with nothing under it, and keeps one with text
   const chapter: WikiDraftChapter = { id: "a", title: "A", question: "", group: "", body: "The chart is built.\n\n### Current Status\n\n### Launch Plan\n\n1. Week 1.\n\n### Empty end\n", paragraphs: [], problems: [] };
   expect(droppedEmptyHeadings([chapter])).toBe(1);
   expect(chapter.body).toBe("The chart is built.\n\n### Launch Plan\n\n1. Week 1.");
-});
-
-it("labels list items by the heading their units stood under when the list spans several", () => {
-  const bar = unit("bar", "The top bar is fixed at 48px.", {}, "Dashboard top bar"), icon = unit("icon", "Shows a 20px plus icon.", {}, "Add button"), radius = unit("radius", "Corner radius is 12px.", {}, "Add button");
-  const paragraph = { text: "- Fixed at 48px for both desktop and mobile.\n- Displays a 20px plus icon.\n- Corner radius is 12px.", claims: [{ text: "Fixed at 48px for both desktop and mobile.", unitIds: ["bar"] }, { text: "Displays a 20px plus icon.", unitIds: ["icon"] }, { text: "Corner radius is 12px.", unitIds: ["radius"] }] };
-  expect(namedListItems(paragraph, new Map([bar, icon, radius].map(item => [item.id, item])))).toBe(true);
-  expect(paragraph.text).toBe("- **Dashboard top bar**：Fixed at 48px for both desktop and mobile.\n- **Add button**：Displays a 20px plus icon.\n- Corner radius is 12px.");
 });
 
 it("says which values of a subtopic are the user's when most are not", () => {

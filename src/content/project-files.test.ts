@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { AtlasMessage } from "../shared/messages";
+import { PROJECT_FILE_DRAG } from "../shared/project-files";
 import { attachComposerFile, watchComposerFiles } from "./project-files";
 
 class TestTransfer {
@@ -19,13 +20,13 @@ afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); vi.unst
 
 it("uses the matching file picker when there are multiple attachment inputs", () => {
   vi.stubGlobal("DataTransfer", TestTransfer);
-  document.body.innerHTML = `<form><div contenteditable="true"></div>
+  document.body.innerHTML = `<form id="composer"><div contenteditable="true"></div>
     <input id="upload-photos" type="file" accept="image/*">
-    <input id="upload-files" type="file" accept=".pdf,.txt">
-    </form>`;
+    </form>
+    <input form="composer" id="attachment" type="file" accept=".pdf,.txt">`;
   const composer = document.querySelector<HTMLElement>("[contenteditable]")!;
   const photos = document.querySelector<HTMLInputElement>("#upload-photos")!;
-  const files = document.querySelector<HTMLInputElement>("#upload-files")!;
+  const files = document.querySelector<HTMLInputElement>("#attachment")!;
   // jsdom does not implement assigning a browser-created FileList.
   Object.defineProperty(files, "files", { value: [], writable: true });
   const change = vi.fn();
@@ -121,5 +122,42 @@ it("auto-saves uploads from a detached body-level picker and full-page dropzone 
       composedPath: () => [overlay, document.querySelector("main")!, document.body, document, window],
     } as unknown as Event);
     await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledWith({ type: "ATLAS_PROJECT_FILE_FINISH", token: "t-board.png" }));
+  } finally { watcher.dispose(); }
+});
+
+it("accepts Sidecar dragover and drop across the wider chat area on Gemini-like composers", async () => {
+  document.body.innerHTML = `<main><section class="chat-area"><div class="input-bar"><div class="rich-textarea"><div class="ql-container"><div class="ql-editor" contenteditable="true"></div></div></div></div></section></main>`;
+  const chatArea = document.querySelector<HTMLElement>(".chat-area")!;
+  const composer = document.querySelector<HTMLElement>(".ql-editor")!;
+  vi.stubGlobal("location", { href: "https://gemini.google.com/app/test" });
+  const sendMessage = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  const listeners = vi.spyOn(window, "addEventListener");
+  const watcher = watchComposerFiles(() => "gemini:test", () => composer, () => true);
+  try {
+    const dragoverListener = listeners.mock.calls.find(([name]) => name === "dragover")?.[1] as EventListener;
+    const preventDragover = vi.fn();
+    const dragTransfer = { types: [PROJECT_FILE_DRAG], dropEffect: "none" };
+    dragoverListener({
+      type: "dragover", target: chatArea, dataTransfer: dragTransfer,
+      preventDefault: preventDragover,
+      composedPath: () => [chatArea, document.querySelector("main")!, document.body, document, window],
+    } as unknown as Event);
+    expect(preventDragover).toHaveBeenCalledOnce();
+    expect(dragTransfer.dropEffect).toBe("copy");
+
+    const dropListener = listeners.mock.calls.find(([name]) => name === "drop")?.[1] as EventListener;
+    const preventDrop = vi.fn();
+    const stopDrop = vi.fn();
+    dropListener({
+      type: "drop", isTrusted: true,
+      dataTransfer: { files: [], getData: (format: string) => (format === PROJECT_FILE_DRAG ? "drag-token-1" : "") },
+      preventDefault: preventDrop, stopImmediatePropagation: stopDrop,
+      composedPath: () => [chatArea, document.querySelector("main")!, document.body, document, window],
+    } as unknown as Event);
+    expect(preventDrop).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalledWith({
+      type: "ATLAS_PROJECT_FILE_DROP", conversationId: "gemini:test", token: "drag-token-1",
+    }));
   } finally { watcher.dispose(); }
 });

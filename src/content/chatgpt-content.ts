@@ -4,7 +4,7 @@ import { findQuestionBlock, looseText, pageRoots, shadowOf } from "./question-te
 import type { AtlasMessage, CaptureCommandResponse } from "../shared/messages";
 import { buildConversationCapture } from "./capture-builder";
 import { PageCapture } from "./page-capture";
-import { chatGPTComposer, DOMChatGPTAdapter, usesCurrentChatGPTMarkup } from "./chatgpt-adapter";
+import { chatGPTComposer, DOMChatGPTAdapter } from "./chatgpt-adapter";
 import { ChatGPTSyncAdapter, ChatGPTSyncError } from "../sync/chatgpt-sync-adapter";
 import { ConversationNavigator } from "./conversation-navigator";
 import { pageTheme, watchPageTheme } from "./page-theme";
@@ -14,11 +14,16 @@ import { watchComposerFiles } from "./project-files";
 
 const adapter = new DOMChatGPTAdapter();
 const syncAdapter = new ChatGPTSyncAdapter();
-const pageCapture = new PageCapture(() => usesCurrentChatGPTMarkup() ? Promise.resolve(null) : buildConversationCapture(adapter), async capture => {
-  const response = await chrome.runtime.sendMessage({type:"ATLAS_CAPTURE_BATCH",capture} satisfies AtlasMessage) as CaptureCommandResponse | undefined;
-  return response ?? {ok:false,error:"The ChatAtlas background service did not respond."};
+const isStreaming = () => Boolean(document.querySelector('main [data-is-streaming="true"], [data-testid="stop-button"], [data-testid="stop-generation-button"]'));
+const pageCapture = new PageCapture(async () => {
+  if (isStreaming()) return null;
+  const address = location.href;
+  const snapshot = await buildConversationCapture(adapter);
+  return location.href === address && !isStreaming() ? snapshot : null;
+}, async (capture, manual) => {
+  const response = await chrome.runtime.sendMessage({ type: "ATLAS_SYNC_OBSERVATION", capture, manual } satisfies AtlasMessage) as CaptureCommandResponse | undefined;
+  return response ?? {ok:false,error:"The SpecLeaf background service did not respond."};
 });
-const persistCurrentConversation = (force = false) => pageCapture.capture(force);
 const scheduleCapture = (delay = 650) => pageCapture.schedule(delay);
 const projectFiles = watchComposerFiles(() => adapter.detectConversation()?.id ?? "", chatGPTComposer, extensionAlive);
 
@@ -26,11 +31,11 @@ chrome.runtime.onMessage.addListener((message: AtlasMessage, _sender, sendRespon
   if (message.type === "ATLAS_PROJECT_FILE_RECEIVE") { sendResponse(projectFiles.receive(message)); return false; }
   if (message.type === "ATLAS_PROJECT_FILE_DRAG_READY") { sendResponse(projectFiles.arm(message)); return false; }
   if (message.type === "ATLAS_FILL_COMPOSER") {
-    void (message.undo ? clearProjectComposer(message.text, message.conversationId) : fillProjectComposer(message.text, message.conversationId)).then(sendResponse).catch(error => { console.warn("[ChatAtlas] insert", "error", error); sendResponse({ ok: false, reason: "failed" }); });
+    void (message.undo ? clearProjectComposer(message.text, message.conversationId) : fillProjectComposer(message.text, message.conversationId)).then(sendResponse).catch(error => { console.warn("[SpecLeaf] insert", "error", error); sendResponse({ ok: false, reason: "failed" }); });
     return true;
   }
   if (message.type === "ATLAS_LOCATE_MESSAGE") {
-    void locateDiscussion(adapter, message.conversationId, message.identity).then(ok => { if (!ok) reportLocate(message.conversationId, message.identity); return ok; }).then(ok => sendResponse({ ok, ...(!ok ? { error: "暂未在页面上定位到这条讨论，可点书本图标在 Reader 阅读。", ...(adapter.lastReveal ? { reader: adapter.lastReveal } : {}) } : {}) })).catch(error => { console.warn("[ChatAtlas] locate error", error instanceof Error ? `${error.message}
+    void locateDiscussion(adapter, message.conversationId, message.identity).then(ok => { if (!ok) reportLocate(message.conversationId, message.identity); return ok; }).then(ok => sendResponse({ ok, ...(!ok ? { error: "暂未在页面上定位到这条讨论，可点书本图标在 Reader 阅读。", ...(adapter.lastReveal ? { reader: adapter.lastReveal } : {}) } : {}) })).catch(error => { console.warn("[SpecLeaf] locate error", error instanceof Error ? `${error.message}
 ${error.stack ?? ""}` : String(error)); sendResponse({ ok: false, error: "本次自动定位未完成，请重试。" }); });
     return true;
   }
@@ -40,8 +45,12 @@ ${error.stack ?? ""}` : String(error)); sendResponse({ ok: false, error: "本次
     sendResponse({ ready: true, conversation: adapter.detectConversation() });
     return false;
   }
-  if (message.type === "ATLAS_CAPTURE_NOW") {
-    void persistCurrentConversation(true)
+  if (message.type === "ATLAS_CAPTURE_NOW" || message.type === "ATLAS_CHECK_SYNC") {
+    if (message.type === "ATLAS_CAPTURE_NOW" && message.pageUrl !== undefined && message.pageUrl !== location.href) {
+      sendResponse({ ok: false, error: "The chat changed." }); return false;
+    }
+    if (message.conversationId && message.conversationId !== adapter.detectConversation()?.id) { sendResponse({ ok: false, error: "Conversation changed." }); return false; }
+    void pageCapture.capture(true, message.type === "ATLAS_CAPTURE_NOW")
       .then(sendResponse)
       .catch((error: unknown) => sendResponse({
         ok: false,
@@ -52,7 +61,7 @@ ${error.stack ?? ""}` : String(error)); sendResponse({ ok: false, error: "本次
   if (message.type === "ATLAS_SYNC_LIST" || message.type === "ATLAS_SYNC_DETAIL" || message.type === "ATLAS_SYNC_SESSION") {
     const request = message.type === "ATLAS_SYNC_LIST"
       ? syncAdapter.list(message.offset, message.limit, message.archived)
-      : message.type === "ATLAS_SYNC_DETAIL" ? syncAdapter.getConversation(message.conversationId) : syncAdapter.isAvailable();
+      : message.type === "ATLAS_SYNC_DETAIL" ? syncAdapter.getConversation(message.conversationId, message.textFirst) : syncAdapter.isAvailable();
     void request.then((value) => sendResponse({ ok: true, value })).catch((error: unknown) => sendResponse({ ok: false, error: error instanceof Error ? error.message : "ChatGPT sync failed.", retryable: error instanceof ChatGPTSyncError && error.retryable, category: error instanceof ChatGPTSyncError ? error.category : "unknown", status: error instanceof ChatGPTSyncError ? error.status : undefined, retryAfterMs: error instanceof ChatGPTSyncError ? error.retryAfterMs : undefined }));
     return true;
   }
@@ -71,7 +80,7 @@ export function onExecute(): void {
   if (active) return;
   active = true;
   pageCapture.resume();
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-is-streaming", "aria-busy"] });
   scheduleCapture(250);
 }
 window.addEventListener("pagehide", () => { active = false; observer.disconnect(); pageCapture.pause(); });
@@ -85,8 +94,8 @@ void chrome.runtime.sendMessage({
 
 /** A diagnostic must never turn a finished locate into an error. */
 function reportLocate(conversationId: string, identity: { messageId?: string; text?: string }) {
-  try { console.warn("[ChatAtlas] locate " + JSON.stringify(locateDiagnostics(conversationId, identity))); }
-  catch (error) { console.warn("[ChatAtlas] locate diagnostics failed", String(error)); }
+  try { console.warn("[SpecLeaf] locate " + JSON.stringify(locateDiagnostics(conversationId, identity))); }
+  catch (error) { console.warn("[SpecLeaf] locate diagnostics failed", String(error)); }
 }
 
 /** Page structure only (counts and attribute names), never message text, so a failed locate can be explained. */

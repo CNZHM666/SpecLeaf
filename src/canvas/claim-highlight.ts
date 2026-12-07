@@ -89,7 +89,7 @@ const BARS = { strict: { cover: .4, shared: 4 }, loose: { cover: .25, shared: 3 
 
 /** Sentences closest in wording to one or more texts (a conclusion, its quote, the unit it was written from): the best
  * one or two, for text that restates its source in its own words and so has no literal quote or marker to find. */
-export function similarSentenceRanges(root: HTMLElement | null, original: string | string[], limit = 2, bar: keyof typeof BARS = "strict", headings = false): Range[] {
+export function similarSentenceRanges(root: HTMLElement | null, original: string | string[], limit = 2, bar: keyof typeof BARS = "strict", headings = false, singlePassage = false): Range[] {
   const texts=(Array.isArray(original) ? original : [original]).filter(text => text?.trim());
   const sources = texts.map(meaningTerms).filter(terms => terms.size >= 3);
   if (!root || !sources.length || limit <= 0) return [];
@@ -123,7 +123,7 @@ export function similarSentenceRanges(root: HTMLElement | null, original: string
     fragments.push({block,text,nodes});
     const locate = (offset: number): [Text, number] => { let index = starts.length - 1; while (index > 0 && starts[index] > offset) index--; return [nodes[index], Math.min(nodes[index].data.length, offset - starts[index])]; };
     const code=block.tagName==="PRE";
-    const passages=code ? (()=>{
+    const passages=code && !singlePassage ? (()=>{
       // Numbered instructions and vertical flows are one passage, even when a
       // single line ("设计") is too short to match safely on its own.
       const lines=[...text.matchAll(/[^\r\n]+/gu)].filter(line=>meaningTerms(line[0]).size);
@@ -134,7 +134,10 @@ export function similarSentenceRanges(root: HTMLElement | null, original: string
         windows.push({text:text.slice(start,end),index:start});
       }
       return windows;
-    })() : [...text.matchAll(/(?:[^。！？!?；;\n.]|\.(?!\s))+(?:[。！？!?；;]|\.(?=\s|$))?/gu)].map(match=>({text:match[0],index:match.index}));
+    })() : [...text.matchAll(/(?:[^。！？!?；;\n.]|\.(?!\s))+(?:[。！？!?；;]|\.(?=\s|$))?/gu)].flatMap(match =>
+      singlePassage && match[0].length > 120
+        ? [...match[0].matchAll(/[^，,]+[，,]?/gu)].map(clause => ({ text: clause[0], index: match.index + clause.index }))
+        : [{ text: match[0], index: match.index }]);
     for (const match of passages) {
       const sentence = match.text, score=scorePassage(sentence,code);
       if (!score) continue;
@@ -147,7 +150,7 @@ export function similarSentenceRanges(root: HTMLElement | null, original: string
   const byBlock=new Map(fragments.map(fragment=>[fragment.block,fragment]));
   const isProse=(block: Element)=>block.matches("p,li,blockquote");
   const matchedTerms=(text:string)=>[...meaningTerms(text)].filter(term=>sources[0].has(term));
-  for(const first of fragments){
+  for(const first of singlePassage ? [] : fragments){
     if(!isProse(first.block)||required.length&&!evidenceConditionLabel(first.text))continue;
     const covered=new Set(required.length?[]:matchedTerms(first.text));
     if(!required.length&&covered.size<2)continue;
@@ -183,11 +186,11 @@ export function similarSentenceRanges(root: HTMLElement | null, original: string
 
 /** For a passage known to be the source: the strict match first, then the looser one, so a cited original whose words
  * were reworded or summarised still shows where the conclusion came from. */
-export function derivedSentenceRanges(root: HTMLElement | null, texts: Array<string | undefined>, limit = 2): Range[] {
+export function derivedSentenceRanges(root: HTMLElement | null, texts: Array<string | undefined>, limit = 2, singlePassage = false): Range[] {
   const wanted = [...new Set(texts.filter((text): text is string => Boolean(text?.trim())))];
-  const strict = similarSentenceRanges(root, wanted, limit, "strict", true);
+  const strict = similarSentenceRanges(root, wanted, limit, "strict", true, singlePassage);
   // A loose match on headings marks whole sections ("三、完整用户使用流程" and every step under it): sentences only.
-  return strict.length ? strict : similarSentenceRanges(root, wanted, limit, "loose", false);
+  return strict.length ? strict : similarSentenceRanges(root, wanted, limit, "loose", false, singlePassage);
 }
 
 /** Each named item of a scope claim ("计时控制、后台运行、到点提醒…") where the original names it, the first time:

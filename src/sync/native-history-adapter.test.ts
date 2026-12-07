@@ -59,6 +59,46 @@ describe("native history protocols", () => {
     expect(capture.messages.map(message => message.content)).toEqual(["First question", "First answer", "Second question", "Second answer"]);
     expect(capture.conversation.historyCoverage).toBe("complete");
   });
+  it("keeps paginating Gemini chats with image-only prompts, empty replies, wrapped cursors and no prior list call", async () => {
+    const s = source("gemini", "https://gemini.google.com");
+    const attachmentTurn = [[null, "r2"], null, [[""], null, [["https://example.test/shot.png", "screenshot.png"]]], [[["rc-r2", [""]]]], [1700000002]];
+    const transport = vi.fn<NativeTransport>()
+      .mockResolvedValueOnce(reply([[attachmentTurn], ["page-2"]]))
+      .mockResolvedValueOnce(reply([[turn("r1", "First question", "First answer")], null]));
+    const capture = await new NativeHistoryAdapter(s, transport).detail({ id: "gemini:a", platform: "gemini", title: "A", url: "", updatedAt: 1, messageCount: null });
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(transport.mock.calls[0][1].rpc).toBe("hNvQHb");
+    expect(transport.mock.calls[1][1].body).toEqual(["c_a", 100, "page-2", 1, [0], [4], null, 1]);
+    expect(capture.messages.map(message => message.content)).toEqual(["First question", "First answer", "![图片](<https://example.test/shot.png>)\n\n【附件 screenshot.png】"]);
+  });
+  it("extracts extensionless Google image URLs on both Gemini uploads and text+image replies", async () => {
+    const s = { ...source("gemini", "https://gemini.google.com"), account: "account-a" };
+    const uploadUrl = "https://lh3.googleusercontent.com/gg/upload-photo-token";
+    const generatedUrl = "https://lh3.googleusercontent.com/rd-gg/generated-diagram";
+    const imageTurn = [
+      [null, "r1"], null,
+      [["帮我解这道复变题"], null, [[uploadUrl]]],
+      [[["rc-r1", ["解法如下：使用留数定理。"], null, null, null, null, null, null, null, null, null, null, [[generatedUrl]]]]],
+      [1700000001],
+    ];
+    const transport = vi.fn<NativeTransport>().mockResolvedValueOnce(reply([[imageTurn], null]));
+    const capture = await new NativeHistoryAdapter(s, transport).detail({ id: "gemini:img", platform: "gemini", title: "复变", url: "", updatedAt: 1, messageCount: null, sourceAccount: "account-a" });
+    expect(capture.messages[0].content).toContain(`![图片](<${uploadUrl}>)`);
+    expect(capture.messages[1].content).toContain("解法如下：使用留数定理。");
+    expect(capture.messages[1].content).toContain(`![图片](<${generatedUrl}>)`);
+  });
+  it("resolves Claude organization automatically during direct conversation detail sync", async () => {
+    const s = source("claude", "https://claude.ai");
+    const transport = vi.fn<NativeTransport>()
+      .mockResolvedValueOnce(reply([{ uuid: "org-1" }]))
+      .mockResolvedValueOnce(reply({ uuid: "chat-1", name: "Claude chat", chat_messages: [
+        { uuid: "m1", sender: "human", text: "Hello" },
+        { uuid: "m2", sender: "assistant", text: "Hi there" },
+      ] }));
+    const capture = await new NativeHistoryAdapter(s, transport).detail({ id: "claude:chat-1", platform: "claude", source: "claude_history", title: "Claude chat", url: "https://claude.ai/chat/chat-1", updatedAt: 1, messageCount: null });
+    expect(capture.conversation.source).toBe("claude_history:org-1");
+    expect(capture.messages.map(message => message.content)).toEqual(["Hello", "Hi there"]);
+  });
   it("rejects malformed and unconfirmed terminal pages instead of completing early", async () => {
     const adapter = new NativeHistoryAdapter(source("deepseek"), async () => reply({ data: { biz_data: { chat_sessions: [] } } }));
     await expect(adapter.list()).rejects.toThrow("format changed");

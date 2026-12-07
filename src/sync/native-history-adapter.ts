@@ -29,6 +29,32 @@ const more = (flag: unknown, cursor: unknown): string | undefined => {
   if (flag === true || flag === 1) return next || fail();
   return next || undefined;
 };
+const geminiCursor = (value: unknown): string | undefined => more(
+  undefined,
+  Array.isArray(value) ? value.find(item => typeof item === "string" && item.trim()) : value,
+);
+const GEMINI_IMAGE_URL = /^https:\/\/(?:lh\d+\.googleusercontent\.com|contribution\.usercontent\.google\.com)\/\S+|^https?:\/\/\S+\.(?:png|jpe?g|webp|gif)(?:[?#]|$)/iu;
+const geminiAttachmentLabels = (value: unknown, depth = 0): string[] => {
+  if (value == null || depth > 5) return [];
+  const image = importedImage(object(value));
+  if (image) return [image];
+  if (Array.isArray(value)) {
+    const out: string[] = [];
+    for (const item of value) {
+      if (typeof item === "string" && GEMINI_IMAGE_URL.test(item)) {
+        out.push(`![图片](<${item}>)`);
+      } else if (typeof item === "string" && /^[^\\/:*?"<>|\r\n]{1,120}\.(?:png|jpe?g|webp|gif|pdf|md|txt|csv|json|docx?|xlsx?|pptx?|zip)$/iu.test(item.trim())) {
+        out.push(`【附件 ${item.trim()}】`);
+      } else if (Array.isArray(item) || (item && typeof item === "object")) {
+        out.push(...geminiAttachmentLabels(item, depth + 1));
+      }
+    }
+    return [...new Set(out)];
+  }
+  const row = object(value);
+  const name = string(row.file_name ?? row.fileName ?? row.name);
+  return name ? [`【附件 ${name}】`] : [];
+};
 
 /** Stateless provider protocols. Durable cursors live in the job, not this object.
  * No adapter treats a malformed page, repeated cursor, or page budget as EOF. */
@@ -108,8 +134,10 @@ export class NativeHistoryAdapter {
   private imBody(cmd: number, field: string, data: Row) { return { cmd, uplink_body: { [field]: data }, sequence_id: crypto.randomUUID(), channel: 2, version: "1" }; }
   async detail(conversation: Conversation): Promise<ConversationCapture> {
     const { platform } = this.source, id = conversation.id.split(":").at(-1)!;
-    if (!this.source.account) await this.list();
-    if (conversation.sourceAccount && conversation.sourceAccount !== this.source.account) throw Error("账号与已保存来源不一致 / Saved source belongs to another account");
+    if (conversation.sourceAccount) {
+      if (this.source.account && conversation.sourceAccount !== this.source.account) throw Error("账号与已保存来源不一致 / Saved source belongs to another account");
+      this.source.account ??= conversation.sourceAccount;
+    }
     if (platform === "chatgpt") {
       // The detail may carry no id of its own: the conversation asked for is the one read, as the older ChatGPT sync does.
       const raw = object(await this.request(`/backend-api/conversation/${encodeURIComponent(id)}`)) as RawConversation;
@@ -117,7 +145,22 @@ export class NativeHistoryAdapter {
     }
     if (platform === "claude") {
       const org = conversation.source?.startsWith("claude_history:") ? conversation.source.slice("claude_history:".length) : "";
-      if (!org) throw Error("请重新导入 Claude 标题以确认工作区 / Rescan Claude history");
+      if (!org) {
+        const orgs = rows(await this.request("/api/organizations")).map(row => string(row.uuid)).filter(Boolean);
+        if (!orgs.length) throw Error("请重新导入 Claude 标题以确认工作区 / Rescan Claude history");
+        let lastError: unknown;
+        for (const candidate of orgs) {
+          try {
+            const raw = await this.request(`/api/organizations/${candidate}/chat_conversations/${id}?tree=True&rendering_mode=messages`);
+            const record = object(raw);
+            if (!Array.isArray(record.chat_messages) || record.has_more === true) return fail();
+            return this.receipt(await claudeImporter.normalize({ ...record, uuid: id, name: conversation.title } as ClaudeConversation, await importRevision(raw)), { ...conversation, source: `claude_history:${candidate}` });
+          } catch (error) {
+            lastError = error;
+          }
+        }
+        throw lastError instanceof Error ? lastError : Error("请重新导入 Claude 标题以确认工作区 / Rescan Claude history");
+      }
       const raw = await this.request(`/api/organizations/${org}/chat_conversations/${id}?tree=True&rendering_mode=messages`);
       const record = object(raw);
       if (!Array.isArray(record.chat_messages) || record.has_more === true) return fail();
@@ -134,16 +177,33 @@ export class NativeHistoryAdapter {
       let next: string | undefined, batch: DraftMessage[];
       if (platform === "gemini") {
         const data = await this.request("/app", [`c_${id}`, 100, cursor || null, 1, [0], [4], null, 1], "hNvQHb");
-        batch = array(at(data, 0)).slice().reverse().flatMap(turn => {
-          const question = at(turn, 2, 0, 0), turnId = string(at(turn, 0, 1));
-          if (typeof question !== "string" || !turnId) return fail();
-          const candidates = array(at(turn, 3, 0) ?? []), chosen = at(turn, 3, 3);
-          const answer = chosen ? candidates.find(candidate => at(candidate, 0) === chosen) : candidates[0];
-          if (chosen && !answer) return fail();
+        const turns = Array.isArray(data) && at(data, 0) === null ? [] : array(at(data, 0));
+        batch = turns.slice().reverse().flatMap(turn => {
+          const turnId = string(at(turn, 0, 1));
+          if (!turnId) return fail();
+          const rawQuestion = at(turn, 2, 0, 0);
+          const questionText = typeof rawQuestion === "string" ? rawQuestion : text(at(turn, 2, 0));
+          const attachmentRaw = at(turn, 2, 2);
+          const attachments = geminiAttachmentLabels(attachmentRaw);
+          const question = [questionText.trim(), ...attachments.filter(item => !questionText.includes(item))].filter(Boolean).join("\n\n")
+            || (Array.isArray(attachmentRaw) && attachmentRaw.length ? "【附件】" : "");
+          if (!question && typeof rawQuestion !== "string") return fail();
+          const candidates = Array.isArray(at(turn, 3, 0)) ? array(at(turn, 3, 0)) : [];
+          const chosen = at(turn, 3, 3);
+          const answer = (typeof chosen === "string" && chosen ? candidates.find(candidate => at(candidate, 0) === chosen) : undefined) ?? candidates[0];
           const createdAt = sourceTimestamp(at(turn, 4, 0));
-          return [{ id: `${turnId}:u`, role: "user" as const, content: question, createdAt }, ...(answer ? [{ id: string(at(answer, 0)) || fail(), role: "assistant" as const, content: text(at(answer, 1)), createdAt }] : [])];
+          const answerText = answer ? text(at(answer, 1)).trim() : "";
+          const answerAttachments = answer
+            ? geminiAttachmentLabels(at(answer, 12) ?? at(answer, 4)).filter(item => item.startsWith("![") && !answerText.includes(item))
+            : [];
+          const answerContent = [answerText, ...answerAttachments].filter(Boolean).join("\n\n");
+          const answerId = answer ? string(at(answer, 0)) || `${turnId}:a` : "";
+          return [
+            ...(question ? [{ id: `${turnId}:u`, role: "user" as const, content: question, createdAt }] : []),
+            ...(answer && answerContent ? [{ id: answerId, role: "assistant" as const, content: answerContent, createdAt }] : []),
+          ];
         });
-        next = more(undefined, at(data, 1));
+        next = geminiCursor(at(data, 1));
       } else if (platform === "deepseek") {
         const data = object(object(object(await this.request(`/api/v0/chat/history_messages?chat_session_id=${id}${cursor ? `&before=${encodeURIComponent(cursor)}` : ""}`)).data).biz_data);
         let items = rows(data.chat_messages ?? data.messages);

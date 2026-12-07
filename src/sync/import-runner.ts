@@ -145,7 +145,7 @@ async function processJob(job: ImportJob, adapter: HistoryAdapter, failedOnly = 
   const event = (stage: string, details: Omit<ImportDiagnostics["events"][number], "at" | "stage"> = {}) => events.push({ at: Date.now(), stage, ...details });
   try {
     event("session");
-    if (!await adapter.isAvailable()) throw new ChatGPTSyncError("ChatAtlas could not verify a signed-in ChatGPT session.", false, "auth");
+    if (!await adapter.isAvailable()) throw new ChatGPTSyncError("SpecLeaf could not verify a signed-in ChatGPT session.", false, "auth");
     job.status = job.phase === "syncing" ? "syncing" : "discovering";
     job.phase = job.phase === "syncing" ? "syncing" : "discovering";
     job.connectionStep = undefined;
@@ -221,7 +221,7 @@ async function processJob(job: ImportJob, adapter: HistoryAdapter, failedOnly = 
           ]);
           await publish(job, true);
         });
-        try { await saveConversationCapture(capture, { warmIndex: false }); }
+        try { await saveConversationCapture(capture); }
         catch (error) { throw new ChatGPTSyncError(error instanceof Error ? error.message : "IndexedDB persistence failed.", false, "storage_error"); }
         await saveImportItem(job.sessionId, id, "persisted");
         event("detail_persisted", { conversationId: id, durationMs: Date.now() - started });
@@ -329,7 +329,7 @@ async function processJob(job: ImportJob, adapter: HistoryAdapter, failedOnly = 
 
 async function processInventoryJob(job: ImportJob, adapter: HistoryAdapter): Promise<void> {
   try {
-    if (!await adapter.isAvailable()) throw new ChatGPTSyncError("ChatAtlas could not verify a signed-in ChatGPT session.", false, "auth");
+    if (!await adapter.isAvailable()) throw new ChatGPTSyncError("SpecLeaf could not verify a signed-in ChatGPT session.", false, "auth");
     job.status = "discovering"; job.phase = "discovering"; job.connectionStep = undefined;
     await publish(job);
     const discoveredIds = new Set(job.discoveredIds ?? []);

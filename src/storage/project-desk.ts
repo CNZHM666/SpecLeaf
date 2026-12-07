@@ -6,6 +6,7 @@ import { getDatabase } from "./db";
 import { isDeletedProject } from "./project-deletion";
 
 export const PROJECT_STICKY_DRAG = "application/x-atlas-sticky";
+export const PROJECT_CONTEXT_DRAG = "application/x-specleaf-project-context";
 export const STICKY_MAX_LENGTH = 2000;
 
 type DragTransferLike = { types?: ArrayLike<string>; getData?: (format: string) => string } | null | undefined;
@@ -13,7 +14,7 @@ type DragTransferLike = { types?: ArrayLike<string>; getData?: (format: string) 
 export function isExternalStickyTextDrag(transfer: DragTransferLike): boolean {
   if (!transfer) return false;
   const types = Array.from(transfer.types ?? []);
-  if (types.includes(PROJECT_STICKY_DRAG) || types.includes(PROJECT_FILE_DRAG) || types.includes("Files")) return false;
+  if (types.includes(PROJECT_STICKY_DRAG) || types.includes(PROJECT_CONTEXT_DRAG) || types.includes(PROJECT_FILE_DRAG) || types.includes("Files")) return false;
   return types.includes("text/plain") || types.includes("text/html");
 }
 

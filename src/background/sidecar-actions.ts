@@ -3,6 +3,7 @@ import type { AtlasMessage } from "../shared/messages";
 import type { Conversation, ConversationMessage } from "../shared/types";
 import { discussionQuestion, isCurrentNativeConversation,nativeQuestionAnchors,nativeQuestionText } from "../shared/native-discussion";
 import { handoffPageMatches } from "../shared/handoff-page";
+import { geminiTaskPageMatches } from "../shared/gemini-codex-task";
 import {nativePanelTabId} from "../shared/sidecar-scope";
 
 type SidecarAction = Extract<AtlasMessage, { type: "ATLAS_SIDECAR_OPEN_ORIGINAL" | "ATLAS_SIDECAR_LOCATE" | "ATLAS_SIDECAR_SYNC" | "ATLAS_SIDECAR_HANDOFF" | "ATLAS_SIDECAR_CAPTURE" }> & {tabId?:number};
@@ -13,7 +14,7 @@ export async function executeSidecarAction(message: SidecarAction, sender: chrom
 }): Promise<unknown> {
   const native=sender.url?.startsWith(chrome.runtime.getURL("sidecar.html")+"?")&&new URL(sender.url).searchParams.get("native")==="1";
   const tabId = sender.tab?.id??(native?message.tabId:undefined);
-  if (tabId === undefined || !sender.url?.startsWith(chrome.runtime.getURL("sidecar.html") + "?")) throw new Error("请从当前对话的 ChatAtlas 侧栏操作。");
+  if (tabId === undefined || !sender.url?.startsWith(chrome.runtime.getURL("sidecar.html") + "?")) throw new Error("请从当前对话的 SpecLeaf 侧栏操作。");
   const boundTab=native?new URL(sender.url).searchParams.get("tabId"):null;
   if(boundTab!==null&&nativePanelTabId(boundTab)!==tabId)throw Error("侧栏与目标标签页不一致，请重新打开。");
   const tab = await chrome.tabs.get(tabId);
@@ -30,13 +31,19 @@ export async function executeSidecarAction(message: SidecarAction, sender: chrom
   }
   if (message.type === "ATLAS_SIDECAR_HANDOFF") {
     const frameConversation = new URL(sender.url!).searchParams.get("conversation") ?? "";
-    if (!native&&frameConversation !== message.conversationId || !handoffPageMatches(tab.url, message.conversationId)) throw new Error("当前对话已切换，请重新打开侧栏。");
+    if (!native&&frameConversation !== message.conversationId || !handoffPageMatches(tab.url, message.conversationId) ||
+      message.geminiSourceUrl !== undefined && !geminiTaskPageMatches(tab.url, message.geminiSourceUrl)) throw new Error("当前对话已切换，请重新打开侧栏。");
     if (typeof message.text !== "string" || !message.text.trim() || message.text.length > 1_000_000) throw new Error("交接内容不可用，请调整后重试。");
-    return chrome.tabs.sendMessage(tabId, { type: "ATLAS_FILL_COMPOSER", conversationId: message.conversationId, text: message.text, ...(message.undo ? { undo: true } : {}) } satisfies AtlasMessage);
+    return chrome.tabs.sendMessage(tabId, { type: "ATLAS_FILL_COMPOSER", conversationId: message.conversationId, text: message.text,
+      ...(message.undo ? { undo: true } : {}), ...(message.geminiSourceUrl && { geminiSourceUrl: message.geminiSourceUrl }) } satisfies AtlasMessage);
   }
   if (!isCurrentNativeConversation(tab.url, message.conversationId)) throw new Error("当前对话已切换，请重新打开侧栏。");
   if (!native&&new URL(sender.url!).searchParams.get("conversation") !== message.conversationId) throw new Error("侧栏与当前对话不一致，请重新打开。");
-  if (message.type === "ATLAS_SIDECAR_CAPTURE") return chrome.tabs.sendMessage(tabId, { type: "ATLAS_CAPTURE_NOW" } satisfies AtlasMessage);
+  if (message.type === "ATLAS_SIDECAR_CAPTURE") {
+    if (message.pageUrl !== undefined && tab.url !== message.pageUrl) throw Error("当前对话已切换，请核对后重试。");
+    return chrome.tabs.sendMessage(tabId, { type: "ATLAS_CAPTURE_NOW",
+      ...(message.pageUrl !== undefined && { pageUrl: message.pageUrl, conversationId: message.conversationId }) } satisfies AtlasMessage);
+  }
   if (message.type === "ATLAS_SIDECAR_SYNC") return dependencies.sync(tabId, message.conversationId);
   // The directory reads committed originals directly; a worker's old reader
   // cache must not make those same questions disappear during navigation.

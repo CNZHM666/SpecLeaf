@@ -1,14 +1,11 @@
-import { expect, it } from "vitest";
+import { expect,it } from "vitest";
 import { withoutPlatformCitations } from "../shared/conversation-text";
 import { readingEmphasisMarkdown } from "../shared/reading-emphasis";
-import type { WikiKnowledgeLedger, WikiKnowledgeUnit } from "../shared/wiki-knowledge";
+import type { WikiKnowledgeLedger,WikiKnowledgeUnit } from "../shared/wiki-knowledge";
 import { consolidateWikiPlanTables } from "../shared/wiki-plan-tables";
-import { discussedProjects, uncoveredSentences } from "./wiki-knowledge-units";
-import { statementDrift, withWikiLocalFidelity } from "./wiki-unit-fidelity";
-import { wikiNamedProjects } from "./wiki-writing-questions";
-import { wikiUnitDecisionOrigin } from "./wiki-knowledge-state";
+import { statementDrift,withWikiLocalFidelity } from "./wiki-unit-fidelity";
 import { compactWikiDecisionHeadings } from "./wiki-editorial-review";
-import { projectWikiStorageComparisons, rehomeWikiDraftStorageComparisons } from "./wiki-storage-comparison";
+import { projectWikiStorageComparisons,rehomeWikiDraftStorageComparisons } from "./wiki-storage-comparison";
 import type { FocusSection } from "../shared/focus-session";
 
 function unit(id: string, statement: string, quote = statement, role: "user" | "assistant" = "user"): WikiKnowledgeUnit {
@@ -20,37 +17,6 @@ function ledger(units: WikiKnowledgeUnit[]): WikiKnowledgeLedger {
   return { version: 1, generatedAt: 1, status: "complete", materials: 1,
     batches: [{ status: "ok", sourceIds: ["e"], units, rejected: {} }] };
 }
-
-it("excludes stack names from scope choices while keeping independent projects and competitor evidence", () => {
-  const storage = { ...unit("db", "本项目改用 SQLite + FTS5。"), about: { name: "SQLite + FTS5", role: "other_project" as const } };
-  const output = { ...unit("md", "导出 Markdown 文件。"), about: { name: "Markdown", role: "reference" as const } };
-  const dependency = { ...unit("lib", "本项目采用 QuillFox 库。"), about: { name: "QuillFox", role: "other_project" as const } };
-  const other = { ...unit("other", "NoteGarden 是我维护的读书笔记工具。"), about: { name: "NoteGarden", role: "other_project" as const } };
-  const rival = { ...unit("rival", "PasteShelf 有全库搜索。"), about: { name: "PasteShelf", role: "competitor" as const } };
-  const units = [storage, output, dependency, other, rival];
-  expect(wikiNamedProjects(ledger(units)).map(project => project.name).sort()).toEqual(["NoteGarden", "PasteShelf"]);
-  const tech = [unit("one", "针对 Electron 的桌面端兼容问题优化启动。"),
-    unit("two", "Electron 目前支持本地托盘，升级 Electron 可以修复注册。")];
-  expect(discussedProjects(tech, "ClipVault").size).toBe(0);
-});
-
-it("recognizes covered choices even when the user mentions the old turn or formats a note as a list", () => {
-  const notes = [
-    "看完对比我改主意了：放弃第 1 轮说的本地 JSON 文件，数据存储正式改用 SQLite + FTS5。",
-    "2. 自动跳过密码管理器复制的内容，还没决定是按「进程黑名单」还是按「Windows 剪贴板排除标记」实现。",
-    "另外补充一条硬约束：监听剪贴板时，绝不能自动把截图原图转存到云盘，也不做 OCR 识图（留到 v2 再考虑）。",
-  ].join("\n");
-  const db = unit("db", "放弃本地 JSON 文件存储，正式改用 SQLite + FTS5 作为数据存储方案。", notes);
-  const open = { ...unit("question", "自动跳过密码管理器复制内容的实现路径尚未决定，选项包括进程黑名单或 Windows 剪贴板排除标记。", notes), kind: "question" as const };
-  const media = unit("media", "监听剪贴板时，绝不能自动把截图原图转存到云盘，也不做 OCR 识图，此功能留到 v2 再考虑。", notes);
-  const material = { id: "e", text: notes, conversationId: "c", sourceConversationIds: ["c"], title: "ClipVault",
-    rawEvidenceIds: ["e"], messageId: "m", messageIndex: 1, role: "user" as const };
-  expect(uncoveredSentences([material], [db, open, media], () => false)).toEqual([]);
-  expect(uncoveredSentences([material], [db, open], () => false)[0].sentences).toHaveLength(1);
-  const tentative = unit("initial", "初步采用 Electron + React。", "第一版只做 Windows 平台。技术栈我初步想用 Electron + React。");
-  tentative.adoption = { status: "user_decision" };
-  expect(wikiUnitDecisionOrigin(tentative)).toBeUndefined();
-});
 
 it("distinguishes quantities, explicit restrictions and unsupported technical detail", () => {
   const released = unit("features", "第一版保留这四项核心功能。", "核心功能我同意保留这 4 项。");

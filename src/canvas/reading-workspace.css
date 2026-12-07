@@ -3308,61 +3308,448 @@
 .focus-workspace .project-version-delete:hover { background: color-mix(in srgb, var(--danger,#c93d4f) 10%, transparent); }
 @media (hover: none) { .focus-workspace .project-version-delete { opacity: .7; } }
 .project-version-options > .project-version-note { margin: 4px 8px 4px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); font-size: 11px; color: var(--muted); }
-.chapter-text-editor.focus-editor { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px 16px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-solid); box-shadow: 0 6px 22px rgb(15 23 42 / .05); }
-.focus-editor.chapter-text-editor > input { box-sizing: border-box; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--page); color: var(--text); font: inherit; font-size: 18px; font-weight: 650; line-height: 1.4; transition: border-color .14s, background-color .14s, box-shadow .14s; }
-.focus-editor.chapter-text-editor > input:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); background: var(--surface-solid); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent); }
-.chapter-markdown-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.chapter-markdown-views { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--surface-muted); }
-.chapter-text-editor .chapter-markdown-views button { border: 0; border-radius: 6px; padding: 4px 10px; min-height: 28px; cursor: pointer; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; }
-.chapter-text-editor .chapter-markdown-views button[aria-pressed="true"] { background: var(--surface-solid); color: var(--text); box-shadow: 0 1px 3px #0002; font-weight: 600; }
-.chapter-text-editor-find { display: flex; flex: 1 1 120px; min-width: 0; align-items: center; gap: 7px; }
-.chapter-text-editor-find label { display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px; height: 32px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--page); color: var(--muted); }
-.chapter-text-editor .chapter-text-editor-find input { flex: 1; width: auto; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; line-height: 1; outline: none; appearance: none; }
+.chapter-text-editor.focus-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--fw-line, var(--border));
+  border-radius: 12px;
+  background: var(--fw-card, var(--surface-solid));
+}
+.chapter-text-editor.focus-editor[data-document="true"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 0;
+}
+.focus-editor.chapter-text-editor > input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--fw-line, var(--border));
+  border-radius: 9px;
+  background: var(--fw-bg, var(--page));
+  color: var(--fw-ink, var(--text));
+  font: inherit;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.4;
+  transition: border-color .14s, background-color .14s, box-shadow .14s;
+}
+.focus-editor.chapter-text-editor > input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, #15803d 55%, var(--fw-line, var(--border)));
+  background: var(--fw-card, var(--surface-solid));
+  box-shadow: 0 0 0 2px color-mix(in srgb, #15803d 12%, transparent);
+}
+
+/* Single-row sticky minimalist toolbar */
+.chapter-text-editor-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--fw-line, var(--border));
+  background: var(--fw-card, var(--surface-solid));
+}
+.chapter-text-editor[data-document="true"] .chapter-text-editor-bar {
+  position: sticky;
+  top: calc(-1 * var(--reader-body-inset-top, 32px));
+  z-index: 6;
+  margin-inline: -16px;
+  padding: 10px 16px;
+  background: var(--fw-card, var(--surface-solid));
+  border-bottom: 1px solid var(--fw-line, var(--border));
+}
+.chapter-editor-tools,
+.chapter-editor-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.chapter-editor-actions {
+  margin-left: auto;
+}
+.chapter-editor-divider {
+  width: 1px;
+  height: 16px;
+  margin-inline: 3px;
+  background: var(--fw-line, var(--border));
+  flex: none;
+}
+
+.chapter-markdown-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--fw-subtle, var(--surface-muted));
+}
+.chapter-text-editor .chapter-markdown-views button {
+  border: 0;
+  border-radius: 6px;
+  padding: 0 9px;
+  height: 26px;
+  min-height: 0;
+  cursor: pointer;
+  background: transparent;
+  color: var(--fw-muted, var(--muted));
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color .12s, color .12s, box-shadow .12s;
+}
+.chapter-text-editor .chapter-markdown-views button:hover:not([aria-pressed="true"]) {
+  border: 0;
+  background: transparent;
+  color: var(--fw-ink, var(--text));
+}
+.chapter-text-editor .chapter-markdown-views button[aria-pressed="true"],
+.chapter-text-editor .chapter-markdown-views button[aria-pressed="true"]:hover {
+  border: 0;
+  background: var(--fw-card, var(--surface-solid));
+  color: var(--fw-ink, var(--text));
+  box-shadow: 0 1px 2px rgb(15 23 42 / .08);
+  font-weight: 600;
+}
+
+.chapter-markdown-formats {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+.chapter-text-editor .chapter-markdown-formats button,
+.chapter-text-editor .chapter-editor-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fw-muted, var(--muted));
+  cursor: pointer;
+  transition: background-color .12s, color .12s;
+}
+.chapter-text-editor .chapter-markdown-formats button:hover:not(:disabled),
+.chapter-text-editor .chapter-editor-icon-btn:hover:not(:disabled) {
+  background: var(--fw-subtle, var(--surface-muted));
+  color: var(--fw-ink, var(--text));
+}
+.chapter-text-editor .chapter-markdown-formats button:disabled,
+.chapter-text-editor .chapter-editor-icon-btn:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+.chapter-text-editor-find {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 2px;
+  min-width: 0;
+}
+.chapter-text-editor-find label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  width: 126px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 1px solid var(--fw-line, var(--border));
+  border-radius: 7px;
+  background: var(--fw-bg, var(--page));
+  color: var(--fw-muted, var(--muted));
+  transition: width .16s ease, border-color .14s, background-color .14s, box-shadow .14s;
+}
+.chapter-text-editor[data-compact] .chapter-text-editor-find label {
+  width: 112px;
+}
+.chapter-text-editor-find label:focus-within {
+  width: 176px;
+  border-color: color-mix(in srgb, #15803d 55%, var(--fw-line, var(--border)));
+  background: var(--fw-card, var(--surface-solid));
+  box-shadow: 0 0 0 2px color-mix(in srgb, #15803d 12%, transparent);
+}
+.chapter-text-editor .chapter-text-editor-find input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fw-ink, var(--text));
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  outline: none;
+  appearance: none;
+}
 .chapter-text-editor-find label > svg { flex: none; }
 .chapter-text-editor .chapter-text-editor-find input:focus { outline: none; box-shadow: none; }
-.chapter-text-editor-find label:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  background: var(--surface-solid);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
-}
 @media (forced-colors: active) {
   .chapter-text-editor-find label:focus-within { outline: 1px solid Highlight; outline-offset: -1px; }
 }
-.chapter-text-editor-find small { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.chapter-markdown-formats { display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-muted); }
-.chapter-markdown-format-group { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
-.chapter-markdown-format-group:not(:last-child) { border-inline-end: 1px solid var(--border); padding-inline-end: 6px; }
-.chapter-text-editor .chapter-markdown-formats button { display: grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
-.chapter-text-editor .chapter-markdown-formats button:hover:not(:disabled) { background: var(--surface-solid); color: var(--text); }
-.chapter-markdown-panes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.chapter-markdown-panes[data-view="split"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.chapter-text-editor .chapter-markdown-panes > textarea, .chapter-markdown-preview { box-sizing: border-box; width: 100%; height: min(62vh, 680px); min-height: 280px; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--page); color: var(--text); }
-.chapter-text-editor .chapter-markdown-panes > textarea { font-family: inherit; font-size: 15px; line-height: 1.8; resize: vertical; scroll-padding-block: 32px; overflow-wrap: break-word; transition: border-color .14s, background-color .14s, box-shadow .14s; }
-.chapter-text-editor[data-compact] .chapter-markdown-panes > textarea { font-size: 14px; }
-.chapter-text-editor .chapter-markdown-panes > textarea:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 65%, var(--border)); background: var(--surface-solid); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 11%, transparent); }
-.chapter-markdown-preview { overflow: auto; padding: 14px 18px; background: var(--surface-solid); }
-.chapter-markdown-preview img { max-width: 100%; height: auto; }
-.chapter-markdown-preview > p { color: var(--muted); }
-.chapter-markdown-error { margin: 0; color: var(--text); background: var(--surface-muted); border-inline-start: 2px solid #d97706; padding: 6px 10px; border-radius: 0 6px 6px 0; font-size: 13px; }
-.chapter-text-editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 2px; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.chapter-text-editor-find small {
+  color: #b45309;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
 
-/* The editor's own bar, kept in view: undo and redo, revert, whether there is a draft, and leaving with or without it. */
-.chapter-text-editor-bar { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 2px 0 10px; border-bottom: 1px solid var(--border); background: var(--surface-solid); }
-.chapter-text-editor .chapter-text-editor-bar button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 32px; min-height: 0; margin: 0; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .12s, color .12s, border-color .12s; }
-.chapter-text-editor .chapter-text-editor-bar > button:is(:first-child, :nth-child(2)) { width: 32px; padding: 0; }
-.chapter-text-editor .chapter-text-editor-bar button:disabled { opacity: .4; cursor: default; }
-.chapter-text-editor .chapter-text-editor-bar button:not(:disabled):hover { background: var(--surface-muted); color: var(--text); }
-.chapter-text-editor .chapter-text-editor-bar button.primary { padding-inline: 14px; border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
-.chapter-text-editor .chapter-text-editor-bar button.primary:not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 88%, #000); background: color-mix(in srgb, var(--accent) 88%, #000); color: #fff; }
-:root[data-theme="dark"] .chapter-text-editor .chapter-text-editor-bar button.primary { color: #14201a; }
-.chapter-text-editor-state { flex: 1; min-width: 0; margin-left: 4px; overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.chapter-text-editor-state.is-dirty::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 6px 1px 0; border-radius: 50%; background: #d97706; vertical-align: middle; }
-.chapter-text-editor-confirm { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--text); font-size: 13px; }
-.chapter-text-editor .chapter-text-editor-confirm button.is-danger { border-color: #b91c1c; background: #b91c1c; color: #fff; }
-.chapter-text-editor .chapter-text-editor-confirm button.is-danger:not(:disabled):hover { background: #991b1b; color: #fff; }
-@media (max-width: 600px) {
-  .chapter-text-editor-state { flex-basis: 100%; order: 9; margin: 0; }
+.chapter-text-editor .chapter-editor-actions button:not(.chapter-editor-icon-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--fw-muted, var(--muted));
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .12s, color .12s, border-color .12s;
+}
+.chapter-text-editor .chapter-editor-actions button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+.chapter-text-editor .chapter-editor-actions button.chapter-editor-cancel:not(:disabled):hover {
+  background: var(--fw-subtle, var(--surface-muted));
+  color: var(--fw-ink, var(--text));
+}
+.chapter-text-editor .chapter-editor-actions button.primary {
+  padding-inline: 12px;
+  border-color: #15803d;
+  background: #15803d;
+  color: #fff;
+  font-weight: 600;
+}
+.chapter-text-editor .chapter-editor-actions button.primary:not(:disabled):hover {
+  border-color: #166534;
+  background: #166534;
+  color: #fff;
+}
+.chapter-text-editor .chapter-editor-actions button.primary.is-clean {
+  border-color: var(--fw-line-strong, var(--border));
+  background: var(--fw-card, var(--surface-solid));
+  color: var(--fw-ink, var(--text));
+  font-weight: 550;
+}
+.chapter-text-editor .chapter-editor-actions button.primary.is-clean:not(:disabled):hover {
+  background: var(--fw-subtle, var(--surface-muted));
+  border-color: var(--fw-line-strong, var(--border));
+  color: var(--fw-ink, var(--text));
+}
+:root[data-theme="dark"] .chapter-text-editor .chapter-editor-actions button.primary:not(.is-clean) {
+  border-color: #22c55e;
+  background: #16a34a;
+  color: #fff;
+}
+:root[data-theme="dark"] .chapter-text-editor .chapter-editor-actions button.primary:not(.is-clean):not(:disabled):hover {
+  border-color: #4ade80;
+  background: #15803d;
+}
+
+.chapter-text-editor-confirm {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--fw-ink, var(--text));
+  font-size: 12.5px;
+}
+.chapter-text-editor .chapter-text-editor-confirm button.is-danger {
+  border-color: #b91c1c;
+  background: #b91c1c;
+  color: #fff;
+}
+.chapter-text-editor .chapter-text-editor-confirm button.is-danger:not(:disabled):hover {
+  background: #991b1b;
+  color: #fff;
+}
+
+/* Writing & Preview panes */
+.chapter-markdown-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.chapter-markdown-panes[data-view="split"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.chapter-text-editor .chapter-markdown-panes > textarea,
+.chapter-markdown-preview {
+  box-sizing: border-box;
+  width: 100%;
+  height: min(64vh, 700px);
+  min-height: 300px;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--fw-line, var(--border));
+  border-radius: 10px;
+  background: var(--fw-bg, var(--page));
+  color: var(--fw-ink, var(--text));
+}
+.chapter-text-editor .chapter-markdown-panes > textarea {
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.85;
+  tab-size: 2;
+  resize: vertical;
+  scroll-padding-block: 36px;
+  overflow-wrap: break-word;
+  transition: border-color .14s, background-color .14s, box-shadow .14s;
+}
+.chapter-text-editor .chapter-markdown-panes > textarea::selection {
+  background: color-mix(in srgb, #15803d 18%, transparent);
+}
+.chapter-text-editor[data-compact] .chapter-markdown-panes > textarea {
+  font-size: 14px;
+  line-height: 1.75;
+}
+.chapter-text-editor .chapter-markdown-panes > textarea:focus {
+  outline: none;
+  border-color: color-mix(in srgb, #15803d 55%, var(--fw-line, var(--border)));
+  background: var(--fw-card, var(--surface-solid));
+  box-shadow: 0 0 0 2px color-mix(in srgb, #15803d 10%, transparent);
+}
+.chapter-markdown-preview {
+  overflow: auto;
+  padding: 14px 18px;
+  background: var(--fw-card, var(--surface-solid));
+}
+.chapter-markdown-preview img { max-width: 100%; height: auto; }
+.chapter-markdown-preview > p { color: var(--fw-muted, var(--muted)); }
+
+/* Seamless in-place paper styling when editing a whole project document */
+.chapter-text-editor[data-document="true"] .chapter-markdown-panes {
+  gap: 0;
+}
+.chapter-text-editor[data-document="true"] .chapter-markdown-panes > textarea,
+.chapter-text-editor[data-document="true"] .chapter-markdown-preview {
+  height: clamp(420px, calc(100vh - 280px), 740px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 18px 4px 48px;
+  box-shadow: none;
+}
+.chapter-text-editor[data-document="true"] .chapter-markdown-panes > textarea {
+  font-size: 15.5px;
+  line-height: 1.88;
+}
+.chapter-text-editor[data-document="true"] .chapter-markdown-panes > textarea:focus {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.chapter-text-editor[data-document="true"] .chapter-markdown-panes[data-view="split"] > textarea {
+  padding-inline-end: 20px;
+  border-inline-end: 1px solid var(--fw-line, var(--border));
+}
+.chapter-text-editor[data-document="true"] .chapter-markdown-panes[data-view="split"] > .chapter-markdown-preview {
+  padding-inline-start: 22px;
+}
+
+.chapter-markdown-error {
+  margin: 8px 0 0;
+  color: var(--fw-ink, var(--text));
+  background: color-mix(in srgb, #d97706 10%, var(--fw-card, var(--surface-solid)));
+  border-inline-start: 2.5px solid #d97706;
+  padding: 7px 12px;
+  border-radius: 0 7px 7px 0;
+  font-size: 13px;
+}
+
+.chapter-text-editor-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--fw-line, var(--border));
+  color: var(--fw-muted, var(--muted));
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.chapter-editor-footer-meta,
+.chapter-editor-footer-stats {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.chapter-text-editor-state {
+  color: var(--fw-muted, var(--muted));
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chapter-text-editor-state.is-dirty {
+  color: var(--fw-ink, var(--text));
+  font-weight: 500;
+}
+.chapter-text-editor-state.is-dirty::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 1px 0;
+  border-radius: 50%;
+  background: #15803d;
+  vertical-align: middle;
+}
+.chapter-editor-citation-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #15803d 8%, transparent);
+  color: #15803d;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: help;
+}
+:root[data-theme="dark"] .chapter-editor-citation-pill {
+  background: color-mix(in srgb, #4ade80 14%, transparent);
+  color: #86efac;
+}
+
+@media (max-width: 680px) {
+  .chapter-text-editor-find label { width: 108px; }
+  .chapter-text-editor-find label:focus-within { width: 146px; }
   .chapter-markdown-panes[data-view="split"] { grid-template-columns: minmax(0, 1fr); }
+  .chapter-text-editor[data-document="true"] .chapter-markdown-panes[data-view="split"] > textarea {
+    padding-inline-end: 4px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--fw-line, var(--border));
+  }
+  .chapter-text-editor[data-document="true"] .chapter-markdown-panes[data-view="split"] > .chapter-markdown-preview {
+    padding-inline-start: 4px;
+  }
 }
 
 .preview-content-pending {

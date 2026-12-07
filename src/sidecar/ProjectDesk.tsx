@@ -25,6 +25,7 @@ function SavedFile({ file, zh, reuse, onRemove, onDrag, disabled }: {
   onDrag?: (event: DragEvent<HTMLLIElement>, url: string) => void; disabled?: boolean;
 }) {
   const [url, setUrl] = useState("");
+  const [confirming, setConfirming] = useState(false);
   useEffect(() => {
     const next = URL.createObjectURL(file.blob);
     setUrl(next);
@@ -40,15 +41,21 @@ function SavedFile({ file, zh, reuse, onRemove, onDrag, disabled }: {
       : file.type.startsWith("image/") ? <Image size={18} aria-hidden="true"/> : <FileText size={18} aria-hidden="true"/>}</div>
     <div className="desk-file-description"><strong>{file.name}</strong><small>{size}</small></div>
     <div className="desk-row-actions">
-      {reuse && <button type="button" className="native-tool" disabled={disabled} title={attach} aria-label={`${attach} · ${file.name}`} onClick={reuse}><Paperclip size={15} aria-hidden="true"/></button>}
-      {url && <a href={url} download={file.name} draggable={false} className="native-tool" title={download} aria-label={`${download} · ${file.name}`}><Download size={15} aria-hidden="true"/></a>}
-      <button type="button" className="native-tool" disabled={disabled} title={remove} aria-label={`${remove} · ${file.name}`} onClick={onRemove}><Trash2 size={15} aria-hidden="true"/></button>
+      {confirming ? <>
+        <button type="button" className="native-tool native-inline-danger" disabled={disabled} onClick={() => { setConfirming(false); onRemove(); }}>{zh ? "确认移除" : "Remove"}</button>
+        <button type="button" className="native-tool" disabled={disabled} onClick={() => setConfirming(false)}>{zh ? "取消" : "Cancel"}</button>
+      </> : <>
+        {reuse && <button type="button" className="native-tool" disabled={disabled} title={attach} aria-label={`${attach} · ${file.name}`} onClick={reuse}><Paperclip size={15} aria-hidden="true"/></button>}
+        {url && <a href={url} download={file.name} draggable={false} className="native-tool" title={download} aria-label={`${download} · ${file.name}`}><Download size={15} aria-hidden="true"/></a>}
+        <button type="button" className="native-tool" disabled={disabled} title={remove} aria-label={`${remove} · ${file.name}`} onClick={() => setConfirming(true)}><Trash2 size={15} aria-hidden="true"/></button>
+      </>}
     </div>
   </li>;
 }
 
-export function ProjectDesk({ projectId, conversationId, canAttach, view, zh, externalNoteSignal }: {
-  projectId: string; conversationId: string; canAttach: boolean; view: "files" | "notes"; zh: boolean;
+export function ProjectDesk({ projectId, conversationId, canAttach, view, onViewChange, zh, externalNoteSignal }: {
+  projectId: string; conversationId: string; canAttach: boolean; view: "files" | "notes";
+  onViewChange?: (view: "files" | "notes") => void; zh: boolean;
   externalNoteSignal?: { id: number; message: string };
 }) {
   const t = (cn: string, en: string) => zh ? cn : en;
@@ -57,6 +64,7 @@ export function ProjectDesk({ projectId, conversationId, canAttach, view, zh, ex
   const [draft, setDraft] = useState<ProjectSticky>();
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
   const [copiedId, setCopiedId] = useState<string>();
+  const [confirmDeleteNoteId, setConfirmDeleteNoteId] = useState<string>();
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -263,6 +271,10 @@ export function ProjectDesk({ projectId, conversationId, canAttach, view, zh, ex
       event.preventDefault();
       captureStickyText(text, truncated, "drop");
     }}>
+    {onViewChange ? <div className="desk-subtabs" role="group" aria-label={t("素材类型", "Asset view")}>
+      <button type="button" aria-pressed={view === "files"} onClick={() => onViewChange("files")}><Paperclip size={13} aria-hidden="true" />{t("资料", "Files")}</button>
+      <button type="button" aria-pressed={view === "notes"} onClick={() => onViewChange("notes")}><StickyNote size={13} aria-hidden="true" />{t("便利贴", "Notes")}</button>
+    </div> : null}
     {view === "files" ? <>
       <header className="project-desk-header">
         <h2>{t("项目资料", "Project files")}{files && files.length > 0 && <small className="desk-count">{files.length}</small>}</h2>
@@ -274,7 +286,7 @@ export function ProjectDesk({ projectId, conversationId, canAttach, view, zh, ex
       {files?.length ? <>
         <ul className="desk-files">{files.map(file => <SavedFile key={file.id} file={file} zh={zh} disabled={busy}
           onDrag={(event, url) => drag(file, event, url)}
-          onRemove={() => { if (window.confirm(t(`移除「${file.name}」？`, `Remove “${file.name}”?`))) void work(async () => {
+          onRemove={() => { void work(async () => {
             await removeProjectFile(projectId, file.id); setFiles(await listProjectFiles(projectId));
           }); }}
           reuse={canAttach ? () => void work(async () => {
@@ -334,30 +346,34 @@ export function ProjectDesk({ projectId, conversationId, canAttach, view, zh, ex
                   {note.updatedAt > 0 && <small>{relativeStickyTime(note.updatedAt, zh)}</small>}
                 </span>
                 <div className="desk-row-actions">
-                  {canAttach && <button type="button" className="native-tool is-accent" disabled={busy || Boolean(draft)}
-                    aria-label={t("填入当前输入区", "Insert into composer")} title={t("直接填入 AI 输入区（也可拖拽卡片）", "Insert into AI composer (or drag card)")}
-                    onClick={() => insertSticky(note)}><SendHorizontal size={13} aria-hidden="true"/></button>}
-                  <button type="button" className="native-tool" aria-label={t("复制便利贴", "Copy sticky note")} title={t("复制便利贴", "Copy sticky note")} onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(note.text);
-                      setCopiedId(note.id);
-                      window.clearTimeout(copiedTimer.current);
-                      copiedTimer.current = window.setTimeout(() => setCopiedId(undefined), 1600);
-                      flashStatus(t("已复制便利贴", "Sticky note copied"));
-                    } catch {
-                      flashStatus(t("未能复制便利贴，请重试。", "Could not copy the sticky note. Try again."), true);
-                    }
-                  }}>{copied ? <Check size={13} aria-hidden="true"/> : <Copy size={13} aria-hidden="true"/>}</button>
-                  <button type="button" className={`native-tool${note.pinned ? " is-pinned" : ""}`} disabled={busy || Boolean(draft)}
-                    aria-pressed={Boolean(note.pinned)}
-                    aria-label={note.pinned ? t("取消置顶", "Unpin note") : t("置顶便利贴", "Pin note")}
-                    title={note.pinned ? t("取消置顶", "Unpin note") : t("置顶便利贴", "Pin note")}
-                    onClick={() => togglePin(note)}><Pin size={13} aria-hidden="true"/></button>
-                  <button type="button" className="native-tool" disabled={busy || Boolean(draft)}
-                    onClick={() => setDraft(note)} aria-label={t("编辑便利贴", "Edit sticky note")} title={t("编辑便利贴", "Edit sticky note")}><Pencil size={13} aria-hidden="true"/></button>
-                  <button type="button" className="native-tool" disabled={busy || Boolean(draft)} onClick={() => {
-                    if (window.confirm(t("删除这张便利贴？", "Delete this sticky note?"))) writeNote(note, true);
-                  }} aria-label={t("删除便利贴", "Delete sticky note")} title={t("删除便利贴", "Delete sticky note")}><Trash2 size={13} aria-hidden="true"/></button>
+                  {confirmDeleteNoteId === note.id ? <>
+                    <button type="button" className="native-tool native-inline-danger" disabled={busy} onClick={() => { setConfirmDeleteNoteId(undefined); writeNote(note, true); }}>{t("确认删除", "Delete")}</button>
+                    <button type="button" className="native-tool" disabled={busy} onClick={() => setConfirmDeleteNoteId(undefined)}>{t("取消", "Cancel")}</button>
+                  </> : <>
+                    {canAttach && <button type="button" className="native-tool" disabled={busy || Boolean(draft)}
+                      aria-label={t("填入当前输入区", "Insert into composer")} title={t("直接填入 AI 输入区（也可拖拽卡片）", "Insert into AI composer (or drag card)")}
+                      onClick={() => insertSticky(note)}><SendHorizontal size={13} aria-hidden="true"/></button>}
+                    <button type="button" className="native-tool" aria-label={t("复制便利贴", "Copy sticky note")} title={t("复制便利贴", "Copy sticky note")} onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(note.text);
+                        setCopiedId(note.id);
+                        window.clearTimeout(copiedTimer.current);
+                        copiedTimer.current = window.setTimeout(() => setCopiedId(undefined), 1600);
+                        flashStatus(t("已复制便利贴", "Sticky note copied"));
+                      } catch {
+                        flashStatus(t("未能复制便利贴，请重试。", "Could not copy the sticky note. Try again."), true);
+                      }
+                    }}>{copied ? <Check size={13} aria-hidden="true"/> : <Copy size={13} aria-hidden="true"/>}</button>
+                    <button type="button" className={`native-tool${note.pinned ? " is-pinned" : ""}`} disabled={busy || Boolean(draft)}
+                      aria-pressed={Boolean(note.pinned)}
+                      aria-label={note.pinned ? t("取消置顶", "Unpin note") : t("置顶便利贴", "Pin note")}
+                      title={note.pinned ? t("取消置顶", "Unpin note") : t("置顶便利贴", "Pin note")}
+                      onClick={() => togglePin(note)}><Pin size={13} aria-hidden="true"/></button>
+                    <button type="button" className="native-tool" disabled={busy || Boolean(draft)}
+                      onClick={() => setDraft(note)} aria-label={t("编辑便利贴", "Edit sticky note")} title={t("编辑便利贴", "Edit sticky note")}><Pencil size={13} aria-hidden="true"/></button>
+                    <button type="button" className="native-tool" disabled={busy || Boolean(draft)} onClick={() => setConfirmDeleteNoteId(note.id)}
+                      aria-label={t("删除便利贴", "Delete sticky note")} title={t("删除便利贴", "Delete sticky note")}><Trash2 size={13} aria-hidden="true"/></button>
+                  </>}
                 </div>
               </div>
             </li>;

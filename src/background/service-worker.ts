@@ -24,15 +24,41 @@ import { createNativeImportRunner } from "../sync/native-import-runner";
 import { NativeHistoryAdapter } from "../sync/native-history-adapter";
 import { nativeHistoryRequest } from "./native-history-transport";
 import { nativeImportSources } from "../shared/native-import-sources";
-import { firstWikiCommand } from "./first-wiki-host";
+import { createConversationSync } from "./conversation-sync";
+import { hydrateCaptureImages, unresolvedRemoteImages } from "./image-fetch";
+import { AGENT_UPDATE_ALARM } from "../shared/agent-update";
+import { PROJECT_PAGE_SIGNAL, type ProjectPageMessage, type ProjectPageReply } from "../shared/project-pages";
+import { deleteProjectPage } from "../storage/project-pages";
 
 const ATLAS_PAGE = "atlas.html";
 const webCapture = createWebCaptureManager(webCaptureScript);
+async function isConversationLinkedToProject(conversationId: string): Promise<boolean> {
+  const db = await getDatabase();
+  const [canvases, sessions] = await Promise.all([db.getAll("canvases"), db.getAll("focusSessions")]);
+  const deletedCanvasIds = new Set(canvases.filter(isDeletedProject).map(canvas => canvas.id));
+  if (canvases.some(canvas => !deletedCanvasIds.has(canvas.id) && canvas.sourceConversationIds?.includes(conversationId))) {
+    return true;
+  }
+  return sessions.some(session =>
+    session.mode === "work"
+    && session.status !== "preview"
+    && (!session.canvasId || !deletedCanvasIds.has(session.canvasId))
+    && (session.sourceConversationIds.includes(conversationId) || session.sidecarConversationIds?.includes(conversationId)),
+  );
+}
+
+const conversationSync = createConversationSync({
+  accepts: webCapture.accepts,
+  nativeSnapshot: readNativeSyncSnapshot,
+  save: persistCapture,
+  isLinked: isConversationLinkedToProject,
+});
 const nativeImports = createNativeImportRunner(nativeHistoryRequest, async job => {
   await chrome.runtime.sendMessage({ type: "ATLAS_IMPORT_PROGRESS", job } satisfies AtlasMessage).catch(() => undefined);
 });
 void nativeImports.recover().catch(() => undefined);
 chrome.runtime.onInstalled.addListener(()=>{void webCapture.restore().catch(()=>undefined);});
+chrome.runtime.onInstalled.addListener(()=>{void chrome.alarms.clear(AGENT_UPDATE_ALARM).catch(()=>undefined);});
 chrome.runtime.onStartup.addListener(()=>{void webCapture.restore().catch(()=>undefined);});
 chrome.permissions?.onRemoved?.addListener(()=>{void webCapture.restore().catch(()=>undefined);});
 chrome.permissions?.onAdded?.addListener(()=>{void webCapture.restore().catch(()=>undefined);});
@@ -79,19 +105,19 @@ function syncSelectedConversations(ids: string[], force = false): Promise<Import
 }
 
 function importLog(stage: string, details: Record<string, unknown> = {}): void {
-  if (import.meta.env.DEV) console.info("[ChatAtlas Import]", { stage, ...details });
+  if (import.meta.env.DEV) console.info("[SpecLeaf Import]", { stage, ...details });
 }
 
-async function openAtlas(conversationId?: string, messageId?: string, settings = false, sourceRange?: MessageSourceRange, prepareId?:string, search?: ReaderSearchContext, home = false): Promise<void> {
+async function openAtlas(conversationId?: string, messageId?: string, settings = false, sourceRange?: MessageSourceRange, search?: ReaderSearchContext, home = false): Promise<void> {
   const baseUrl = chrome.runtime.getURL(ATLAS_PAGE);
-  const hash = new URLSearchParams({ ...(conversationId ? { conversation: conversationId, ...(messageId ? { message: messageId, ...(sourceRange ? { location: JSON.stringify(sourceRange) } : {}), ...(search ? { search: JSON.stringify(search) } : {}) } : {}) } : {}), ...(settings ? { settings: "ai" } : {}),...(prepareId?{prepare:prepareId}:{}) });
+  const hash = new URLSearchParams({ ...(conversationId ? { conversation: conversationId, ...(messageId ? { message: messageId, ...(sourceRange ? { location: JSON.stringify(sourceRange) } : {}), ...(search ? { search: JSON.stringify(search) } : {}) } : {}) } : {}), ...(settings ? { settings: "ai" } : {}) });
   if (home) hash.set("home", "1");
   const url = hash.size ? `${baseUrl}#${hash}` : baseUrl;
   const existing = await chrome.tabs.query({ url: `${baseUrl}*` });
   const tab = existing[0];
 
   if (tab?.id) {
-    const goHome = home || (!conversationId && !settings && !prepareId);
+    const goHome = home || (!conversationId && !settings);
     if (goHome && !hash.has("home")) hash.set("home", "1");
     const targetUrl = hash.size ? `${baseUrl}#${hash}` : baseUrl;
     await chrome.tabs.update(tab.id, { active: true, ...(hash.size ? { url: targetUrl } : {}) });
@@ -133,17 +159,67 @@ async function openReview(sessionId: string, sectionId?: string, query = false):
   } else await chrome.tabs.create({ url, active: true });
 }
 
-async function persistCapture(capture: ConversationCapture, replace = false): Promise<CaptureCommandResponse> {
-  const { change, messageCount } = await saveConversationCapture(capture, { replace });
+const pendingImageSync = new Map<string, Promise<number>>();
+
+async function persistCapture(capture: ConversationCapture, replace = false, textFirst = false): Promise<CaptureCommandResponse> {
+  const previous = await getMessagesForConversation(capture.conversation.id, { cache: false }).catch(() => []);
+  const skipReferences = new Set(previous.flatMap(message => (message.imageSources ?? []).map(source => source.reference)));
+  const hydrated = textFirst ? capture : await hydrateCaptureImages(capture, { skipReferences }).catch(() => capture);
+  const { change, messageCount, addedCount, changedCount } = await saveConversationCapture(hydrated, { replace });
+  const unresolvedImages = unresolvedRemoteImages(hydrated, skipReferences).length;
+  const pendingImages = textFirst ? unresolvedImages : (unresolvedImages > 0 ? unresolvedImages : undefined);
   const summary: CaptureSummary = {
-    conversationId: capture.conversation.id,
-    title: capture.conversation.title,
+    conversationId: hydrated.conversation.id,
+    title: hydrated.conversation.title,
     messageCount,
-    savedAt: capture.capturedAt,
+    savedAt: hydrated.capturedAt,
     change,
+    addedCount, changedCount,
+    fetchedCount: hydrated.messages.length,
+    coverage: hydrated.conversation.historyCoverage === "complete" ? "complete" : "loaded",
+    ...(pendingImages !== undefined ? { pendingImages, imagesFetching: textFirst && pendingImages > 0 } : {}),
   };
+  if (textFirst && pendingImages) {
+    const saved = await getConversation(summary.conversationId).catch(() => undefined);
+    const revision = saved?.updatedAt === capture.capturedAt ? saved.rawRevision : undefined;
+    if (revision) {
+      const key = JSON.stringify([summary.conversationId, revision]);
+      let task = pendingImageSync.get(key);
+      if (!task) {
+        task = hydrateCaptureImages(capture, { skipReferences }).then(async result => {
+          if (result.imageAssets?.length) await saveConversationCapture(result, { replace, expectedRawRevision: revision });
+          return unresolvedRemoteImages(result, skipReferences).length;
+        }).catch(() => pendingImages).finally(() => pendingImageSync.delete(key));
+        pendingImageSync.set(key, task);
+      }
+      void task.then(remaining => chrome.runtime.sendMessage({
+        type: "ATLAS_CAPTURE_SAVED", summary: { ...summary, pendingImages: remaining, imagesFetching: false },
+      } satisfies AtlasMessage)).catch(() => undefined);
+    } else summary.imagesFetching = false;
+  }
+  void conversationSync.markSynced(hydrated, { change, messageCount, addedCount, changedCount }).catch(() => undefined);
   void chrome.runtime.sendMessage({ type: "ATLAS_CAPTURE_SAVED", summary } satisfies AtlasMessage).catch(() => undefined);
   return { ok: true, summary };
+}
+
+async function readNativeSyncSnapshot(tabId: number, conversationId: string, textFirst = false): Promise<ConversationCapture> {
+  const tab = await chrome.tabs.get(tabId), site = tab.url ? webCaptureSite(tab.url) : undefined;
+  if (!site) return (await createTabAdapter(tabId, textFirst)).getConversation(conversationId);
+  const source = nativeImportSources([tab])[0];
+  if (!source) throw Error("The conversation tab is unavailable.");
+  const existing = await getConversation(conversationId);
+  const seed = existing
+    ? { ...existing, source: existing.source?.endsWith("_dom") ? `${site.id}_history` : (existing.source ?? `${site.id}_history`) }
+    : {
+      id: conversationId,
+      platform: site.id,
+      title: (tab.title ?? "").replace(/\s*[-–—|]\s*(?:Claude|Gemini|Google Gemini|DeepSeek|豆包|Doubao|Kimi|Kimi AI|通义千问|千问|Qwen)\s*$/iu, "").trim() || "Untitled conversation",
+      url: tab.url!,
+      source: `${site.id}_history`,
+      updatedAt: Date.now(),
+      messageCount: null,
+    };
+  return new NativeHistoryAdapter(source, nativeHistoryRequest).detail(seed);
 }
 
 async function importCurrentConversation(): Promise<CaptureCommandResponse> {
@@ -158,7 +234,7 @@ async function importCurrentConversation(): Promise<CaptureCommandResponse> {
     await chrome.storage.session.set({ [CHATGPT_TAB_KEY]: target.id });
     return await chrome.tabs.sendMessage(target.id, { type: "ATLAS_CAPTURE_NOW" } satisfies AtlasMessage) as CaptureCommandResponse;
   } catch {
-    return { ok: false, error: "Reload the open ChatGPT tab so ChatAtlas can connect to it." };
+    return { ok: false, error: "Reload the open ChatGPT tab so SpecLeaf can connect to it." };
   }
 }
 
@@ -208,7 +284,7 @@ function manifestContentScriptFiles(): string[] {
 
 async function injectChatGPTContent(tabId: number): Promise<void> {
   const files = manifestContentScriptFiles();
-  if (!files.length) throw new Error("ChatAtlas content script is missing from the extension manifest.");
+  if (!files.length) throw new Error("SpecLeaf content script is missing from the extension manifest.");
   await chrome.scripting.executeScript({ target: { tabId }, files });
 }
 
@@ -218,10 +294,10 @@ async function waitForChatGPTContent(tabId: number): Promise<void> {
     inject: () => injectChatGPTContent(tabId),
     wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   });
-  if (!result.ok) throw new Error("ChatAtlas could not connect to the current ChatGPT page.");
+  if (!result.ok) throw new Error("SpecLeaf could not connect to the current ChatGPT page.");
 }
 
-async function createTabAdapter(tabId: number): Promise<HistoryAdapter> {
+async function createTabAdapter(tabId: number, textFirst = false): Promise<HistoryAdapter> {
   let sessionAvailable: boolean | undefined;
   const request = async <T>(message: AtlasMessage): Promise<T> => {
     let response: { ok: boolean; value?: T; error?: string; retryable?: boolean; category?: ImportFailureCategory; status?: number; retryAfterMs?: number };
@@ -230,7 +306,7 @@ async function createTabAdapter(tabId: number): Promise<HistoryAdapter> {
       try {
         await waitForChatGPTContent(tabId);
         response = await chrome.tabs.sendMessage(tabId, message);
-      } catch { throw new ChatGPTSyncError("ChatAtlas could not reach the ChatGPT page.", true, "bridge_error"); }
+      } catch { throw new ChatGPTSyncError("SpecLeaf could not reach the ChatGPT page.", true, "bridge_error"); }
     }
     if (!response?.ok || response.value === undefined) throw new ChatGPTSyncError(response?.error ?? "ChatGPT sync did not respond.", response?.retryable, response?.category ?? (response?.error && /session|sign.?in|401/i.test(response.error) ? "auth" : "unknown"), response?.status, response?.retryAfterMs);
     return response.value;
@@ -238,7 +314,7 @@ async function createTabAdapter(tabId: number): Promise<HistoryAdapter> {
   return {
     isAvailable: async () => sessionAvailable ??= await request<boolean>({ type: "ATLAS_SYNC_SESSION" }),
     list: (offset, limit, archived) => request({ type: "ATLAS_SYNC_LIST", offset, limit, archived }),
-    getConversation: (conversationId) => request({ type: "ATLAS_SYNC_DETAIL", conversationId }),
+    getConversation: (conversationId) => request({ type: "ATLAS_SYNC_DETAIL", conversationId, ...(textFirst ? { textFirst } : {}) }),
   };
 }
 
@@ -360,7 +436,7 @@ async function retryPendingImport(reload = false, requested = false): Promise<Im
 chrome.action.onClicked.addListener((tab) => {
   if(typeof chrome.sidePanel?.open==="function"&&tab?.id!==undefined&&isNativePanelSite(tab.url)){void openNativeSidePanel(tab.id,tab.url!,tab.windowId).then(result=>{if(!result.ok)return openAtlas();}).catch(()=>openAtlas());return;}
   void openAtlas().catch((error: unknown) => {
-    console.error("[ChatAtlas] Unable to open the workspace", error);
+    console.error("[SpecLeaf] Unable to open the workspace", error);
   });
 });
 
@@ -388,15 +464,24 @@ chrome.tabs.onUpdated.addListener((tabId, change) => {
   });
 });
 
-chrome.runtime.onMessage.addListener((message: AtlasMessage, sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: AtlasMessage | Extract<ProjectPageMessage, { type: "ATLAS_PAGE_DELETE" }>, sender, sendResponse) => {
   const reply = (operation: () => Promise<unknown>) => respondAsync(sendResponse, operation);
-  if (message.type === "ATLAS_FIRST_WIKI_START" || message.type === "ATLAS_FIRST_WIKI_PAUSE") {
-    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) { sendResponse({ ok: false }); return false; }
-    return reply(() => firstWikiCommand(message.draftId, message.type === "ATLAS_FIRST_WIKI_PAUSE"));
+  if (message.type === "ATLAS_PAGE_DELETE") {
+    const senderPage = sender.url?.split(/[?#]/u, 1)[0];
+    if (sender.id !== chrome.runtime.id || (senderPage !== chrome.runtime.getURL(ATLAS_PAGE) && senderPage !== chrome.runtime.getURL("sidecar.html"))) {
+      sendResponse({ ok: false }); return false;
+    }
+    return reply(async (): Promise<ProjectPageReply> => {
+      const { pageId, projectId } = message;
+      if (typeof pageId !== "string" || !pageId || typeof projectId !== "string" || !projectId) return { ok: false, code: "invalid_request" };
+      if (!await deleteProjectPage(pageId, projectId)) return { ok: false, code: "page_missing" };
+      await chrome.storage.local.set({ [PROJECT_PAGE_SIGNAL]: { projectId, updatedAt: Date.now(), nonce: crypto.randomUUID() } }).catch(() => undefined);
+      return { ok: true };
+    });
   }
   if (message.type === "ATLAS_PROJECT_FILE_CONTEXT" || message.type === "ATLAS_PROJECT_FILE_START" ||
     message.type === "ATLAS_PROJECT_FILE_CHUNK" || message.type === "ATLAS_PROJECT_FILE_FINISH" ||
-    message.type === "ATLAS_PROJECT_FILE_REUSE" || message.type === "ATLAS_PROJECT_FILE_DROP") {
+    message.type === "ATLAS_PROJECT_FILE_REUSE" || message.type === "ATLAS_PROJECT_FILE_DROP" || message.type === "ATLAS_PROJECT_DOCUMENT_ATTACH") {
     return reply(() => handleProjectFile(message, sender));
   }
   if (message.type === "ATLAS_OPEN_SIDEPANEL") {
@@ -410,55 +495,52 @@ chrome.runtime.onMessage.addListener((message: AtlasMessage, sender, sendRespons
       sync: async (tabId, conversationId) => {
         const tab = await chrome.tabs.get(tabId), site = tab.url ? webCaptureSite(tab.url) : undefined;
         if (site) {
-          // Prefer the authoritative native history API (same source as Workbench) so Sidecar never misses
-          // virtualized/scrolled-out turns or duplicates messages on refresh; fall back to DOM capture if unavailable.
-          const nativeSource = nativeImportSources([tab])[0];
-          if (nativeSource) {
-            try {
-              const existing = await getConversation(conversationId);
-              const seed = existing
-                ? { ...existing, source: existing.source?.endsWith("_dom") ? `${site.id}_history` : (existing.source ?? `${site.id}_history`) }
-                : {
-                  id: conversationId,
-                  platform: site.id,
-                  title: (tab.title ?? "").replace(/\s*[-–—|]\s*(?:Claude|Gemini|Google Gemini|DeepSeek|豆包|Doubao|Kimi|Kimi AI|通义千问|千问|Qwen)\s*$/iu, "").trim() || "Untitled conversation",
-                  url: tab.url!,
-                  source: `${site.id}_history`,
-                  updatedAt: Date.now(),
-                  messageCount: null,
-                };
-              const capture = await new NativeHistoryAdapter(nativeSource, nativeHistoryRequest).detail(seed);
-              if (capture.conversation.id === conversationId && capture.messages.length > 0) {
-                return persistCapture(capture, true);
-              }
-            } catch (error) {
-              if (error instanceof Error && /仍在回复|still replying/iu.test(error.message)) throw error;
+          try {
+            const capture = await readNativeSyncSnapshot(tabId, conversationId);
+            if (capture.conversation.id === conversationId && capture.messages.length > 0) {
+              return persistCapture(capture, capture.conversation.historyCoverage === "complete");
             }
+          } catch (error) {
+            if (error instanceof Error && /仍在回复|still replying/iu.test(error.message)) throw error;
+            console.warn("[SpecLeaf] Native sync snapshot failed, falling back to full-history page capture:", error);
           }
-          return webCapture.captureTab(site.id, tabId, conversationId);
+          return webCapture.captureTab(site.id, tabId, conversationId, true);
         }
-        const capture = await (await createTabAdapter(tabId)).getConversation(conversationId);
+        const capture = await readNativeSyncSnapshot(tabId, conversationId);
         if (capture.conversation.id !== conversationId) throw new Error("同步的对话不一致，请重试。");
-        return persistCapture(capture);
+        return persistCapture(capture, false);
       },
     }));
   }
   if (message.type === "ATLAS_OPEN_AI_SETTINGS") return reply(async () => { await openAtlas(undefined, undefined, true); return { ok: true }; });
-  if (message.type === "ATLAS_OPEN") return reply(async () => { await openAtlas(undefined,undefined,false,undefined,message.prepareId,undefined,message.home); return { ok: true }; });
-  if (message.type === "ATLAS_OPEN_CONVERSATION") return reply(async () => { await openAtlas(message.conversationId, message.messageId, false, message.sourceRange, undefined, readerSearchContext(message.search)); return { ok: true }; });
+  if (message.type === "ATLAS_OPEN") return reply(async () => { await openAtlas(undefined, undefined, false, undefined, undefined, message.home); return { ok: true }; });
+  if (message.type === "ATLAS_OPEN_CONVERSATION") return reply(async () => { await openAtlas(message.conversationId, message.messageId, false, message.sourceRange, readerSearchContext(message.search)); return { ok: true }; });
   if (message.type === "ATLAS_NAVIGATOR_DATA") return reply(async () => ({ ok: true, data: await navigatorData(message.conversationId) }));
   if (message.type === "ATLAS_SIDECAR_DATA") return reply(async () => ({ ok: true, data: await getSidecarData(message.conversationId) }));
   if (message.type === "ATLAS_OPEN_REVIEW") return reply(async () => { await openReview(message.sessionId, message.sectionId, message.query); return { ok: true }; });
+  if (message.type === "ATLAS_OPEN_PAGE") return reply(async () => {
+    const pageId = typeof message.pageId === "string" ? message.pageId.trim() : "";
+    if (!pageId) throw new Error("Page id is required.");
+    const url = `${chrome.runtime.getURL(ATLAS_PAGE)}#${new URLSearchParams({ page: pageId })}`;
+    const existing = (await chrome.tabs.query({ url: `${chrome.runtime.getURL(ATLAS_PAGE)}*` })).find(tab => tab.url === url);
+    if (existing?.id) {
+      await chrome.tabs.update(existing.id, { active: true });
+      if (existing.windowId) await chrome.windows.update(existing.windowId, { focused: true });
+    } else {
+      await chrome.tabs.create({ url, active: true });
+    }
+    return { ok: true };
+  });
   if (message.type === "ATLAS_CONTENT_READY") {
     void pendingImportMode().then(mode => { if (mode) void retryPendingImport().catch(() => undefined); }).catch(() => undefined);
     return false;
   }
   if(message.type==="ATLAS_WEB_HISTORY_LIST"||message.type==="ATLAS_WEB_HISTORY_IMPORT"){
-    if(sender.id!==chrome.runtime.id||!sender.url?.startsWith(chrome.runtime.getURL(""))){sendResponse({ok:false,error:"Open history import in ChatAtlas."});return false;}
+    if(sender.id!==chrome.runtime.id||!sender.url?.startsWith(chrome.runtime.getURL(""))){sendResponse({ok:false,error:"Open history import in SpecLeaf."});return false;}
     return message.type==="ATLAS_WEB_HISTORY_LIST"?reply(async()=>({ok:true,page:await webCapture.history(message.platform,message.tabId)})):reply(()=>webCapture.importHistory(message.platform,message.url,message.conversationId));
   }
   if (message.type === "ATLAS_WEB_CAPTURE_TABS" || message.type === "ATLAS_WEB_CAPTURE_TAB") {
-    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) { sendResponse({ok:false,error:"Open capture settings in ChatAtlas."}); return false; }
+    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) { sendResponse({ok:false,error:"Open capture settings in SpecLeaf."}); return false; }
     return message.type === "ATLAS_WEB_CAPTURE_TABS"
       ? reply(async()=>({ok:true,tabs:await webCapture.tabs(message.platform)}))
       : reply(()=>webCapture.captureTab(message.platform,message.tabId,message.conversationId));
@@ -467,9 +549,14 @@ chrome.runtime.onMessage.addListener((message: AtlasMessage, sender, sendRespons
     if(message.capture.conversation.platform!=="chatgpt"&&!await webCapture.accepts(message.capture,sender.url??sender.tab?.url))throw Error("Page capture is disabled or does not match this website");
     return persistCapture(message.capture);
   });
+  if (message.type === "ATLAS_SYNC_OBSERVATION") return reply(() => conversationSync.observe(message.capture, sender, message.manual));
+  if (message.type === "ATLAS_CHECK_OPEN_SYNC" || message.type === "ATLAS_SYNC_DETECTED") {
+    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) { sendResponse({ ok: false, error: "Open conversation sync in SpecLeaf." }); return false; }
+    return message.type === "ATLAS_CHECK_OPEN_SYNC" ? reply(conversationSync.check) : reply(() => conversationSync.sync(message.conversationId));
+  }
   if (message.type === "ATLAS_IMPORT_CURRENT") return reply(importCurrentConversation);
   if (message.type === "ATLAS_NATIVE_IMPORT_START" || message.type === "ATLAS_NATIVE_IMPORT_RESUME") {
-    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) { sendResponse({ error: "Open import in ChatAtlas" }); return false; }
+    if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(""))) { sendResponse({ error: "Open import in SpecLeaf" }); return false; }
     return reply(async () => {
       if (isHistoryImportRunning() || connectionAttempt) throw Error("请先暂停当前导入 / Pause the current import first");
       if (message.type === "ATLAS_NATIVE_IMPORT_RESUME") return nativeImports.resume(nativeImportSources(await chrome.tabs.query({})));

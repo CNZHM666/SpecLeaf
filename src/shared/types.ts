@@ -564,6 +564,8 @@ export interface ConversationMessage {
 export interface ConversationCapture {
   /** Local raster resources transported with a capture, stored separately from searchable messages. */
   imageAssets?: import("./conversation-images").ConversationImageAsset[];
+  /** Transient page-resolved signed URLs (e.g. ChatGPT sediment:// -> signed estuary/CDN URL) for background hydration. */
+  resolvedImageUrls?: Record<string, string>;
   conversation: Conversation;
   messages: ConversationMessage[];
   capturedAt: number;

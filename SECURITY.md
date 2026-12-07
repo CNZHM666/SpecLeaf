@@ -4,7 +4,7 @@
 
 ## 支持的版本
 
-ChatAtlas 仍处于早期开发阶段，只为最新发布的 0.1.x 版本修复安全问题。旧版本请先升级再确认问题是否仍然存在。
+SpecLeaf 仍处于早期开发阶段，只为最新发布的 0.1.x 版本修复安全问题。旧版本请先升级再确认问题是否仍然存在。
 
 ## 报告漏洞
 
@@ -31,7 +31,7 @@ ChatAtlas 仍处于早期开发阶段，只为最新发布的 0.1.x 版本修复
 
 ## 数据说明
 
-ChatAtlas 是本地优先的扩展：对话、项目和 API 配置保存在当前浏览器，没有 ChatAtlas 服务器。只有在你主动调用 AI 时，相关材料才会直接发往你选择的服务商。详见[隐私说明](docs/PRIVACY.md)。
+SpecLeaf 是本地优先的扩展：对话、项目和 API 配置保存在当前浏览器，没有 SpecLeaf 服务器。只有在你主动调用 AI 时，相关材料才会直接发往你选择的服务商。详见[隐私说明](docs/PRIVACY.md)。
 
 ---
 
@@ -39,7 +39,7 @@ ChatAtlas 是本地优先的扩展：对话、项目和 API 配置保存在当�
 
 ### Supported versions
 
-ChatAtlas is in early development. Security fixes are made only for the latest released 0.1.x version. Please upgrade and check that the problem still occurs before reporting it.
+SpecLeaf is in early development. Security fixes are made only for the latest released 0.1.x version. Please upgrade and check that the problem still occurs before reporting it.
 
 ### Reporting a vulnerability
 
@@ -66,4 +66,4 @@ Out of scope: how an AI provider you chose handles the data it receives; problem
 
 ### Data
 
-ChatAtlas is local-first: conversations, projects and API settings stay in your browser, and there is no ChatAtlas server. Material is sent only when you ask AI to work on it, and then directly to the provider you chose. See the [privacy notes](docs/PRIVACY.md).
+SpecLeaf is local-first: conversations, projects and API settings stay in your browser, and there is no SpecLeaf server. Material is sent only when you ask AI to work on it, and then directly to the provider you chose. See the [privacy notes](docs/PRIVACY.md).

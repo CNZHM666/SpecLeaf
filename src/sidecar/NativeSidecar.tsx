@@ -47,5 +47,6 @@ export function NativeSidecar({zh:initialChinese,tabId}:{zh:boolean;tabId?:numbe
  if(tabId!==undefined&&tab?.id!==tabId)return <SidecarHeader zh={zh} onToggleLanguage={toggleLanguage} showBrand={false}/>;
  let conversation="",canInsert=false,platformLabel="";
  try{const url=new URL(tab?.url??"");const site=webCaptureSite(url.href);platformLabel=site?platformName(site.id,zh?"zh-CN":"en"):url.origin==="https://chatgpt.com"?"ChatGPT":"";if(url.origin==="https://chatgpt.com")conversation=chatGPTConversationId(url.pathname)??"";else conversation=webConversation(url.href)?.id??"";canInsert=isNativePanelSite(url.href);}catch{/* Projects can still be opened from browser and system tabs. */}
- return <NativeProjects onToggleLanguage={toggleLanguage} canInsert={canInsert} platformLabel={platformLabel} conversationId={conversation} conversationTitle={isNativePanelSite(tab?.url)?tab?.title??"":""} zh={zh}/>;
+ return <NativeProjects onToggleLanguage={toggleLanguage} canInsert={canInsert} platformLabel={platformLabel} conversationId={conversation}
+  pageUrl={tab?.url} targetTabId={tab?.id} conversationTitle={isNativePanelSite(tab?.url)?tab?.title??"":""} zh={zh}/>;
 }

@@ -2,8 +2,8 @@ import type {AtlasMessage} from "../shared/messages";
 let nativeTabId:number|undefined;
 export const setNativeSidecarTab=(id:number|undefined)=>{nativeTabId=id;};
 /** Bind the reviewed action to the tab observed by this native panel, not a guessed active tab. */
-export const sendSidecarMessage=async(message:AtlasMessage)=>{
- try{return await chrome.runtime.sendMessage({...message,...(nativeTabId===undefined?{}:{tabId:nativeTabId})});}
+export const sendSidecarMessage=async(message:AtlasMessage,tabId=nativeTabId)=>{
+ try{return await chrome.runtime.sendMessage({...message,...(tabId===undefined?{}:{tabId})});}
  catch(error){
   const detail=error instanceof Error?error.message:String(error);
   if(/message (?:channel|port) closed|asynchronous response|receiving end does not exist|extension context invalidated|could not establish connection/iu.test(detail)){

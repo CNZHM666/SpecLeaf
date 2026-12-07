@@ -217,7 +217,7 @@ export const WikiDocument = memo(function WikiDocument({ section, session, zh, e
     if(target){target.scrollIntoView?.({block:"start",behavior:"auto"});target.tabIndex=-1;target.focus({preventScroll:true});}
   },[headingTarget,editor,page.body]);
   const readingBody=!review?page.overview?.readingBody??page.body:page.body;
-  const read=(body:string)=>body.trim()?<div className="chapter-guide"><ReaderGuide hideCitationAnnotations content={body} sourceTexts={sourceTexts} flowSources={flowSources} zh={zh} complete hideEvidenceMarkers={!section.userEdited&&section.origin!=="user"} claimMarkers={claimMarkers}/></div>:null;
+  const read=(body:string)=>body.trim()?<div className="chapter-guide"><ReaderGuide hideCitationAnnotations={section.origin!=="markdown"} content={body} sourceTexts={sourceTexts} flowSources={flowSources} zh={zh} complete hideEvidenceMarkers={generated} claimMarkers={claimMarkers}/></div>:null;
   const reviewLabel = onReviewEvidence ? (zh ? "核对依据" : "Check evidence") : undefined;
   const headerTools = !editor ? <nav className="wiki-chapter-toolbar" aria-label={zh?"文档工具":"Document tools"}>
       {onReviewEvidence||ordered.length||attention.length?<button type="button" className={`wiki-chapter-tool evidence-review-button${!onReviewEvidence&&attention.length?" has-attention":""}`} aria-label={reviewLabel??(attention.length?zh?`核对依据 · ${attention.length} 条待确认`:`Check evidence · ${attention.length} to confirm`:zh?"来源已定位":"Sources located")} title={reviewLabel??(attention.length?zh?`核对依据：${attention.length} 处需要你确认，逐条带你看`:`Check evidence: ${attention.length} points need your look`:zh?"点开查看来源":"Open sources")} onClick={onReviewEvidence??reviewEvidence}><Quote size={14} aria-hidden="true"/><span>{!onReviewEvidence&&attention.length?(zh?`待核对 ${attention.length}`:`${attention.length} to check`):(zh?"核对":"Sources")}</span></button>:<EvidenceReviewButton iconOnly sources={sources} zh={zh} onLocate={onLocate} historical={Boolean(section.userEdited||section.origin)}/>}
@@ -269,7 +269,7 @@ export const WikiDocument = memo(function WikiDocument({ section, session, zh, e
     if(!link)return;
     event.preventDefault();
     const target=wikiEvidenceTarget(link.getAttribute("href")??"");
-    const ref=target&&sources.find(source=>source.id===target.id&&availableWikiEvidence(session,source));
+    const ref=target&&sources.find(source=>source.id===target.id&&(section.origin==="markdown"&&source.sourceVersionId||availableWikiEvidence(session,source)));
     if(!target||!ref)return;
     const flow=link.closest<HTMLElement>(".wiki-flow");
     const sourceQuote=flow&&wikiFlowSourceQuote([...flow.querySelectorAll(".wiki-flow-card li")].map(step=>step.textContent??""));

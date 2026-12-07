@@ -3,7 +3,7 @@ import type { ReviewMark } from "../storage/review-marks";
 import { platformName } from "../shared/platforms";
 
 function sourceLine(conversation?: Conversation): string {
-  if (!conversation) return "Source unavailable in ChatAtlas";
+  if (!conversation) return "Source unavailable in SpecLeaf";
   const date = new Date(conversation.sourceCreatedAt ?? conversation.createdAt ?? conversation.updatedAt).toISOString().slice(0, 10);
   return `${conversation.title} · ${date} · ${platformName(conversation.platform, "en")}`;
 }

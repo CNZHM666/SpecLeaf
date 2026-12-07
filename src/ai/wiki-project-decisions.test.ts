@@ -1,15 +1,14 @@
-import { expect, it } from "vitest";
+import { expect,it } from "vitest";
 import { contextKnowledge } from "../test/context-fixture";
 import { projectDocument } from "../export/project-document";
 import { continuationContext } from "../shared/project-continuation";
-import { wikiLedgerAtPublishedDraft, reopenWikiDecision } from "../shared/wiki-decision-receipts";
-import type { WikiKnowledgeLedger, WikiKnowledgeUnit } from "../shared/wiki-knowledge";
-import { answerProjectQuestion, wikiPrewritingProjectQuestions, wikiProjectQuestions } from "./wiki-project-decisions";
-import { pendingLedgerDecisions, withDecision } from "./wiki-key-decisions";
-import { addOverviewDecision, projectOverviewWorkspace, saveOverviewChoice, updateOverviewDecision } from "../canvas/project-overview-workspace";
+import { wikiLedgerAtPublishedDraft,reopenWikiDecision } from "../shared/wiki-decision-receipts";
+import type { WikiKnowledgeLedger,WikiKnowledgeUnit } from "../shared/wiki-knowledge";
+import { answerProjectQuestion,wikiProjectQuestions } from "./wiki-project-decisions";
+import { pendingLedgerDecisions,withDecision } from "./wiki-key-decisions";
+import { addOverviewDecision,projectOverviewWorkspace,saveOverviewChoice,updateOverviewDecision } from "../canvas/project-overview-workspace";
 import { projectCurrentPlan } from "../shared/project-current-plan";
 import type { WikiHolder } from "../shared/wiki-holder";
-import { resolveWikiReading } from "./wiki-knowledge-reading";
 
 function decisionProject() {
   const { session } = contextKnowledge();
@@ -35,29 +34,6 @@ function decisionProject() {
   };
   return { session: { ...session, wikiKnowledge: ledger }, section, ledger, units };
 }
-
-it("carries a skipped prewriting question into the overview, saves it once, and separates the published draft", () => {
-  const { session, section, ledger, units } = decisionProject();
-  const [question] = wikiPrewritingProjectQuestions(ledger, true);
-  expect(question.question.id).toBe(wikiProjectQuestions(ledger, true)[0].question.id);
-  const text = "首版仅保留本地全文索引，后续另行评估共享功能。";
-  const saved = answerProjectQuestion(ledger, question, { text, location: { chapterId: section.id, evidenceIds: section.evidenceIds } });
-  expect(wikiProjectQuestions(saved, true)).toEqual([]);
-  expect(pendingLedgerDecisions(saved)?.unapplied[0].chapterId).toBe(section.id);
-  const deferred = { ...session, wikiKnowledge: saved };
-  expect(continuationContext(deferred, true)).toContain(text);
-  expect(resolveWikiReading(saved).statuses.get("decision:release-index")).toBe("confirmed");
-  expect(resolveWikiReading(wikiLedgerAtPublishedDraft(saved)).units.some(unit => unit.statement === text)).toBe(false);
-  const summary = projectDocument(deferred, { overview: true, wikiIds: [], history: false, matters: false, sources: false, preset: "brief" }, "md").text;
-  expect(summary).toContain(text);
-  const chapter = projectDocument(deferred, { overview: false, wikiIds: [section.id], history: false, matters: false, sources: false }, "md").text;
-  expect(chapter).toContain(units[0].statement);
-  expect(chapter).not.toContain(text);
-  const changed = structuredClone(saved);
-  changed.batches[0].units[0].evidence.quote = "来源已经修改。";
-  expect(continuationContext({ ...session, wikiKnowledge: changed }, true)).not.toContain(text);
-  expect(wikiProjectQuestions(changed, true).map(item => item.question.id)).toContain("release-index");
-});
 
 it("projects a reviewed sentence to overview, both Markdown exports, and continuation before a rewrite", () => {
   const { session, section, ledger, units } = decisionProject(), unit = units[0];

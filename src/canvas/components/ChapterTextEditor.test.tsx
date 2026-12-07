@@ -98,3 +98,27 @@ it("formats selected Markdown, previews it, and saves the source", async () => {
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   expect(onSave).toHaveBeenCalledWith("项目范围", expect.stringContaining("**支持项目**"));
 });
+
+it("folds verbose internal citation URIs into short @mXXXX tokens while editing and restores them on preview and save", async () => {
+  const onSave = vi.fn();
+  const onCancel = vi.fn();
+  const longHref = "#atlas-original-agent-markdown%3Aworkspace-6aecf8a0e715b132db2f2e60e064e258bf1a381df45c4fdf2f79e773096dcb19%3Am0059";
+  const rawBody = `进入公开宣传前补齐实测证据：[早期验收](${longHref})`;
+
+  render(<ChapterTextEditor document title="硬件AI方向推荐" body={rawBody} zh onSave={onSave} onCancel={onCancel} />);
+  const area = screen.getByRole("textbox", { name: "文档正文" }) as HTMLTextAreaElement;
+  expect(area.value).toBe("进入公开宣传前补齐实测证据：[早期验收](@m0059)");
+  expect(screen.getByText("没有修改")).toBeVisible();
+  expect(screen.getByText(/已简化 1 处来源引用/)).toBeVisible();
+
+  // Preview renders the restored full citation href, not the @m0059 editor token.
+  fireEvent.click(screen.getByRole("button", { name: "预览" }));
+  const link = await screen.findByRole("link", { name: /早期验收/ });
+  expect(link.getAttribute("href")).toBe(longHref);
+
+  // Switch back to edit, modify surrounding text, and save: the original URI is restored losslessly.
+  fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+  fireEvent.change(area, { target: { value: "发布前补齐 4 步实测证据：[早期验收](@m0059)" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(onSave).toHaveBeenCalledWith("硬件AI方向推荐", `发布前补齐 4 步实测证据：[早期验收](${longHref})`);
+});

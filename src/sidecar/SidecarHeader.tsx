@@ -1,17 +1,39 @@
-import { Settings } from "lucide-react";
+import { House, MoreHorizontal, Settings, Trash2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { BrandMark } from "../shared/BrandMark";
 
-export function SidecarHeader({ zh, onToggleLanguage, showBrand = true, notifyMin, onChangeNotifyMin }: {
-  zh: boolean; onToggleLanguage: () => void; showBrand?: boolean;
-  notifyMin?: number; onChangeNotifyMin?: (next: number) => void;
+export function SidecarHeader({
+  zh,
+  onToggleLanguage,
+  showBrand = true,
+  compactMenu = false,
+  notifyMin,
+  onChangeNotifyMin,
+  onOpenHome,
+  onDeleteProject,
+}: {
+  zh: boolean;
+  onToggleLanguage: () => void;
+  showBrand?: boolean;
+  compactMenu?: boolean;
+  notifyMin?: number;
+  onChangeNotifyMin?: (next: number) => void;
+  onOpenHome?: () => void;
+  onDeleteProject?: () => void;
 }) {
-  const menu=useRef<HTMLDetailsElement>(null);
-  useEffect(()=>{const outside=(event:PointerEvent)=>{if(!menu.current?.contains(event.target as Node))menu.current?.removeAttribute("open");};document.addEventListener("pointerdown",outside);return()=>document.removeEventListener("pointerdown",outside);},[]);
+  const menu = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      if (!menu.current?.contains(event.target as Node)) menu.current?.removeAttribute("open");
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
   return <div className={`native-sidecar-header${showBrand ? "" : " sidecar-inline-controls"}`}>{showBrand ? <strong><BrandMark />SpecLeaf</strong> : null}
-    <details ref={menu} className="sidecar-settings-menu" onKeyDown={event=>{if(event.key==="Escape"&&event.currentTarget.open){event.stopPropagation();event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}}}>
-      <summary aria-label={zh?"侧栏设置":"Sidebar settings"} title={zh?"侧栏设置":"Sidebar settings"}><Settings size={showBrand ? 17 : 15}/></summary>
+    <details ref={menu} className="sidecar-settings-menu" onKeyDown={event => { if (event.key === "Escape" && event.currentTarget.open) { event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
+      <summary aria-label={zh ? "侧栏设置" : "Sidebar settings"} title={zh ? "侧栏设置" : "Sidebar settings"}>{compactMenu ? <MoreHorizontal size={15} /> : <Settings size={showBrand ? 17 : 15} />}</summary>
       <div>
+        {onOpenHome ? <button type="button" onClick={() => { menu.current?.removeAttribute("open"); onOpenHome(); }}><House size={13} aria-hidden="true" />{zh ? "打开工作台首页" : "Workbench home"}</button> : null}
         <button className="sidecar-language-toggle" type="button" aria-label={zh ? "Switch to English" : "切换为中文"} onClick={onToggleLanguage}>{zh ? "English" : "简体中文"}</button>
         {onChangeNotifyMin && <label className="sidecar-notify-setting">
           <span>{zh ? "更新提醒" : "Update prompt"}</span>
@@ -23,7 +45,8 @@ export function SidecarHeader({ zh, onToggleLanguage, showBrand = true, notifyMi
             <option value="0">{zh ? "仅手动更新" : "Manual only"}</option>
           </select>
         </label>}
-        <button type="button" onClick={() => {menu.current?.removeAttribute("open");void chrome.runtime.sendMessage({ type: "ATLAS_OPEN_AI_SETTINGS" });}}>{zh?"AI 设置":"AI settings"}</button>
+        <button type="button" onClick={() => { menu.current?.removeAttribute("open"); void chrome.runtime.sendMessage({ type: "ATLAS_OPEN_AI_SETTINGS" }); }}>{zh ? "AI 设置" : "AI settings"}</button>
+        {onDeleteProject ? <button type="button" className="sidecar-menu-danger" onClick={() => { menu.current?.removeAttribute("open"); onDeleteProject(); }}><Trash2 size={13} aria-hidden="true" />{zh ? "删除项目" : "Delete project"}</button> : null}
       </div>
     </details>
   </div>;

@@ -1,11 +1,21 @@
 # Changelog
 
-- Repair eligible Wiki claim quote/citation fields before source splitting, retaining article prose under existing recovery limits. Export exact field paths/reasons and resume interrupted metadata repairs.
-
-- Sequence Wiki organization by stage while retaining catalogue identities, legacy checkpoints and request compatibility. Add failure provenance, offline fixed-sample benchmarks and developer CSV comparisons; pre-send local stops do not count as sent requests.
-
 [简体中文](../../CHANGELOG.md) · **English**
 
+## 0.2.0
+
+### 2026-12-07 Local workspace, Custom Mode, and offline interactive pages
+
+- **Default "Custom Mode" + Layered Base Skills**: Upgraded the sidecar's default generation mode to **Custom Mode** with a multi-line prompt input (Enter to run, Shift+Enter for newline), while retaining presets (**Project Progress / Interactive Page / Both** and **Product Panorama / Study Review / Troubleshooting / Procedure**). Separated the built-in `specleaf-summarize` and `specleaf-interactive-page` Skills into a stable Base Contract plus pluggable templates/custom prompts—laying the foundation for a future Template & Skill Workshop.
+- **Refined Product Panorama interactive page (`product.html`)**:
+  - Rendered all four quadrant axis labels and positioned node titles directly on the SVG canvas with quadrant highlighting and compact chip selectors;
+  - Removed harsh browser SVG focus rings on clickable architecture and quadrant nodes;
+  - Made the User Journey section adaptive (image+text stepper when screenshots exist, horizontal flow cards when text-only), redesigned Route Pivots into clean before/after comparison cards, removed low-value starring buttons, and eliminated horizontal layout jitter across view switches.
+- **Minimalist Two-Column Study Studio (`review.html`)**:
+  - Persistent 256px sidebar with view tabs, chapter filter, and always-visible question matrix alongside a focused reading/drill column;
+  - Strengthened offline MathML math rendering with `\vert`/`\lvert`/`\rvert` support and symmetric delimiter pairing so tall radicals and fractions get evenly matched bars and parentheses;
+  - Auto-tracks Learning Path mastery from quiz progress whenever stages map to a full question bank.
+- **Local workspace sync & 3-Tab Live Showcase**: Automatically syncs chats, Markdown docs, interactive HTML pages, and built-in Skills to your local workspace; upgraded GitHub Pages into a 3-tab interactive showcase (Product Panorama / Study Studio / Extension Workbench).
 
 ## 0.1.8 — Alpha
 
