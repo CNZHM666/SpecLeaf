@@ -1113,7 +1113,9 @@ dialog#img-lightbox::backdrop { background: rgba(9, 9, 11, 0.72); backdrop-filte
 math {
   font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Noto Sans Math", Georgia, serif;
   font-size: 1.06em;
+  line-height: 1.4;
   padding-inline: 1.5px;
+  vertical-align: baseline;
 }
 math[display="block"] {
   display: block math;
@@ -1121,7 +1123,13 @@ math[display="block"] {
   padding-inline: 0;
 }
 math mfrac {
-  padding-inline: 1px;
+  padding-inline: 2px;
+}
+math .math-fence {
+  padding-inline: 0.05em;
+}
+math .math-accent {
+  padding-bottom: 0.08em;
 }
 math mtext {
   font-family: var(--sans);
@@ -1624,6 +1632,27 @@ math .math-boxed {
   padding: 4px 10px;
   border: 1.2px solid currentColor;
   border-radius: 4px;
+}
+math .math-overline,
+math .math-bar {
+  border-top: 0.072em solid currentColor;
+  padding-top: 0.16em;
+  margin-top: 0.1em;
+  padding-inline: 0.04em;
+}
+math .math-overline {
+  padding-inline: 0.06em;
+}
+math mfrac .math-overline,
+math mfrac .math-bar {
+  margin-top: 0.15em;
+  padding-top: 0.14em;
+}
+math .math-underline {
+  border-bottom: 0.072em solid currentColor;
+  padding-bottom: 0.14em;
+  margin-bottom: 0.08em;
+  padding-inline: 0.04em;
 }
 
 /* Learning Path & Quiet Learning Status */
@@ -2238,8 +2267,16 @@ const LATEX_SYM = {
   le: "≤", leq: "≤", ge: "≥", geq: "≥", ne: "≠", neq: "≠",
   approx: "≈", equiv: "≡", sim: "∼", simeq: "≃", cong: "≅", propto: "∝",
   to: "→", rightarrow: "→", leftarrow: "←", leftrightarrow: "↔", mapsto: "↦",
+  longrightarrow: "⟶", longleftarrow: "⟵", longleftrightarrow: "⟷",
   Rightarrow: "⇒", Leftarrow: "⇐", Leftrightarrow: "⇔", iff: "⇔", implies: "⇒",
+  Longrightarrow: "⟹", Longleftarrow: "⟸", Longleftrightarrow: "⟺",
+  uparrow: "↑", downarrow: "↓", updownarrow: "↕", Uparrow: "⇑", Downarrow: "⇓",
+  nearrow: "↗", searrow: "↘", hookrightarrow: "↪",
   in: "∈", notin: "∉", ni: "∋", subset: "⊂", subseteq: "⊆", supset: "⊃", supseteq: "⊇",
+  subsetneq: "⊊", supsetneq: "⊋", ll: "≪", gg: "≫", triangledown: "▽", triangle: "△",
+  therefore: "∴", because: "∵", degree: "°", nexists: "∄", nmid: "∤",
+  triangleq: "≜", doteq: "≐", coloneqq: "≔", ominus: "⊖", odot: "⊙",
+  imath: "ı", jmath: "ȷ", dagger: "†", ddagger: "‡",
   cup: "∪", cap: "∩", setminus: "∖", forall: "∀", exists: "∃", emptyset: "∅", varnothing: "∅",
   angle: "∠", perp: "⊥", parallel: "∥", prime: "′", neg: "¬", land: "∧", lor: "∨",
   ldots: "…", dots: "…", cdots: "⋯", vdots: "⋮", ddots: "⋱",
@@ -2259,9 +2296,8 @@ const LATEX_BIG_MOVABLE = {
 };
 const LATEX_BIG_INT = { int: "∫", iint: "∬", iiint: "∭", oint: "∮", oiint: "∯" };
 const LATEX_ACCENTS = {
-  overline: ["mover", "‾"], bar: ["mover", "¯"], underline: ["munder", "_"],
-  hat: ["mover", "^"], widehat: ["mover", "^"], tilde: ["mover", "~"], widetilde: ["mover", "~"],
-  vec: ["mover", "→"], dot: ["mover", "˙"], ddot: ["mover", "¨"],
+  hat: ["mover", "^"], widehat: ["mover", "^", true], tilde: ["mover", "~"], widetilde: ["mover", "~", true],
+  vec: ["mover", "→", true], dot: ["mover", "˙"], ddot: ["mover", "¨"],
 };
 const LATEX_BB = { C: "ℂ", R: "ℝ", Z: "ℤ", N: "ℕ", Q: "ℚ", H: "ℍ", P: "ℙ", E: "𝔼" };
 const LATEX_CAL = { L: "ℒ", F: "ℱ", O: "𝒪", C: "𝒞", D: "𝒟", H: "ℋ", B: "ℬ", P: "𝒫", R: "ℛ" };
@@ -2274,6 +2310,7 @@ const BIG_SINGLE_SIZE = { big: "1.15em", Big: "1.45em", bigg: "1.8em", Bigg: "2.
 
 function makeFenceMo(sym, stretchy, minsize) {
   const mo = mEl("mo", sym);
+  mo.setAttribute("class", "math-fence");
   mo.setAttribute("stretchy", stretchy ? "true" : "false");
   if (stretchy) mo.setAttribute("symmetric", "true");
   if (minsize) mo.setAttribute("minsize", minsize);
@@ -2514,7 +2551,14 @@ function parseMathAtom(p, display, depth) {
         sp.setAttribute("width", LATEX_SPACES[next]);
         return { node: sp, movable: false };
       }
-      if (next === "|") return { node: makeFenceMo("‖", false), movable: false };
+      if (next === "|") {
+        if (hasMatchingToken(p.src, p.pos, "\\|", "\\|")) {
+          const inner = parseMathSeq(p, display, depth + 1, "\\|");
+          if (p.src.startsWith("\\|", p.pos)) p.pos += 2;
+          return { node: makePairedRow("‖", inner, "‖", false), movable: false };
+        }
+        return { node: makeFenceMo("‖", false), movable: false };
+      }
       if (next === "{" || next === "}") return { node: makeFenceMo(next, false), movable: false };
       if (next === "\\") return { node: mEl("mspace"), movable: false };
       return { node: mEl("mo", next), movable: false };
@@ -2522,8 +2566,8 @@ function parseMathAtom(p, display, depth) {
     let cmd = "";
     while (p.pos < p.src.length && /[A-Za-z]/.test(p.src[p.pos])) cmd += p.src[p.pos++];
 
-    if (cmd === "limits" || cmd === "nolimits" || cmd === "displaystyle" || cmd === "textstyle") {
-      return parseMathAtom(p, cmd === "displaystyle" ? true : cmd === "textstyle" ? false : display, depth + 1);
+    if (cmd === "limits" || cmd === "nolimits" || cmd === "displaystyle" || cmd === "textstyle" || cmd === "scriptstyle" || cmd === "scriptscriptstyle") {
+      return parseMathAtom(p, cmd === "displaystyle" ? true : (cmd === "textstyle" || cmd === "scriptstyle" || cmd === "scriptscriptstyle") ? false : display, depth + 1);
     }
     if (cmd in LATEX_SPACES) {
       const sp = mEl("mspace");
@@ -2536,6 +2580,14 @@ function parseMathAtom(p, display, depth) {
       const frac = mEl("mfrac");
       frac.append(num, den);
       return { node: frac, movable: false };
+    }
+    if (cmd === "binom" || cmd === "dbinom" || cmd === "tbinom") {
+      const top = parseMathArg(p, cmd === "dbinom" ? true : display, depth + 1);
+      const bot = parseMathArg(p, cmd === "dbinom" ? true : display, depth + 1);
+      const frac = mEl("mfrac");
+      frac.setAttribute("linethickness", "0");
+      frac.append(top, bot);
+      return { node: makePairedRow("(", [frac], ")", true), movable: false };
     }
     if (cmd === "sqrt") {
       skipMathWs(p);
@@ -2563,21 +2615,86 @@ function parseMathAtom(p, display, depth) {
       row.append(inner);
       return { node: row, movable: false };
     }
+    if (cmd === "overline" || cmd === "bar" || cmd === "underline") {
+      const base = parseMathArg(p, display, depth + 1);
+      const row = mEl("mrow");
+      row.setAttribute("class", cmd === "underline" ? "math-underline" : cmd === "bar" ? "math-bar" : "math-overline");
+      row.append(base);
+      return { node: row, movable: false };
+    }
+    if (cmd === "phantom" || cmd === "hphantom" || cmd === "vphantom") {
+      const ph = mEl("mphantom");
+      ph.append(parseMathArg(p, display, depth + 1));
+      return { node: ph, movable: false };
+    }
+    if (cmd === "overbrace" || cmd === "underbrace") {
+      const base = parseMathArg(p, display, depth + 1);
+      const isOver = cmd === "overbrace";
+      const wrap = mEl(isOver ? "mover" : "munder");
+      wrap.setAttribute(isOver ? "accent" : "accentunder", "true");
+      const brace = mEl("mo", isOver ? "⏞" : "⏟");
+      brace.setAttribute("stretchy", "true");
+      wrap.append(base, brace);
+      skipMathWs(p);
+      if ((isOver && p.src[p.pos] === "^") || (!isOver && p.src[p.pos] === "_")) {
+        p.pos++;
+        const label = parseMathArg(p, false, depth + 1);
+        const outer = mEl(isOver ? "mover" : "munder");
+        outer.append(wrap, label);
+        return { node: outer, movable: false };
+      }
+      return { node: wrap, movable: true };
+    }
+    if (cmd === "overset" || cmd === "underset") {
+      const script = parseMathArg(p, false, depth + 1);
+      const base = parseMathArg(p, display, depth + 1);
+      const wrap = mEl(cmd === "overset" ? "mover" : "munder");
+      wrap.append(base, script);
+      return { node: wrap, movable: false };
+    }
+    if (cmd === "xrightarrow" || cmd === "xleftarrow") {
+      skipMathWs(p);
+      let under = null;
+      if (p.src[p.pos] === "[") {
+        p.pos++;
+        const items = parseMathSeq(p, false, depth + 1, "]");
+        if (p.src[p.pos] === "]") p.pos++;
+        under = wrapMrow(items);
+      }
+      const over = parseMathArg(p, false, depth + 1);
+      const arrow = mEl("mo", cmd === "xrightarrow" ? "⟶" : "⟵");
+      arrow.setAttribute("stretchy", "true");
+      const wrap = mEl(under ? "munderover" : "mover");
+      if (under) wrap.append(arrow, under, over);
+      else wrap.append(arrow, over);
+      return { node: wrap, movable: false };
+    }
     if (cmd in LATEX_ACCENTS) {
-      const [tag, sym] = LATEX_ACCENTS[cmd];
+      const [tag, sym, stretchy] = LATEX_ACCENTS[cmd];
       const base = parseMathArg(p, display, depth + 1);
       const acc = mEl(tag);
       acc.setAttribute(tag === "mover" ? "accent" : "accentunder", "true");
-      acc.append(base, mEl("mo", sym));
+      const mo = mEl("mo", sym);
+      mo.setAttribute("class", "math-accent");
+      if (stretchy) mo.setAttribute("stretchy", "true");
+      acc.append(base, mo);
       return { node: acc, movable: false };
     }
-    if (cmd === "text" || cmd === "textrm" || cmd === "mbox") {
-      return { node: mEl("mtext", readBalancedText(p)), movable: false };
+    if (cmd === "text" || cmd === "textrm" || cmd === "mbox" || cmd === "textsf" || cmd === "texttt" || cmd === "textbf" || cmd === "textit") {
+      const mt = mEl("mtext", readBalancedText(p));
+      if (cmd === "textbf") mt.setAttribute("style", "font-weight:700");
+      else if (cmd === "textit") mt.setAttribute("style", "font-style:italic");
+      return { node: mt, movable: false };
     }
     if (cmd === "mathrm" || cmd === "operatorname") {
-      const mi = mEl("mi", readBalancedText(p));
+      let movable = false;
+      if (cmd === "operatorname" && p.src[p.pos] === "*") {
+        p.pos++;
+        movable = true;
+      }
+      const mi = mEl(movable ? "mo" : "mi", readBalancedText(p));
       mi.setAttribute("mathvariant", "normal");
-      return { node: mi, movable: false };
+      return { node: mi, movable };
     }
     if (cmd === "mathbf" || cmd === "boldsymbol" || cmd === "bm") {
       const inner = parseMathArg(p, display, depth + 1);
@@ -2625,7 +2742,10 @@ function parseMathAtom(p, display, depth) {
     }
     if (BIG_CLOSE_SET.has(cmd) || cmd in BIG_SINGLE_SIZE) {
       const delim = readDelimToken(p);
-      return { node: makeFenceMo(delim || "", false), movable: false };
+      const minsize = BIG_SINGLE_SIZE[cmd];
+      const mo = makeFenceMo(delim || "", Boolean(minsize), minsize);
+      if (minsize) mo.setAttribute("style", `font-size:${minsize};vertical-align:middle`);
+      return { node: mo, movable: false };
     }
     if (cmd === "lvert" && hasMatchingToken(p.src, p.pos, "\\rvert", "\\lvert")) {
       const inner = parseMathSeq(p, display, depth + 1, "\\rvert");
@@ -2649,6 +2769,10 @@ function parseMathAtom(p, display, depth) {
     }
     if (cmd === "begin") {
       const envName = readBalancedText(p).trim();
+      if (envName === "array") {
+        skipMathWs(p);
+        if (p.src[p.pos] === "{") readBalancedText(p);
+      }
       const endTag = `\\end{${envName}}`;
       const endIdx = p.src.indexOf(endTag, p.pos);
       const body = endIdx >= 0 ? p.src.slice(p.pos, endIdx) : p.src.slice(p.pos);

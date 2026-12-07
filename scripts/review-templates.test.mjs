@@ -756,6 +756,27 @@ it("rejects retired troubleshooting template kind", () => {
   ] }] })).toThrow(/Unknown template/);
 });
 
+it("renders LaTeX overline, bar, underline, phantom, arrows, binom, norms, and sized bars cleanly", () => {
+  const html = build({
+    kind: "study",
+    items: [{
+      ...topic,
+      body: "性质：$\\overline{\\frac{z_1}{z_2}} = \\frac{\\bar z_1}{\\bar z_2}$，下划线 $\\underline{z}$，占位 $\\overline{\\phantom z}$，配对 $f(t) \\longleftrightarrow F(\\omega)$，范数 $\\|\\frac{x}{y}\\|$，求值 $F(z)\\Big|_a^b$，二项式 $\\binom{n}{k}$，下括号 $\\underbrace{a+b}_{2}$。",
+    }],
+    questions: [],
+  });
+  const { doc } = openPage(html);
+  expect(doc.querySelectorAll("math mrow.math-overline").length).toBe(2);
+  expect(doc.querySelectorAll("math mrow.math-bar").length).toBe(2);
+  expect(doc.querySelectorAll("math mrow.math-underline").length).toBe(1);
+  expect(doc.querySelectorAll("math mphantom").length).toBe(1);
+  const mainText = doc.querySelector("main")?.textContent ?? "";
+  expect(mainText).toContain("⟷");
+  expect(mainText).not.toContain("longleftrightarrow");
+  expect(doc.querySelectorAll("math mfrac[linethickness='0']").length).toBe(1);
+  expect(doc.querySelector("math munder munder")).toBeTruthy();
+});
+
 it("filters comparisons by both difference and remembered criteria", () => {
   const html = build({ kind:"comparison", options:["A","B"], items:[
     { ...topic, values:["equal","equal"] }, { id:"cost",title:"Cost",values:["Known",null],cite },
