@@ -1,9 +1,12 @@
 import react from "@vitejs/plugin-react";
 import { defaultClientConditions, defineConfig, loadEnv } from "vite";
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => {
+  const rawBase = loadEnv(mode, ".", "DEMO_").DEMO_BASE_PATH || "/SpecLeaf/";
+  const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+  return {
   root: "demo",
-  base: loadEnv(mode, ".", "DEMO_").DEMO_BASE_PATH || "/SpecLeaf/",
+  base,
   plugins: [react(), {
     name: "static-demo-boundary",
     apply: "build",
@@ -32,4 +35,5 @@ export default defineConfig(({ mode }) => ({
     target: "es2022",
     manifest: true,
   },
-}));
+  };
+});

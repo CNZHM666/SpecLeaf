@@ -3,7 +3,6 @@ import { Compass, Download, FolderKanban, Github, GraduationCap, Languages, Moon
 import { MapSidebar } from "../canvas/components/MapSidebar";
 import { MarkdownEvidenceDrawer } from "../canvas/components/MarkdownEvidenceDrawer";
 import { PanelBoundary } from "../canvas/components/PanelBoundary";
-import { ProjectExportDialog } from "../canvas/components/ProjectExportDialog";
 import { ProjectMarkdownDocument } from "../canvas/components/ProjectMarkdownDocument";
 import { ProjectNavigationLayout, ProjectNavigationOpen, useProjectNavigationLayout } from "../canvas/components/ProjectNavigationLayout";
 import { ProjectSourceList } from "../canvas/components/ProjectSourceList";
@@ -92,7 +91,6 @@ function DemoWorkspace() {
   const [fullSource, setFullSource] = useState(false);
   const [openConversationId, setOpenConversationId] = useState<string>();
   const [navigationOpen, setNavigationOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
   const [settings, setSettings] = useState<"ai" | "data">();
   const [needsExtension, setNeedsExtension] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set<string>());
@@ -157,7 +155,6 @@ function DemoWorkspace() {
     close();
     setShowcaseCite(undefined);
     setNavigationOpen(false);
-    setExportOpen(false);
     setNeedsExtension(false);
     readingBody.current?.scrollTo({ top: 0 });
     setRoute(next);
@@ -198,7 +195,6 @@ function DemoWorkspace() {
       setOpenConversationId(undefined);
       setShowcaseCite(undefined);
       setFullSource(false);
-      setExportOpen(false);
       setSettings(undefined);
       setNeedsExtension(false);
       setNavigationOpen(false);
@@ -241,14 +237,14 @@ function DemoWorkspace() {
     close();
     setShowcaseCite(undefined);
   };
-  const showcaseUrl = activeMode === "workbench" ? undefined
-    : `${import.meta.env.BASE_URL}showcase/${activeMode}-${locale}.html`;
+  const basePrefix = import.meta.env.BASE_URL.endsWith("/") ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
+  const showcaseUrl = activeMode === "workbench" ? undefined : `${basePrefix}showcase/${activeMode}-${locale}.html`;
 
   return <div className={`app-shell demo-shell${activeMode === "workbench" && isHome ? " is-canvas-view" : ""}${activeMode !== "workbench" ? " is-showcase-view" : ""}`}>
     <header className="topbar">
       <div className="demo-topbar-left">
         <button type="button" className="brand brand-home" onClick={() => openGallery("workbench")} aria-label={tr("SpecLeaf 在线体验馆", "SpecLeaf Live Showcase")}><BrandMark className="brand-mark" /><span>SpecLeaf</span></button>
-        <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("在线体验", "Live demo")}</span><small>v0.2.0</small></span>
+        <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("在线体验", "Live Demo")}</span><small>v0.2.0</small></span>
       </div>
       <nav className="demo-gallery-tabs" role="tablist" aria-label={tr("体验模式切换", "Demo showcase modes")}>
         <button type="button" role="tab" aria-selected={activeMode === "workbench"} className={activeMode === "workbench" ? "is-active" : undefined} onClick={() => openGallery("workbench")}>
@@ -263,7 +259,7 @@ function DemoWorkspace() {
       </nav>
       <div className="topbar-actions demo-actions">
         <a className="demo-link demo-github" href={repository} target="_blank" rel="noreferrer"><Github size={15} aria-hidden="true" /><span>GitHub</span></a>
-        <a className="demo-link demo-install" href={installUrl} target="_blank" rel="noreferrer"><Download size={14} aria-hidden="true" /><span>{tr("下载 v0.2.0", "Get v0.2.0")}</span></a>
+        <a className="demo-link demo-install" href={installUrl} target="_blank" rel="noreferrer"><Download size={13.5} aria-hidden="true" /><span>{tr("获取扩展", "Get Extension")}</span></a>
         <span className="demo-divider" aria-hidden="true" />
         <button type="button" className="icon-button" onClick={() => setSettings("ai")} aria-label={tr("设置", "Settings")} title={tr("设置", "Settings")}><Settings size={16} aria-hidden="true" /></button>
         <button type="button" className="icon-button" onClick={changeLanguage} aria-label={tr("切换为英文", "Switch to Chinese")} title={tr("切换为英文", "Switch to Chinese")}><Languages size={16} aria-hidden="true" /></button>
@@ -380,12 +376,8 @@ function DemoWorkspace() {
                 </section>
               </nav>
               <div className="focus-reader-main">
-                <div className="focus-reader-toolbar">
+                <div className="focus-reader-toolbar demo-reader-toolbar">
                   <ProjectNavigationOpen layout={navigationLayout} zh={zh} navigationId="demo-project-navigation" mobile onOpenMobile={() => setNavigationOpen(true)} />
-                  <div className="focus-reader-location" />
-                  <div className="focus-reader-toolbar-actions project-document-actions">
-                    <button type="button" aria-label={tr("导出", "Export")} title={tr("导出项目（精简 / 开发 / 审计）", "Export project (Brief / Handoff / Audit)")} onClick={() => setExportOpen(true)}><Download size={15} aria-hidden="true" /><span>{tr("导出 Markdown", "Export Markdown")}</span></button>
-                  </div>
                 </div>
                 <main className="focus-reading-body" ref={readingBody} key={`${locale}-${route}`}>
                   <div className="reader-content"><div className="project-reading-document">
@@ -437,12 +429,11 @@ function DemoWorkspace() {
         </WorkspaceEvidenceContext.Provider>
       </ProjectExampleContext.Provider>}
     </div>
-    {exportOpen && <ProjectExportDialog session={session} zh={zh} onClose={() => setExportOpen(false)} />}
     {settings && <Suspense fallback={<div className="demo-action-notice" role="status">{tr("正在打开设置…", "Opening settings…")}</div>}>
       <SettingsPanel key={settings} initialTab={settings} onClose={() => setSettings(undefined)} installUrl={installUrl} />
     </Suspense>}
     {needsExtension && <div className="demo-action-notice" role="status"><span>{tr("安装扩展后可编辑并同步自己的本地工作区与对话。", "Install the extension to edit and sync your own local workspace and chats.")}</span>
-      <a href={installUrl} target="_blank" rel="noreferrer">{tr("下载 v0.2.0", "Get v0.2.0")}</a>
+      <a href={installUrl} target="_blank" rel="noreferrer">{tr("获取扩展", "Get Extension")}</a>
       <button type="button" className="icon-button" onClick={() => setNeedsExtension(false)} aria-label={tr("关闭提示", "Dismiss notice")}>×</button>
     </div>}
   </div>;

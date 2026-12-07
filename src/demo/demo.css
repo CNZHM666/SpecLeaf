@@ -5,6 +5,8 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   column-gap: 12px;
+  height: 52px;
+  padding-inline: 16px;
 }
 .demo-topbar-left {
   display: inline-flex;
@@ -18,7 +20,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
   background: var(--surface-muted);
 }
 .demo-gallery-tabs button {
@@ -26,17 +28,18 @@
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 11px;
+  padding: 0 12px;
   border: 0;
   border-radius: 7px;
   background: transparent;
   color: var(--muted);
   font-size: 12.5px;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1;
+  letter-spacing: -0.005em;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+  transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
 }
 .demo-gallery-tabs button:hover {
   color: var(--text);
@@ -44,10 +47,19 @@
 .demo-gallery-tabs button.is-active {
   background: var(--surface-solid);
   color: var(--text);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 7%), 0 0 0 1px rgb(15 23 42 / 4%);
 }
 .demo-gallery-tabs button.is-active svg {
   color: var(--accent);
+}
+.demo-reader-toolbar {
+  min-height: 0;
+  padding: 0;
+  border-bottom: 0;
+}
+.demo-reader-toolbar:empty {
+  display: none;
 }
 .demo-showcase-stage {
   display: flex;
@@ -186,13 +198,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
+  height: 24px;
+  padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
-  background: color-mix(in srgb, var(--accent) 7%, var(--surface-solid));
-  color: var(--text-secondary, var(--muted));
-  font-size: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: var(--surface-muted);
+  color: var(--muted);
+  font-size: 11.5px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -203,13 +215,12 @@
   height: 6px;
   border-radius: 999px;
   background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   flex: none;
 }
 .demo-badge small {
   padding-inline-start: 6px;
-  border-inline-start: 1px solid color-mix(in srgb, var(--accent) 20%, var(--border));
-  color: var(--muted);
+  border-inline-start: 1px solid var(--border);
+  color: var(--text-secondary, var(--muted));
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -225,46 +236,57 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 32px;
+  height: 30px;
   padding: 0 11px;
   border-radius: 8px;
   border: 1px solid transparent;
   text-decoration: none;
   color: var(--text);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 550;
   line-height: 1;
   white-space: nowrap;
-  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
 }
 .demo-actions .demo-github {
-  color: var(--text-secondary, var(--text));
+  color: var(--muted);
   background: transparent;
 }
 .demo-actions .demo-github:hover {
   color: var(--text);
   background: var(--surface-muted);
-  border-color: var(--border);
 }
 .demo-actions .demo-install {
-  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface-solid));
-  color: var(--accent);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border-color: #18181b;
+  background: #18181b;
+  color: #ffffff;
+  font-weight: 550;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
 }
 .demo-actions .demo-install:hover {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 24%, transparent);
+  border-color: #27272a;
+  background: #27272a;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 16%);
+}
+:root[data-theme="dark"] .demo-actions .demo-install {
+  border-color: #f4f4f5;
+  background: #f4f4f5;
+  color: #111113;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 28%);
 }
 :root[data-theme="dark"] .demo-actions .demo-install:hover {
-  color: #101b15;
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #09090b;
 }
 .demo-actions .demo-link svg { flex: none; }
 .demo-divider {
   width: 1px;
-  height: 18px;
+  height: 16px;
   margin-inline: 2px;
   background: var(--border);
   flex: none;
@@ -273,10 +295,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  min-height: 32px;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
   padding: 0;
   border-radius: 8px;
   color: var(--muted);
@@ -324,7 +346,7 @@
   .demo-gallery-tabs button { padding: 0 8px; font-size: 12px; gap: 4px; }
   .demo-divider { display: none; }
   .demo-actions { gap: 4px; }
-  .demo-actions .demo-install { padding: 0 9px; font-size: 12px; }
+  .demo-actions .demo-install { padding: 0 10px; font-size: 12px; }
   .demo-cite-drawer {
     position: absolute;
     inset: 0 0 0 auto;
