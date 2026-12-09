@@ -91,13 +91,24 @@ export function chatGPTEntryVisible(element:HTMLElement):boolean {
   const rect=element.getBoundingClientRect();
   if(!rect.width||!rect.height)return !document.documentElement.clientWidth;
   if(rect.right<=0||rect.bottom<=0||rect.left>=window.innerWidth||rect.top>=window.innerHeight)return false;
-  for(let parent=element.parentElement;parent;parent=parent.parentElement){const style=getComputedStyle(parent),bounds=parent.getBoundingClientRect();if(!bounds.width||!bounds.height)continue;if(/hidden|clip|auto|scroll/u.test(style.overflowX||style.overflow)&& (rect.left>=bounds.right||rect.right<=bounds.left))return false;if(/hidden|clip|auto|scroll/u.test(style.overflowY||style.overflow)&&(rect.top>=bounds.bottom||rect.bottom<=bounds.top))return false;}
+  for(let parent=element.parentElement;parent;parent=parent.parentElement){
+    const style=getComputedStyle(parent),bounds=parent.getBoundingClientRect();
+    if(!bounds.width||!bounds.height)continue;
+    if(/hidden|clip|auto|scroll/u.test(style.overflowX||style.overflow)){
+      const visibleW=Math.min(rect.right,bounds.right)-Math.max(rect.left,bounds.left);
+      if(visibleW<=rect.width*0.65)return false;
+    }
+    if(/hidden|clip|auto|scroll/u.test(style.overflowY||style.overflow)){
+      const visibleH=Math.min(rect.bottom,bounds.bottom)-Math.max(rect.top,bounds.top);
+      if(visibleH<=rect.height*0.65)return false;
+    }
+  }
   return true;
 }
 /** Use the host's right-side actions when available; preserve the same corner during hydration. */
 export function chatGPTEntryAnchor(conversation: boolean): {
   anchor: HTMLElement;
-  placement: "before" | "prepend";
+  placement: "before" | "prepend" | "append";
   variant: "toolbar" | "edge";
   metricsTarget?: HTMLElement;
 } | undefined {
@@ -138,7 +149,7 @@ export function chatGPTEntryAnchor(conversation: boolean): {
       return { anchor: action.sibling ?? action.control, placement: "before", variant: "toolbar", metricsTarget: action.control };
     }
   }
-  return document.body ? { anchor: document.body, placement: "prepend", variant: "edge" } : undefined;
+  return document.body ? { anchor: document.body, placement: "append", variant: "edge" } : undefined;
 }
 
 function elementText(element: HTMLElement): string {

@@ -24,7 +24,7 @@ import { showcaseBundle, type ShowcaseContext, type ShowcaseKind } from "./showc
 
 const SettingsPanel = lazy(() => import("../canvas/components/SettingsPanel").then(module => ({ default: module.SettingsPanel })));
 const repository = "https://github.com/CNZHM666/SpecLeaf";
-const installUrl = repository + "/releases/tag/v0.2.0";
+const installUrl = repository + "/releases/tag/v0.2.1";
 
 type GalleryMode = "workbench" | ShowcaseKind;
 
@@ -244,7 +244,7 @@ function DemoWorkspace() {
     <header className="topbar">
       <div className="demo-topbar-left">
         <button type="button" className="brand brand-home" onClick={() => openGallery("workbench")} aria-label={tr("SpecLeaf 在线体验馆", "SpecLeaf Live Showcase")}><BrandMark className="brand-mark" /><span>SpecLeaf</span></button>
-        <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("在线体验", "Live Demo")}</span><small>v0.2.0</small></span>
+        <span className="demo-badge"><span className="demo-badge-dot" aria-hidden="true" /><span>{tr("在线体验", "Live Demo")}</span><small>v0.2.1</small></span>
       </div>
       <nav className="demo-gallery-tabs" role="tablist" aria-label={tr("体验模式切换", "Demo showcase modes")}>
         <button type="button" role="tab" aria-selected={activeMode === "workbench"} className={activeMode === "workbench" ? "is-active" : undefined} onClick={() => openGallery("workbench")}>
@@ -254,7 +254,7 @@ function DemoWorkspace() {
           <Compass size={14} aria-hidden="true" /><span>{tr("产品全景", "Product Panorama")}</span>
         </button>
         <button type="button" role="tab" aria-selected={activeMode === "study"} className={activeMode === "study" ? "is-active" : undefined} onClick={() => openGallery("study")}>
-          <GraduationCap size={14} aria-hidden="true" /><span>{tr("学习刷题 · 复变", "Study Studio")}</span>
+          <GraduationCap size={14} aria-hidden="true" /><span>{tr("学习复习 · 复变", "Study Studio")}</span>
         </button>
       </nav>
       <div className="topbar-actions demo-actions">
@@ -289,7 +289,8 @@ function DemoWorkspace() {
           </header>
           <div className="demo-cite-body">
             {showcaseCite.context.turns.map(turn => {
-              const text = showcaseCite.context[turn.field];
+              const raw = showcaseCite.context[turn.field];
+              const text = typeof raw === "string" ? raw : "";
               if (!text) return null;
               return <article key={turn.field} className={turn.role === "user" ? "demo-cite-turn is-user" : "demo-cite-turn is-assistant"}>
                 <span className="demo-cite-role">{turn.label}</span>

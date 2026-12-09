@@ -19,6 +19,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ["skills/specleaf-interactive-page/assets/components.js"],
+    languageOptions: { globals: { navigator: "readonly" } },
+  },
+  {
     files: ["**/*.{ts,tsx}"],
     languageOptions: {
       ecmaVersion: 2022,

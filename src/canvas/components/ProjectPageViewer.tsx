@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Quote, Shield, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Quote, Shield, Sparkles, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { downloadFile } from "../../export/download-file";
 import { imageLinks, originalImageReference, rasterDataUrl, viewableImageUrl } from "../../shared/conversation-images";
@@ -86,6 +86,8 @@ export function ProjectPageViewer({
   const [initialPage, setInitialPage] = useState<ProjectPage | null | undefined>(undefined);
   const [project, setProject] = useState<FocusSession>();
   const [copying, setCopying] = useState(false);
+  const [refineOpen, setRefineOpen] = useState(false);
+  const [refineText, setRefineText] = useState("");
   const [notice, setNotice] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [runtimeError, setRuntimeError] = useState("");
   const [citation, setCitation] = useState<CitationContextState | null>(null);
@@ -124,12 +126,12 @@ export function ProjectPageViewer({
     [pages, pageId],
   );
   const offlineImages = useMemo<OfflinePageImages | undefined>(() => {
-    const island = page?.html.match(/<script id="product-data" type="application\/json">([\s\S]*?)<\/script>/u)?.[1];
+    const island = page?.html.match(/<script\b[^>]*\bid=["'](?:product|review)-data["'][^>]*>([\s\S]*?)<\/script>/iu)?.[1];
     if (!island) return undefined;
     try { return JSON.parse(island) as OfflinePageImages; } catch { return undefined; }
   }, [page?.html]);
 
-  const openCitationAt = useCallback((targetIndex: number) => {
+  const openCitationAt = useCallback((targetIndex: number, episodeAliases?: string[]) => {
     if (!page || targetIndex < 0 || targetIndex >= page.evidence.length) return;
     const ref = page.evidence[targetIndex];
     const requestId = ++citationRequestRef.current;
@@ -146,13 +148,25 @@ export function ProjectPageViewer({
       ...(project ?? ({ id: page.projectId, evidence: page.evidence } as FocusSession)),
       evidence: page.evidence,
     };
+    const episodeSet = new Set(Array.isArray(episodeAliases) ? episodeAliases : []);
     void readSessionSource(sessionBasis, ref.conversationId, ref.messageId, ref.sourceVersionId)
       .then(messages => {
         if (citationRequestRef.current !== requestId) return;
         const ordered = [...messages].sort((a, b) => a.messageIndex - b.messageIndex);
         const matchIndex = ordered.findIndex(item => item.id === ref.messageId || item.platformMessageId === ref.messageId);
-        const windowStart = matchIndex >= 0 ? Math.max(0, matchIndex - 1) : 0;
-        const windowEnd = matchIndex >= 0 ? Math.min(ordered.length - 1, matchIndex + 1) : -1;
+        let windowStart = matchIndex >= 0 ? Math.max(0, matchIndex - 1) : 0;
+        let windowEnd = matchIndex >= 0 ? Math.min(ordered.length - 1, matchIndex + 1) : -1;
+        if (episodeSet.size > 1 && matchIndex >= 0) {
+          const sameConvIds = new Set(page.evidence
+            .filter(ev => ev.conversationId === ref.conversationId && episodeSet.has(ev.id))
+            .map(ev => ev.messageId));
+          ordered.forEach((item, idx) => {
+            if (sameConvIds.has(item.id) || (item.platformMessageId && sameConvIds.has(item.platformMessageId))) {
+              windowStart = Math.min(windowStart, idx);
+              windowEnd = Math.max(windowEnd, idx);
+            }
+          });
+        }
         setCitation({
           ref,
           messages: ordered,
@@ -230,14 +244,25 @@ export function ProjectPageViewer({
         else window.open(url.href, "_blank", "noopener,noreferrer");
         return;
       }
+      if (event.data.type === "specleaf-copy-handoff" && typeof event.data.text === "string" && event.data.text.trim()) {
+        void navigator.clipboard?.writeText(event.data.text).then(() => {
+          setNotice({ kind: "info", text: zh ? "已复制续聊上下文，可直接粘贴到下一个 AI 对话。" : "Copied handoff context for your next AI chat." });
+        }).catch(() => {
+          setNotice({ kind: "error", text: zh ? "无法写入剪贴板，请重试。" : "Could not write to clipboard. Try again." });
+        });
+        return;
+      }
       if (event.data.type === "specleaf-cite" && typeof event.data.alias === "string" && page) {
         const idx = page.evidence.findIndex(item => item.id === event.data.alias);
-        if (idx >= 0) openCitationAt(idx);
+        const aliases = Array.isArray(event.data.aliases)
+          ? event.data.aliases.filter((item: unknown): item is string => typeof item === "string")
+          : undefined;
+        if (idx >= 0) openCitationAt(idx, aliases);
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [page, openCitationAt]);
+  }, [page, openCitationAt, zh]);
 
   useEffect(() => {
     if (!citation) return;
@@ -344,6 +369,18 @@ export function ProjectPageViewer({
           ) : null}
         </div>
         <div className="page-viewer-bar-right">
+          {project && page.origin === "workspace" ? (
+            <button
+              type="button"
+              className={`page-viewer-btn${refineOpen ? " is-accent" : ""}`}
+              aria-expanded={refineOpen}
+              disabled={copying}
+              onClick={() => setRefineOpen(open => !open)}
+            >
+              <Sparkles size={13} aria-hidden="true" />
+              <span>{t("微调指令", "Refine")}</span>
+            </button>
+          ) : null}
           {page.evidence.length > 0 ? (
             <button
               type="button"
@@ -375,6 +412,35 @@ export function ProjectPageViewer({
           ) : null}
         </div>
       </header>
+
+      {refineOpen && project && page.origin === "workspace" ? (
+        <form
+          className="page-viewer-refine-bar"
+          onSubmit={event => {
+            event.preventDefault();
+            void copyEditPrompt(refineText.trim() || undefined).then(() => {
+              setRefineOpen(false);
+              setRefineText("");
+            });
+          }}
+        >
+          <input
+            type="text"
+            value={refineText}
+            disabled={copying}
+            aria-label={t("输入网页微调要求", "Page refinement instruction")}
+            placeholder={t("输入微调要求（留空则按最新对话增量同步）…", "Describe a tweak (or leave blank to sync latest chat)…")}
+            onChange={event => setRefineText(event.target.value)}
+          />
+          <button type="submit" className="page-viewer-btn is-primary" disabled={copying}>
+            <Sparkles size={13} aria-hidden="true" />
+            <span>{copying ? t("同步中…", "Syncing…") : t("复制指令", "Copy prompt")}</span>
+          </button>
+          <button type="button" className="page-viewer-btn is-ghost" onClick={() => setRefineOpen(false)} aria-label={t("取消微调", "Cancel refine")}>
+            <X size={13} aria-hidden="true" />
+          </button>
+        </form>
+      ) : null}
 
       {runtimeError ? (
         <div className="page-viewer-banner is-error" role="alert">

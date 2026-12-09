@@ -28,6 +28,9 @@
   --err: #be123c;
   --err-soft: #fff1f2;
   --err-border: rgba(190, 18, 60, 0.24);
+  --info: #1d4ed8;
+  --info-soft: #eff6ff;
+  --info-border: rgba(29, 78, 216, 0.22);
   --code-bg: #f4f4f2;
   --code-block-bg: #14161b;
   --code-block-ink: #e4e4e7;
@@ -70,6 +73,9 @@
   --err: #fb7185;
   --err-soft: rgba(251, 113, 133, 0.14);
   --err-border: rgba(251, 113, 133, 0.32);
+  --info: #60a5fa;
+  --info-soft: rgba(96, 165, 250, 0.14);
+  --info-border: rgba(96, 165, 250, 0.30);
   --code-bg: #1f222a;
   --code-block-bg: #090a0d;
   --code-block-ink: #e4e4e7;
@@ -131,13 +137,103 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .status-pill[data-status="live"],
 .status-pill[data-status="retained"],
 .status-pill[data-status="verified"] { color: var(--ok); }
-.status-pill[data-status="decided"],
-.status-pill[data-status="taught"] { color: var(--ink-2); }
+.status-pill[data-status="decided"] { color: var(--ink-2); }
+.status-pill[data-status="taught"] { color: var(--info); }
 .status-pill[data-status="next"] { color: var(--ink); font-weight: 600; }
 .status-pill[data-status="open"],
 .status-pill[data-status="practiced"] { color: var(--warn); }
 .status-pill[data-status="rejected"] { color: var(--err); }
-.status-pill[data-status="planned"] { color: var(--muted); }
+.status-pill[data-status="planned"],
+.status-pill[data-status="skipped"] { color: var(--muted); }
+.status-pill[data-status="skipped"]::before {
+  background: transparent;
+  border: 1.5px dashed currentColor;
+}
+
+/* Subtle Delta Badges (Added / Changed / Reverted) */
+.delta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.delta-badge[data-delta="added"] {
+  border-color: var(--ok-border);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.delta-badge[data-delta="changed"] {
+  border-color: var(--info-border);
+  background: var(--info-soft);
+  color: var(--info);
+}
+.delta-badge[data-delta="reverted"] {
+  border-color: var(--err-border);
+  background: var(--err-soft);
+  color: var(--err);
+}
+
+/* Cross-platform Episode Meta inside Citation Dialogs */
+.ctx-episode-banner {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 550;
+}
+.ctx-turn-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ctx-platform-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* Floating Quiet Toast */
+.specleaf-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 90;
+  transform: translate(-50%, 10px);
+  opacity: 0;
+  pointer-events: none;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12.5px;
+  font-weight: 560;
+  box-shadow: var(--shadow-md);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.specleaf-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
 
 .action-banner,
 .surface-card.action-banner {

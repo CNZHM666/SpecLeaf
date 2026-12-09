@@ -2,6 +2,21 @@
 
 [简体中文](../../CHANGELOG.md) · **English**
 
+## 0.2.1
+
+### 2026-12-09 Conversation-Driven Study & Project v2, Bidirectional Split-Screen Studio, and MathML Upgrade
+
+- **Upgraded Study Studio (`review.html`)**:
+  - **Study Map First**: Lands directly on conversation-driven learning notes featuring **Where I Left Off** (progress meter + quick mistake retry), redesigned **Learning Map** SVG (pill edge labels with anti-collision nudging and obstacle-bypassing curves), **Misconceptions vs. Breakthroughs**, interactive **Walkthroughs**, **Explicitly Deferred** boundaries, and per-concept `aha` / `attempt` blocks;
+  - **Bidirectional Split-Screen Study Workbench (Notes ⇄ Quiz)**: Click **Review concept** or the topic chip in Quiz/Mistakes to open a sticky right-hand concept pane without resetting revealed answers (auto-syncing to each new question on Next/Prev, with concept dropdown and `Esc` close); click **Practice (N)** on any concept card to practice right beside your notes without losing scroll position, with automatic sidebar tucking on medium screens;
+  - **Pre-loaded Chat Mistakes**: Questions carrying `userMistake` populate Mistakes and the **Chat mistakes** filter automatically until marked mastered;
+  - **MathML Engine Upgrade**: Automatically folds inline slash fractions (e.g. `4/(\omega^2+4)`, `g(a)/h'(a)`) into stacked `<mfrac>` while keeping exponents (`|a_n|^{1/n}`) compact, fixes nested bracket pairing (`[F(\omega)/(i\omega)]`), adds upright `PV` and proper double/triple primes (`″`/`‴`), and strips platform DIL markup and generic citation banners.
+- **Upgraded Product & Project Page (`product.html`)**:
+  - Added **Delta Summary**, interactive **Hero status filters** across all project pages, and an **Undecided only** filter in Trade-offs;
+  - Architecture graphs now display pill edge labels directly on highlighted links when selecting a node, link related pivots and tensions, drop awkward journey step tags and redundant desktop inspector jump buttons, and stabilize text-only journey flow layouts.
+- **Sidecar Polish, Focused Skills & Live Showcase Refresh**:
+  - Converged presets to **Auto / Study / Project**, unified default workspace visuals, trimmed noisy toasts, skipped redundant re-sync when copying prompts for already-synced chats, and updated the GitHub Pages Live Showcase to match the latest v2 Study and Product designs.
+
 ## 0.2.0
 
 ### 2026-12-07 Local workspace, Custom Mode, and offline interactive pages

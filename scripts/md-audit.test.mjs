@@ -30,6 +30,30 @@ function writeConversation(filename, turns, meta = {}) {
   return { filename, added: meta.added ?? [], edited: meta.edited ?? [] };
 }
 
+it("only warns on a substantial conversation with a marked skew toward assistant citations", () => {
+  const filename = "study.md";
+  const id = n => "m" + String(n).padStart(4, "0");
+  const turns = Array.from({ length: 9 }, (_, i) => [
+    { alias: id(2 * i + 1), role: "user", body: i < 5 ? "Why does this work?" : "My attempt: " + "work ".repeat(48) },
+    { alias: id(2 * i + 2), role: "assistant", body: "Walk through the conditions." },
+  ]).flat();
+  const conversation = writeConversation(filename, turns);
+  writeFileSync(path.join(project, "state.json"), JSON.stringify({ projectId: "p", handoffMarker: marker, conversations: [conversation] }));
+  const check = selected => {
+    const links = selected.map(turn => `[Source](conversations/${filename}#${turn.alias})`).join("\n");
+    writeFileSync(path.join(project, "项目进展.md"), "# Study\n\n" + links + "\n\n" + marker + "\n");
+    const result = runAudit("--check");
+    expect(result.status, result.stderr).toBe(0);
+    return JSON.parse(result.stdout).warnings;
+  };
+  const assistants = turns.filter(turn => turn.role === "assistant");
+  const users = turns.filter(turn => turn.role === "user");
+  const warning = expect.stringContaining("Most cited turns in study.md are assistant replies");
+  expect(check(assistants)).toContainEqual(warning);
+  expect(check([...assistants, ...users.slice(0, 2)])).not.toContainEqual(warning);
+  expect(check(assistants.slice(0, 4))).not.toContainEqual(warning);
+});
+
 it("scans full user turns, image-only turns, long assistant headings and delta flags", () => {
   const longAssistant = [
     "## Architecture Overview",
@@ -150,4 +174,113 @@ it("fails --check on broken citations, missing or misplaced handoffMarker", () =
   expect(report.ok).toBe(false);
   expect(report.errors.some(e => e.includes("Broken citation"))).toBe(true);
   expect(report.errors.some(e => e.includes("final non-empty line"))).toBe(true);
+});
+
+it("audits standalone markdown files without state.json", () => {
+  const longBlock = "这是一段用于测试独立模式可读性校验的超长连续中文段落。".repeat(16);
+  writeFileSync(path.join(project, "notes.md"), `# 独立复习笔记\n\n${longBlock}\n`, "utf8");
+  const res = runAudit("--check", "notes.md");
+  expect(res.status).toBe(0);
+  const report = JSON.parse(res.stdout);
+  expect(report.ok).toBe(true);
+  expect(report.standalone).toBe(true);
+  expect(report.longParagraphs.length).toBe(1);
+});
+
+it.each(["workspace", "standalone"])("warns on long table cells and relative HTML links in %s documents", mode => {
+  if (mode === "workspace") {
+    writeFileSync(path.join(project, "state.json"), JSON.stringify({ projectId: "p", handoffMarker: marker, conversations: [] }));
+  }
+  const over = "据".repeat(91);
+  const limit = "界".repeat(90);
+  const markdown = [
+    "# 已确认的新项目名",
+    "",
+    "| 说明 | 状态 |",
+    "| --- | :--- |",
+    "| " + over + " | " + limit + " |",
+    "| [短来源](https://example.test/" + "s".repeat(180) + ") | 正常 \\| 状态 |",
+    "",
+    "版本 | " + over,
+    "--- | ---",
+    "v2 | 已确认",
+    "",
+    '[回放](product.html) 和 [复习](<pages/review file.HTML#topic> "标题")',
+    "[文件]: ./review.html?mode=offline",
+    "[外部](https://example.test/product.html) [根路径](/product.html) [其他](project.md?output=product.html)",
+    "行内示例 \x60[链接](ignore-inline.html)\x60",
+    "<!--",
+    "[注释](ignore-comment.html)",
+    "-->",
+    "\x60\x60\x60markdown",
+    "| " + over + " |",
+    "| --- |",
+    "[示例](ignore-code.html)",
+    "\x60\x60\x60",
+  ];
+  if (mode === "workspace") markdown.push("", marker);
+  writeFileSync(path.join(project, "notes.md"), markdown.join("\n"));
+  const result = runAudit("--check", "notes.md");
+  expect(result.status, result.stderr).toBe(0);
+  const { ok, warnings } = JSON.parse(result.stdout);
+  expect(ok).toBe(true);
+  const cells = warnings.find(warning => warning.startsWith("Long Markdown table"));
+  expect(cells).toMatch(/L5 C1 \(91 chars\).*L8 C2 \(91 chars\)/);
+  expect(cells).not.toMatch(/L5 C2|L6|L21/);
+  const links = warnings.find(warning => warning.startsWith("Relative .html link"));
+  expect(links).toMatch(/product\.html.*pages\/review file\.HTML#topic.*\.\/review\.html\?mode=offline/);
+  expect(links).not.toMatch(/ignore-|example\.test|project\.md/);
+});
+
+it.each(["workspace", "standalone"])("gently flags long entries and more than three source anchors in %s Markdown", mode => {
+  const aliases = ["m0001", "m0002", "m0003", "m0004"];
+  const filename = mode === "workspace" ? "conversations/chat.md" : "atlas-sources.md";
+  if (mode === "workspace") {
+    const conversation = writeConversation("chat.md", aliases.map(alias => ({ alias, role: "user", body: "Confirmed point" })));
+    writeFileSync(path.join(project, "state.json"), JSON.stringify({ projectId: "p", handoffMarker: marker, conversations: [conversation] }));
+  }
+  const citations = aliases.map(alias => "[出处](" + filename + "#" + alias + ")");
+  const firstThree = citations.slice(0, 3).join(" ");
+  const all = citations.join(" ");
+  const longProse = "详".repeat(80);
+  const compact = "简".repeat(70);
+  const markdown = [
+    "# AI Hardware Canvas",
+    "",
+    longProse,
+    "据".repeat(70),
+    "",
+    "- [ ] " + "验".repeat(75),
+    "  " + "据".repeat(74),
+    "  - [ ] " + compact,
+    "",
+    "- " + compact + " " + firstThree + " [旧出处](#atlas-original-legacy)",
+    "- " + compact + " " + firstThree + " [参考手册](https://example.test/guide)",
+    "",
+    "- " + compact + " " + citations[0] + " " + citations[1],
+    "  " + citations[2] + " " + citations[3],
+    "",
+    "| 说明 | 来源 |",
+    "| --- | --- |",
+    "| 校验 | " + all + " |",
+    "",
+    "> " + longProse + longProse + " " + all,
+    "",
+    "\x60\x60\x60md",
+    longProse + longProse + " " + all,
+    "\x60\x60\x60",
+    "",
+    "- " + compact + " " + firstThree + " \x60" + citations[3] + "\x60",
+  ];
+  if (mode === "workspace") markdown.push("", marker);
+  writeFileSync(path.join(project, "notes.md"), markdown.join("\n"));
+  const result = runAudit("--check", "notes.md");
+  expect(result.status, result.stderr).toBe(0);
+  const report = JSON.parse(result.stdout);
+  expect(report.ok).toBe(true);
+  const longEntries = report.warnings.find(warning => warning.startsWith("Long Markdown list item"));
+  expect(longEntries).toMatch(/: L3 \(151 chars\), L6 \(150 chars\)$/);
+  const crowded = report.warnings.find(warning => warning.startsWith("Many source citations"));
+  expect(crowded).toMatch(/: L10 \(4 citations\), L13 \(4 citations\)$/);
+  expect(report.longParagraphs).toEqual([]);
 });

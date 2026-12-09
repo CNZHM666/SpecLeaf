@@ -98,12 +98,12 @@ html { scrollbar-gutter: stable; }
 .page-shell {
   max-width: 1120px;
   margin: 0 auto;
-  padding: clamp(20px, 3.6vw, 34px) clamp(16px, 3.2vw, 28px) 72px;
+  padding: clamp(22px, 3.8vw, 38px) clamp(16px, 3.2vw, 28px) 80px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 34px;
+  gap: 38px;
 }
-:root[data-embedded="1"] .page-shell { padding-top: 16px; gap: 28px; }
+:root[data-embedded="1"] .page-shell { padding-top: 18px; gap: 30px; }
 
 .storage-note {
   margin: 0;
@@ -161,9 +161,44 @@ html { scrollbar-gutter: stable; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   padding-top: 4px;
 }
+.status-filter-btn {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+.status-filter-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+.status-filter-btn[aria-pressed="true"] {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+  font-weight: 620;
+}
+.status-filter-btn[data-status="live"][aria-pressed="true"] { background: var(--ok-soft); border-color: var(--ok-border); }
+.status-filter-btn[data-status="open"][aria-pressed="true"] { background: var(--warn-soft); border-color: var(--warn-border); }
+.status-filter-btn[data-status="rejected"][aria-pressed="true"] { background: var(--err-soft); border-color: var(--err-border); }
+.page-shell[data-status-filter="live"] [data-item-status]:not([data-item-status="live"]),
+.page-shell[data-status-filter="decided"] [data-item-status]:not([data-item-status="decided"]),
+.page-shell[data-status-filter="open"] [data-item-status]:not([data-item-status="open"]),
+.page-shell[data-status-filter="rejected"] [data-item-status]:not([data-item-status="rejected"]),
+.page-shell[data-status-filter="live"] .arch-node:not([data-status="live"]),
+.page-shell[data-status-filter="decided"] .arch-node:not([data-status="decided"]),
+.page-shell[data-status-filter="open"] .arch-node:not([data-status="open"]),
+.page-shell[data-status-filter="rejected"] .arch-node:not([data-status="rejected"]) {
+  opacity: 0.24;
+  transition: opacity 150ms ease;
+}
+.page-shell[data-status-filter="live"] .surface-card[data-item-status="live"] { border-color: var(--ok-border); }
+.page-shell[data-status-filter="decided"] .surface-card[data-item-status="decided"] { border-color: var(--line-strong); }
+.page-shell[data-status-filter="open"] .surface-card[data-item-status="open"] { border-color: var(--warn-border); }
+.page-shell[data-status-filter="rejected"] .surface-card[data-item-status="rejected"] { border-color: var(--err-border); }
 
 /* Quiet status indicator styles are provided by components.css (.status-pill) */
 .open-filter-btn { white-space: nowrap; }
@@ -434,6 +469,20 @@ details[open] > summary::after { transform: rotate(225deg); margin-block-start: 
 .arch-edge.is-dashed { stroke-dasharray: 5 4; }
 .arch-edge.is-dim { opacity: 0.62; }
 .arch-edge.is-hi { stroke: var(--brand); stroke-width: 2.2; opacity: 1; }
+.arch-edge-labels { pointer-events: none; }
+.arch-edge-label rect {
+  fill: var(--surface);
+  stroke: var(--brand-border);
+  stroke-width: 1;
+  rx: 9px;
+  ry: 9px;
+}
+.arch-edge-label text {
+  fill: var(--brand);
+  font: 600 10.5px/1 var(--sans);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
 .arch-node { cursor: pointer; outline: none; }
 .arch-node:focus, .arch-node:focus-visible { outline: none; }
 .arch-node rect {
@@ -1099,6 +1148,266 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
 }
 
 /* Responsive & Narrow-screen fallback (<= 760px when 420px citation drawer is open) */
+/* V2 Delta Summary, Delta Filter, Cross-Linking & Handoff Context Tray */
+.delta-summary-card {
+  padding: clamp(16px, 2.4vw, 22px);
+  display: grid;
+  gap: 12px;
+  border-inline-start: 3px solid var(--brand);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand-soft) 28%, var(--surface)) 0%, var(--surface) 70%);
+}
+.delta-summary-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.delta-summary-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+.delta-summary-headline {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.delta-summary-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px;
+}
+.delta-summary-col {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.delta-summary-col-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.delta-summary-col.is-added .delta-summary-col-title { color: var(--ok); }
+.delta-summary-col.is-changed .delta-summary-col-title { color: var(--info); }
+.delta-summary-col.is-resolved .delta-summary-col-title { color: var(--brand); }
+.delta-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.page-shell.is-delta-only [data-has-delta="0"] {
+  opacity: 0.24;
+  transition: opacity 150ms ease;
+}
+.page-shell.is-delta-only [data-has-delta="1"] {
+  border-color: var(--brand-border);
+  box-shadow: 0 0 0 1px var(--brand-soft);
+}
+.arch-node rect { rx: 10px; ry: 10px; }
+.arch-node-accent { rx: 2px; ry: 2px; pointer-events: none; }
+.arch-node[data-status="live"] .arch-node-accent,
+.arch-node[data-status="decided"] .arch-node-accent { fill: var(--ok); }
+.arch-node[data-status="open"] .arch-node-accent { fill: var(--warn); }
+.arch-node[data-status="rejected"] .arch-node-accent { fill: var(--err); }
+.arch-node[data-status="rejected"] rect { stroke-dasharray: 4 3; opacity: 0.78; }
+.arch-node-delta-dot { fill: var(--brand); pointer-events: none; }
+.crosslink-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.crosslink-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-inline-end: 2px;
+}
+.crosslink-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 560;
+  transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+}
+.crosslink-chip:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+.handoff-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 560;
+  opacity: 0.36;
+  transition: opacity 140ms ease, border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+.surface-card:hover .handoff-pick-btn,
+.surface-card:focus-within .handoff-pick-btn,
+.inspector-bar:hover .handoff-pick-btn,
+.inspector-bar:focus-within .handoff-pick-btn,
+.tension-card:hover .handoff-pick-btn,
+.tension-card:focus-within .handoff-pick-btn,
+.handoff-pick-btn:hover,
+.handoff-pick-btn:focus-visible,
+.handoff-pick-btn[aria-pressed="true"] {
+  opacity: 1;
+}
+.handoff-pick-btn:hover {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.handoff-pick-btn[aria-pressed="true"] {
+  border-color: var(--brand-border);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 620;
+}
+@media (hover: none) {
+  .handoff-pick-btn { opacity: 0.85; }
+}
+.journey-flow-stage {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 84%, var(--surface)) 0%, var(--surface-2) 100%);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.journey-flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.journey-flow-kicker {
+  font-size: 11.5px;
+  font-weight: 680;
+  letter-spacing: 0.03em;
+  color: var(--brand);
+}
+.journey-flow-count {
+  font: 600 11px/1 var(--mono);
+  color: var(--muted);
+}
+.journey-flow-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.journey-flow-node {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.journey-flow-node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 22px;
+  top: calc(100% + 1px);
+  width: 1.5px;
+  height: 10px;
+  background: var(--line-strong);
+}
+.journey-flow-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font: 700 10.5px/1 var(--mono);
+  margin-top: 1px;
+}
+.journey-flow-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.journey-flow-body strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.4;
+}
+.journey-flow-body span {
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.handoff-tray {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 60;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  max-width: min(560px, calc(100vw - 24px));
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-md);
+}
+.handoff-tray-count {
+  font-size: 12.5px;
+  font-weight: 620;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.is-jump-pulse {
+  animation: specleafPulse 1100ms ease;
+}
+@keyframes specleafPulse {
+  0% { box-shadow: 0 0 0 0 var(--brand-border); border-color: var(--brand); }
+  55% { box-shadow: 0 0 0 5px var(--brand-soft); border-color: var(--brand); }
+  100% { box-shadow: var(--shadow-sm); }
+}
+
 @media (max-width: 920px) {
   .matrix-layout { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1205,7 +1514,7 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
   const t = (cn, en) => (zh ? cn : en);
 
   const html = document.documentElement;
-  const { element: el, button: makeButton, resourceLink, timelineStep, statusPill, bindTheme, createCitations, icon } = window.SpecLeafUI;
+  const { element: el, button: makeButton, resourceLink, timelineStep, statusPill, deltaBadge, bindTheme, createCitations, icon, copyHandoffText } = window.SpecLeafUI;
   const isEmbedded = bindTheme(document.getElementById("theme-btn"), t);
 
   // Safe localStorage persistence
@@ -1499,23 +1808,43 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
 
   function openCite(alias, trigger) {
     if (!alias) return;
+    const ev = contexts[alias];
+    const episodeAliases = Array.isArray(ev?.turns)
+      ? [...new Set(ev.turns.map(msg => msg?.alias).filter(Boolean))]
+      : [];
     if (isEmbedded) {
       readingAnchor = trigger ? { trigger, top: trigger.getBoundingClientRect().top } : null;
-      window.parent.postMessage({ type: "specleaf-cite", alias }, "*");
+      window.parent.postMessage({
+        type: "specleaf-cite",
+        alias,
+        ...(episodeAliases.length > 1 ? { aliases: episodeAliases } : {}),
+      }, "*");
       return;
     }
     lastTrigger = trigger || null;
-    const ev = contexts[alias];
     citeTitle.textContent = ev?.title || t("原对话", "Original conversation");
     document.getElementById("cite-dialog-alias").textContent = alias;
     citeBody.replaceChildren();
     if (!ev) {
       el("p", t("未在离线数据中找到该条原文依据。", "Source context not embedded for this citation."), citeBody);
     } else if (ev.turns?.length || ev.messages?.length) {
+      const epLabel = typeof ev.label === "string" ? ev.label.trim() : "";
+      const citeHeading = typeof ev.title === "string" ? ev.title.trim() : "";
+      const pageTitleText = typeof data.title === "string" ? data.title.trim() : "";
+      const isGenericEpLabel = !epLabel
+        || epLabel === citeHeading
+        || /^(?:原文|原对话|来源原文|原讨论)$/.test(epLabel)
+        || (pageTitleText && epLabel === pageTitleText + "原文");
+      if (!isGenericEpLabel) {
+        el("p", epLabel, citeBody, "ctx-episode-banner");
+      }
       for (const msg of ev.turns ?? ev.messages) {
         const isUser = msg.role === "user";
         const turn = el("article", undefined, citeBody, "ctx-turn " + (isUser ? "is-user" : "is-assistant"));
-        el("span", msg.label || (isUser ? t("用户", "User") : "AI"), turn, "ctx-role");
+        const meta = el("div", undefined, turn, "ctx-role ctx-turn-meta");
+        el("span", msg.label || (isUser ? t("用户", "User") : "AI"), meta);
+        const tag = [msg.platform, msg.conversationTitle].filter(Boolean).join(" · ");
+        if (tag) el("span", tag, meta, "ctx-platform-tag");
         const bubble = el("div", undefined, turn, "ctx-bubble" + (isUser ? "" : " reading-prose"));
         renderRichMd(bubble, ev[msg.field] || msg.text || msg.body || "");
       }
@@ -1618,6 +1947,82 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
   document.getElementById("topbar-title").textContent = data.title || document.title;
   const navEntries = [];
   let revealTopic;
+  let focusPivotById = null;
+  let focusTensionById = null;
+  const handoffPicks = new Map();
+  const handoffPickButtons = new Map();
+  let handoffTray = null;
+  let handoffTrayCount = null;
+
+  function pulseTarget(node) {
+    if (!node) return;
+    node.classList.remove("is-jump-pulse");
+    void node.offsetWidth;
+    node.classList.add("is-jump-pulse");
+    node.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  }
+
+  function buildHandoffMarkdown() {
+    const lines = [
+      `## ${data.title || t("项目续聊上下文", "Project Handoff Context")}`,
+      t("以下是当前项目需要继续讨论的关键前提与模块（请基于这些已有决定继续，不要推翻未重新讨论的边界）：",
+        "Key current decisions and modules to continue from (respect existing boundaries unless explicitly revisited):"),
+    ];
+    for (const item of handoffPicks.values()) {
+      lines.push("", `### [${item.kindLabel}] ${item.title}`);
+      if (item.body) lines.push(item.body);
+    }
+    return lines.join("\n").trim() + "\n";
+  }
+
+  function syncHandoffTray() {
+    const count = handoffPicks.size;
+    if (!handoffTray && count > 0) {
+      handoffTray = el("aside", undefined, document.body, "handoff-tray");
+      handoffTray.setAttribute("aria-label", t("续聊上下文打包", "Handoff context picker"));
+      handoffTrayCount = el("span", "", handoffTray, "handoff-tray-count");
+      const copyBtn = makeButton(handoffTray, undefined, () => {
+        void copyHandoffText(
+          buildHandoffMarkdown(),
+          t("已复制续聊上下文，可直接粘贴给下一个 AI", "Copied handoff context for your next AI chat"),
+          t("请手动复制选中的条目", "Unable to access clipboard directly"),
+        );
+      }, "btn btn-primary btn-sm btn-pill");
+      icon("copy", copyBtn);
+      el("span", t("复制给下一个 AI", "Copy for next AI"), copyBtn);
+      makeButton(handoffTray, t("清空", "Clear"), () => {
+        handoffPicks.clear();
+        for (const btn of handoffPickButtons.values()) {
+          btn.setAttribute("aria-pressed", "false");
+          btn.textContent = t("+ 续聊", "+ Handoff");
+        }
+        syncHandoffTray();
+      }, "btn btn-sm btn-pill");
+    }
+    if (handoffTray) {
+      handoffTray.hidden = count === 0;
+      if (handoffTrayCount) {
+        handoffTrayCount.textContent = t(`已选 ${count} 项续聊上下文`, `${count} selected for handoff`);
+      }
+    }
+  }
+
+  function makeHandoffButton(parent, key, entry) {
+    const picked = handoffPicks.has(key);
+    const btn = makeButton(parent, picked ? t("✓ 已选续聊", "✓ Picked") : t("+ 续聊", "+ Handoff"), event => {
+      event.stopPropagation();
+      if (handoffPicks.has(key)) handoffPicks.delete(key);
+      else handoffPicks.set(key, entry);
+      const now = handoffPicks.has(key);
+      btn.setAttribute("aria-pressed", String(now));
+      btn.textContent = now ? t("✓ 已选续聊", "✓ Picked") : t("+ 续聊", "+ Handoff");
+      syncHandoffTray();
+    }, "handoff-pick-btn");
+    btn.setAttribute("aria-pressed", String(picked));
+    btn.title = t("加入续聊上下文包，方便一键带去下一个 AI", "Add to handoff context pack for your next AI chat");
+    handoffPickButtons.set(key, btn);
+    return btn;
+  }
   const layeredReview = Array.isArray(data.nextSteps) && data.nextSteps.length > 0;
   app.classList.toggle("is-layered-review", layeredReview);
   const defaultCollapsed = layeredReview && !data.sectionOrder ? ["sec-arch", "sec-tensions"] : [];
@@ -1694,6 +2099,7 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
     }
     const detail = el("div", undefined, parent, "stage-detail");
     detail.setAttribute("aria-live", "polite");
+    const hasAnyScreenshots = Boolean(featured && block.items.some(it => it?.screenshots?.length));
     let currentIndex = 0;
     const buttons = block.items.map((item, index) => {
       const button = el("button", item.label, selector, "tab-btn stepper-btn");
@@ -1707,15 +2113,31 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
       buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === currentIndex)));
       const item = block.items[currentIndex];
       detail.replaceChildren();
-      detail.classList.toggle("has-screenshot", Boolean(item.screenshots?.length));
+      const hasScreenshots = Boolean(item.screenshots?.length);
+      const showFlowVisual = !hasScreenshots && hasAnyScreenshots && Boolean(item.flow?.length);
+      detail.classList.toggle("has-screenshot", hasScreenshots || showFlowVisual);
       const cites = item.cite || item.cites;
-      renderScreenshots(detail, item.screenshots, featured ? cites : undefined);
+      if (hasScreenshots) {
+        renderScreenshots(detail, item.screenshots, featured ? cites : undefined);
+      } else if (showFlowVisual) {
+        const stage = el("div", undefined, detail, "journey-flow-stage");
+        const stageHead = el("div", undefined, stage, "journey-flow-head");
+        el("span", t("流程链路", "Flow path"), stageHead, "journey-flow-kicker");
+        el("span", zh ? `${item.flow.length} 步` : `${item.flow.length} steps`, stageHead, "journey-flow-count");
+        const list = el("ol", undefined, stage, "journey-flow-steps");
+        item.flow.forEach((step, idx) => {
+          const li = el("li", undefined, list, "journey-flow-node");
+          el("span", String(idx + 1).padStart(2, "0"), li, "journey-flow-num");
+          const body = el("div", undefined, li, "journey-flow-body");
+          el("strong", step.label, body);
+          if (step.detail) el("span", step.detail, body);
+        });
+      }
       const text = el("div", undefined, detail, "stage-description");
       const title = el(featured ? "h3" : "h4", item.label, text);
       appendCites(title, cites);
-      if (item.tag) el("span", item.tag, text, "stage-status");
       if (item.note) renderInlineMd(el("p", undefined, text, "ui-prose"), item.note);
-      renderStageFlow(text, item.flow);
+      if (!showFlowVisual) renderStageFlow(text, item.flow);
       if (progressEl) progressEl.textContent = `${currentIndex + 1} / ${block.items.length}`;
       if (prevBtn) prevBtn.disabled = currentIndex === 0;
       if (nextBtn) nextBtn.disabled = currentIndex === block.items.length - 1;
@@ -1779,10 +2201,77 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
   }
   const counts = collectStatusCounts();
   const totalTagged = counts.live + counts.decided + counts.open + counts.rejected;
-  if (totalTagged > 0 && !layeredReview) {
+  const deltaCount = [
+    ...(Array.isArray(data.anchors) ? data.anchors : []),
+    ...(Array.isArray(data.pivots) ? data.pivots : []),
+    ...(Array.isArray(data.architecture?.nodes) ? data.architecture.nodes : []),
+    ...(Array.isArray(data.tensions) ? data.tensions : []),
+  ].filter(item => Boolean(item?.delta)).length;
+
+  if (totalTagged > 0 || deltaCount > 0) {
     const ribbon = el("div", undefined, hero, "status-ribbon");
-    for (const key of ["live", "decided", "open", "rejected"]) {
-      if (counts[key] > 0) makeStatusPill(key, `${statusLabel(key)} · ${counts[key]}`, ribbon);
+    if (totalTagged > 0) {
+      let activeStatusFilter = "";
+      const statusBtns = [];
+      const setStatusFilter = next => {
+        activeStatusFilter = activeStatusFilter === next ? "" : next;
+        if (activeStatusFilter) app.dataset.statusFilter = activeStatusFilter;
+        else delete app.dataset.statusFilter;
+        for (const item of statusBtns) {
+          item.btn.setAttribute("aria-pressed", String(activeStatusFilter === item.key));
+        }
+      };
+      for (const key of ["live", "decided", "open", "rejected"]) {
+        if (counts[key] > 0) {
+          const btn = el("button", `${statusLabel(key)} · ${counts[key]}`, ribbon, "status-pill status-filter-btn");
+          btn.type = "button";
+          btn.dataset.status = key;
+          btn.setAttribute("aria-pressed", "false");
+          btn.title = t("点击按此状态筛选，再次点击取消", "Filter by this status (click again to clear)");
+          btn.addEventListener("click", () => setStatusFilter(key));
+          statusBtns.push({ key, btn });
+        }
+      }
+    }
+    if (deltaCount > 0) {
+      const seg = el("div", undefined, ribbon, "segments delta-filter-bar");
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-label", t("变动视角切换", "Delta view filter"));
+      let deltaOnly = false;
+      const btnAll = makeButton(seg, t("查看全局", "All"), () => setDeltaFilter(false), "segment");
+      const btnDelta = makeButton(seg, t(`本轮变动 (${deltaCount})`, `Changed (${deltaCount})`), () => setDeltaFilter(true), "segment");
+      function setDeltaFilter(next) {
+        deltaOnly = next;
+        app.classList.toggle("is-delta-only", deltaOnly);
+        btnAll.setAttribute("aria-pressed", String(!deltaOnly));
+        btnDelta.setAttribute("aria-pressed", String(deltaOnly));
+      }
+      setDeltaFilter(false);
+    }
+  }
+
+  if (data.deltaSummary && typeof data.deltaSummary.headline === "string" && data.deltaSummary.headline.trim()) {
+    const ds = data.deltaSummary;
+    const card = el("section", undefined, app, "surface-card delta-summary-card");
+    card.id = "sec-delta";
+    const top = el("div", undefined, card, "delta-summary-top");
+    el("span", ds.label || t("本轮对话变动焦点", "What changed in this round"), top, "delta-summary-kicker");
+    const headline = el("p", undefined, card, "delta-summary-headline");
+    renderInlineMd(headline, ds.headline);
+    appendCites(headline, ds.cite || ds.cites);
+    const cols = [
+      ["added", "is-added", t("新增内容", "Added"), ds.added],
+      ["changed", "is-changed", t("调整与更新", "Updated"), ds.changed],
+      ["resolved", "is-resolved", t("已拍板 / 解决", "Decided / Resolved"), ds.resolved],
+    ].filter(([, , , arr]) => Array.isArray(arr) && arr.length);
+    if (cols.length) {
+      const grid = el("div", undefined, card, "delta-summary-groups");
+      for (const [, cls, label, list] of cols) {
+        const col = el("div", undefined, grid, "delta-summary-col " + cls);
+        el("span", label, col, "delta-summary-col-title");
+        const ul = el("ul", undefined, col, "clean-list");
+        for (const item of list) renderInlineMd(el("li", undefined, ul), item);
+      }
     }
   }
 
@@ -1801,7 +2290,6 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
         el("span", String(index + 1).padStart(2, "0"), titleRow, "journey-step-badge");
         const h3 = el("h3", item.label, titleRow);
         appendCites(h3, item.cite || item.cites);
-        if (item.tag) el("span", item.tag, head, "stage-status");
         if (item.note) renderInlineMd(el("p", undefined, card, "ui-prose"), item.note);
         renderStageFlow(card, item.flow);
       });
@@ -1820,9 +2308,17 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
     for (const [index, a] of data.anchors.entries()) {
       const card = el("article", undefined, grid, "surface-card reading-focus" + (index === 0 && !layeredReview ? " is-emphasized" : ""));
       if (a.status) card.dataset.itemStatus = a.status;
+      card.dataset.hasDelta = a.delta ? "1" : "0";
       const top = el("div", undefined, card, "anchor-top");
       el("span", a.label, top, "reading-focus-label");
-      makeStatusPill(a.status, a.statusText, top);
+      const metaRight = el("div", undefined, top, "hero-meta-row");
+      deltaBadge(metaRight, a.delta, t);
+      makeStatusPill(a.status, a.statusText, metaRight);
+      makeHandoffButton(metaRight, `anchor:${index}`, {
+        kindLabel: a.label || t("定位", "Positioning"),
+        title: a.title || a.label,
+        body: Array.isArray(a.bullets) && a.bullets.length ? a.bullets.map(b => `- ${b}`).join("\n") : (a.body || ""),
+      });
       const h3 = el("h3", a.title || "", card, "reading-focus-title");
       appendCites(h3, a.cite || a.cites);
       if (Array.isArray(a.bullets) && a.bullets.length) {
@@ -1862,7 +2358,9 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
 
     const stops = pivots.map((pivot, index) => {
       const { step, content } = timelineStep(route, pivot.step || String(index + 1).padStart(2, "0"));
+      if (pivot.id) step.id = "pivot-" + pivot.id;
       if (pivot.status) step.dataset.itemStatus = pivot.status;
+      step.dataset.hasDelta = pivot.delta ? "1" : "0";
       const row = el("div", undefined, content, "evolution-row");
       const button = el("button", undefined, row, "reading-disclosure evolution-stop");
       button.type = "button";
@@ -1870,6 +2368,7 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
       const text = el("span", undefined, button);
       const titleRow = el("span", undefined, text, "evolution-title-row");
       el("strong", pivot.title, titleRow);
+      deltaBadge(titleRow, pivot.delta, t);
       if (layeredReview) makeStatusPill(pivot.status, pivot.statusText, titleRow);
       if (pivot.takeaway) el("span", pivot.takeaway, text, "evolution-takeaway");
       if (!layeredReview && pivot.detour) el("span", pivot.detour.label, text, "evolution-branch");
@@ -1883,7 +2382,19 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
     function renderPivotBody(target, pv) {
       const h = el("div", undefined, target, "inspector-head");
       const title = el("h3", pv.title, h);
-      makeStatusPill(pv.status, pv.statusText, h);
+      const hRight = el("div", undefined, h, "hero-meta-row");
+      deltaBadge(hRight, pv.delta, t);
+      makeStatusPill(pv.status, pv.statusText, hRight);
+      makeHandoffButton(hRight, `pivot:${pv.id || pv.title}`, {
+        kindLabel: t("关键转向", "Pivot"),
+        title: pv.title,
+        body: [
+          pv.oldAssumption ? `- ${t("原先假设", "Earlier assumption")}: ${pv.oldAssumption}` : "",
+          pv.painPoint ? `- ${t("转向痛点", "Pain point")}: ${pv.painPoint}` : "",
+          pv.decision ? `- ${t("现行决定", "Decision")}: ${pv.decision}` : "",
+          pv.detour ? `- ${t("已暂缓/放弃", "Deferred/Dropped")}: ${pv.detour.label} (${pv.detour.note})` : "",
+        ].filter(Boolean).join("\n"),
+      });
       const compare = el("div", undefined, target, "pivot-compare");
       const beforeCol = el("div", undefined, compare, "pivot-before");
       const addSub = (label, body) => {
@@ -1925,6 +2436,22 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
       : data.pivotsDefaultOpen === "none" ? -1
       : (layeredReview ? -1 : 0);
     selectPivot(defaultPivotIdx);
+
+    focusPivotById = pivotId => {
+      const idx = pivots.findIndex(pv => pv.id === pivotId);
+      if (idx < 0) return;
+      revealDestination({ section: "sec-pivots" });
+      if (showAllPivots) {
+        showAllPivots = false;
+        toggleBtn.setAttribute("aria-pressed", "false");
+        toggleBtn.classList.remove("is-active");
+        toggleBtn.textContent = t("展开全文", "Show all");
+        card.hidden = false;
+        allWrap.hidden = true;
+      }
+      selectPivot(idx);
+      pulseTarget(stops[idx]?.step || card);
+    };
 
     pivots.forEach(pv => {
       const c = el("article", undefined, allWrap, "surface-card pivot-all-card");
@@ -2144,16 +2671,31 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
         const midX = columnTrackX(route.columnTrack);
         points = [[midX, y1], [midX, y2]];
       }
-      const line = [[x1, y1], ...points, [x2, y2]]
-        .filter(([x, y], index, all) => !index || x !== all[index - 1][0] || y !== all[index - 1][1])
-        .map(point => point.join(" ")).join(" L ");
+      const polyPoints = [[x1, y1], ...points, [x2, y2]]
+        .filter(([x, y], index, all) => !index || x !== all[index - 1][0] || y !== all[index - 1][1]);
+      const line = polyPoints.map(point => point.join(" ")).join(" L ");
+      let bestSeg = [polyPoints[0], polyPoints[polyPoints.length - 1]];
+      let bestScore = -1;
+      for (let i = 0; i < polyPoints.length - 1; i++) {
+        const a = polyPoints[i], b = polyPoints[i + 1];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const horizBonus = Math.abs(b[1] - a[1]) < 1 ? 1.15 : 1;
+        if (len * horizBonus > bestScore) {
+          bestScore = len * horizBonus;
+          bestSeg = [a, b];
+        }
+      }
+      const labelPos = [
+        (bestSeg[0][0] + bestSeg[1][0]) / 2,
+        (bestSeg[0][1] + bestSeg[1][1]) / 2,
+      ];
       const path = svgEl("path", {
         d: "M " + line,
         class: "arch-edge" + (route.edge.style === "dashed" ? " is-dashed" : ""),
         "marker-end": "url(#arch-arrow)",
       }, svg);
       if (route.edge.label) svgEl("title", null, path).textContent = route.edge.label;
-      return { edge: route.edge, path };
+      return { edge: route.edge, path, labelPos };
     });
 
     const nodeEls = new Map();
@@ -2164,18 +2706,32 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
     for (const n of nodes) {
       const { x, y } = positions.get(n.id);
       const g = svgEl("g", { class: "arch-node", tabindex: "0", role: "button",
-        "aria-label": n.label, "data-node": n.id }, svg);
+        "aria-label": n.label, "data-node": n.id,
+        ...(n.status ? { "data-status": n.status } : {}),
+        "data-has-delta": n.delta ? "1" : "0" }, svg);
       svgEl("title", {}, g).textContent = [n.label, n.sub].filter(Boolean).join(" · ");
       svgEl("rect", { x, y, width: nodeW, height: nodeH }, g);
-      svgEl("text", { x: x + 15, y: y + (n.sub ? 28 : 39), class: "arch-node-title" }, g)
+      if (n.status) {
+        svgEl("rect", { x: x + 12, y: y + 4, width: nodeW - 24, height: 3.5, class: "arch-node-accent" }, g);
+      }
+      if (n.delta) {
+        svgEl("circle", { cx: x + nodeW - 12, cy: y + 14, r: 4, class: "arch-node-delta-dot" }, g);
+      }
+      svgEl("text", { x: x + 15, y: y + (n.sub ? 30 : 40), class: "arch-node-title" }, g)
         .textContent = fitLabel(n.label, nodeW - 30, "660 14px");
       if (n.sub) {
-        svgEl("text", { x: x + 15, y: y + 47, class: "arch-node-sub" }, g)
+        svgEl("text", { x: x + 15, y: y + 49, class: "arch-node-sub" }, g)
           .textContent = fitLabel(n.sub, nodeW - 30, "500 11.5px");
       }
       g.addEventListener("click", () => selectNode(n.id));
       g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectNode(n.id); } });
       nodeEls.set(n.id, g);
+    }
+    const edgeLabelLayer = svgEl("g", { class: "arch-edge-labels", "aria-hidden": "true" }, svg);
+    function approxPillWidth(text) {
+      let units = 0;
+      for (const ch of String(text || "")) units += /[\u2e80-\uffff]/.test(ch) ? 11 : 6.2;
+      return Math.min(136, Math.max(44, Math.ceil(units + 16)));
     }
 
     const findName = id => nodes.find(node => node.id === id)?.label || id;
@@ -2193,23 +2749,21 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
       appendCites(parent, (edge.cite || edge.cites || []).filter(alias => !cited.includes(alias)));
     }
 
-    // Keep outgoing relationships visible when the diagram becomes a list.
+    // Keep outgoing relationships visible when the diagram becomes a list (narrow screen or list view).
     sortedLayers.forEach((l, li) => {
       const grp = el("div", undefined, narrowList, "narrow-layer-group");
       if (!routeLabel) el("span", String(li + 1).padStart(2, "0"), grp, "narrow-layer-label");
       const row = el("div", undefined, grp, "narrow-btn-row");
       for (const n of byLayer.get(l)) {
-        const item = routeLabel ? el("div", undefined, row, "narrow-route-node") : row;
+        const item = el("div", undefined, row, "narrow-route-node");
         const btn = el("button", n.label, item, "narrow-node-btn");
         btn.type = "button";
         btn.addEventListener("click", () => selectNode(n.id));
         narrowBtns.set(n.id, btn);
-        if (routeLabel) {
-          narrowItems.set(n.id, item);
-          for (const edge of edges.filter(edge => edge.from === n.id)) {
-            const relation = el("div", undefined, item, "narrow-route-edge relation-item");
-            renderRelation(relation, edge, "to", "→");
-          }
+        narrowItems.set(n.id, item);
+        for (const edge of edges.filter(edge => edge.from === n.id)) {
+          const relation = el("div", undefined, item, "narrow-route-edge relation-item");
+          renderRelation(relation, edge, "to", "→");
         }
       }
     });
@@ -2217,10 +2771,9 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
     function selectNode(id, highlight = true) {
       const node = nodes.find(n => n.id === id) || nodes[0];
       const neighbors = new Set([node.id]);
-      const up = [], down = [];
       for (const e of edges) {
-        if (e.from === node.id) { neighbors.add(e.to); down.push(e); }
-        if (e.to === node.id) { neighbors.add(e.from); up.push(e); }
+        if (e.from === node.id) neighbors.add(e.to);
+        if (e.to === node.id) neighbors.add(e.from);
       }
       nodeEls.forEach((g, nid) => {
         g.classList.toggle("is-selected", nid === node.id);
@@ -2231,23 +2784,52 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
         button.classList.toggle("is-selected", nid === node.id);
         button.setAttribute("aria-pressed", String(nid === node.id));
       });
+      edgeLabelLayer.replaceChildren();
+      const placedLabels = [];
       for (const item of edgeEls) {
         const hi = item.edge.from === node.id || item.edge.to === node.id;
         item.path.classList.toggle("is-hi", highlight && hi);
         item.path.classList.toggle("is-dim", highlight && !hi);
+        if (highlight && hi && item.edge.label) {
+          const text = fitLabel(item.edge.label, 120, "600 10.5px");
+          const w = approxPillWidth(text);
+          const h = 18;
+          let lx = Math.max(w / 2 + 4, Math.min(svgW - w / 2 - 4, item.labelPos[0]));
+          let ly = Math.max(h / 2 + 3, Math.min(svgH - h / 2 - 3, item.labelPos[1]));
+          for (const prev of placedLabels) {
+            if (Math.abs(lx - prev.x) < (w + prev.w) / 2 + 4 && Math.abs(ly - prev.y) < h + 3) {
+              const alt = ly + h + 4 <= svgH - h / 2 - 3 ? ly + h + 4 : Math.max(h / 2 + 3, ly - h - 4);
+              ly = alt;
+            }
+          }
+          placedLabels.push({ x: lx, y: ly, w });
+          const lg = svgEl("g", { class: "arch-edge-label" }, edgeLabelLayer);
+          svgEl("rect", { x: lx - w / 2, y: ly - h / 2, width: w, height: h }, lg);
+          svgEl("text", { x: lx, y: ly }, lg).textContent = text;
+        }
       }
-      renderNodeDetail(inspector, node, up, down);
+      renderNodeDetail(inspector, node);
       if (narrowInspector) {
         narrowItems.get(node.id)?.append(narrowInspector);
-        renderNodeDetail(narrowInspector, node, [], []);
+        renderNodeDetail(narrowInspector, node);
       }
     }
 
-    function renderNodeDetail(target, node, up, down) {
+    function renderNodeDetail(target, node) {
       target.replaceChildren();
       const head = el("div", undefined, target, "inspector-head");
       const title = el("h3", node.label, head);
-      makeStatusPill(node.status, node.statusText, head);
+      const hRight = el("div", undefined, head, "hero-meta-row");
+      deltaBadge(hRight, node.delta, t);
+      makeStatusPill(node.status, node.statusText, hRight);
+      makeHandoffButton(hRight, `node:${node.id}`, {
+        kindLabel: t("架构模块", "Architecture"),
+        title: node.label,
+        body: [
+          node.summary || node.sub || "",
+          ...(Array.isArray(node.details) ? node.details.map(d => `- ${d}`) : []),
+        ].filter(Boolean).join("\n"),
+      });
       if (node.summary) {
         const p = el("p", undefined, target, "inspector-summary ui-prose");
         renderInlineMd(p, node.summary);
@@ -2261,13 +2843,18 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
           renderInlineMd(li, d);
         }
       }
-      if (up.length || down.length) {
-        const rel = el("div", undefined, target, "inspector-rel");
-        for (const [list, endpoint, arrow] of [[up, "from", "←"], [down, "to", "→"]]) {
-          for (const edge of list) {
-            const item = el("span", undefined, rel, "relation-item");
-            renderRelation(item, edge, endpoint, arrow, node.cite || node.cites);
-          }
+      const relPivots = (Array.isArray(node.relatedPivots) ? node.relatedPivots : [])
+        .map(pid => (data.pivots || []).find(pv => pv.id === pid)).filter(Boolean);
+      const relTensions = (Array.isArray(node.relatedTensions) ? node.relatedTensions : [])
+        .map(tid => (data.tensions || []).find(tn => tn.id === tid)).filter(Boolean);
+      if (relPivots.length || relTensions.length) {
+        const links = el("div", undefined, target, "crosslink-row");
+        el("span", t("关联脉络：", "Linked context:"), links, "crosslink-label");
+        for (const pv of relPivots) {
+          makeButton(links, `${t("转向", "Pivot")} · ${pv.title} →`, () => focusPivotById?.(pv.id), "crosslink-chip");
+        }
+        for (const tn of relTensions) {
+          makeButton(links, `${t("取舍", "Trade-off")} · ${tn.title} →`, () => focusTensionById?.(tn.id), "crosslink-chip");
         }
       }
       appendTitledEvidence(title, target, node.cite || node.cites);
@@ -2841,7 +3428,7 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
   // 6. Trade-Off Tensions (Clean A VS B)
   if (Array.isArray(data.tensions) && data.tensions.length) {
     const tensions = data.tensions;
-    const { sec } = addSection(
+    const { sec, head } = addSection(
       "sec-tensions",
       t("关键取舍", "Trade-offs"),
 
@@ -2850,9 +3437,17 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
       t(`${tensions.length} 项取舍`, `${tensions.length} trade-offs`),
     );
     const grid = el("div", undefined, sec, "tension-grid");
+    const tensionCards = new Map();
+    const tensionEntries = [];
     for (const item of tensions) {
       const card = el("article", undefined, grid, "surface-card tension-card");
+      if (item.id) {
+        card.id = "tension-" + item.id;
+        tensionCards.set(item.id, card);
+      }
+      tensionEntries.push({ item, card });
       if (item.status) card.dataset.itemStatus = item.status;
+      card.dataset.hasDelta = item.delta ? "1" : "0";
       const th = el("div", undefined, card, "tension-head");
       const left = el("div", undefined, th);
       left.style.display = "flex";
@@ -2861,7 +3456,17 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
       left.style.flexWrap = "wrap";
       const h3 = el("h3", item.title, left);
       appendCites(h3, item.cite || item.cites);
+      deltaBadge(left, item.delta, t);
       makeStatusPill(item.status, item.statusText, left);
+      makeHandoffButton(th, `tension:${item.id || item.title}`, {
+        kindLabel: t("待拍板取舍", "Trade-off"),
+        title: item.title,
+        body: [
+          item.optionA?.label ? `- A: ${item.optionA.label}${item.optionA.summary ? " — " + item.optionA.summary : ""}` : "",
+          item.optionB?.label ? `- B: ${item.optionB.label}${item.optionB.summary ? " — " + item.optionB.summary : ""}` : "",
+          item.verdict ? `- ${t("当前倾向", "Current leaning")}: ${item.verdict}` : "",
+        ].filter(Boolean).join("\n"),
+      });
 
       const vs = el("div", undefined, card, "tension-vs");
       const renderSide = side => {
@@ -2885,6 +3490,30 @@ dialog.cite-dialog::backdrop { background: rgba(9, 9, 11, 0.52); backdrop-filter
         renderInlineMd(vd, item.verdict);
       }
     }
+    let setTensionOpenOnly = () => {};
+    const openTensionCount = tensions.filter(item => item.status === "open").length;
+    if (openTensionCount > 0 && openTensionCount < tensions.length && tensions.length >= 3) {
+      const seg = el("div", undefined, head, "segments");
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-label", t("取舍状态筛选", "Filter trade-offs"));
+      const btnAll = makeButton(seg, t(`全部 (${tensions.length})`, `All (${tensions.length})`), () => setTensionOpenOnly(false), "segment");
+      const btnOpen = makeButton(seg, t(`仅看待决定 (${openTensionCount})`, `Open only (${openTensionCount})`), () => setTensionOpenOnly(true), "segment");
+      setTensionOpenOnly = onlyOpen => {
+        btnAll.setAttribute("aria-pressed", String(!onlyOpen));
+        btnOpen.setAttribute("aria-pressed", String(onlyOpen));
+        for (const entry of tensionEntries) {
+          entry.card.hidden = onlyOpen && entry.item.status !== "open";
+        }
+      };
+      setTensionOpenOnly(false);
+    }
+    focusTensionById = tensionId => {
+      const target = tensionCards.get(tensionId);
+      if (!target) return;
+      if (target.hidden) setTensionOpenOnly(false);
+      revealDestination({ section: "sec-tensions" });
+      pulseTarget(target);
+    };
   }
 
   if (layeredReview) {

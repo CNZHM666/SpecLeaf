@@ -1,14 +1,19 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 
 const LONG_ASSISTANT_CHARS = 1500;
 const GAP_MIN_EXCHANGES = 5;
 const LONG_PARAGRAPH_CHARS = 350;
+const LONG_TABLE_CELL_CHARS = 90;
+const LONG_ENTRY_CHARS = 150;
+const RECOMMENDED_CITATIONS = 3;
 const DEFAULT_DOC = "项目进展.md";
 
 const markdownImageRe = /!\[(?:\\.|[^\]\\])*\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+"[^"\n]*")?\s*\)/g;
 const convCiteRe = /\]\(\s*(?:<)?conversations\/([^)#\s>]+)#(m\d{4,12})(?:>)?\s*(?:"[^"\n]*")?\)/g;
+const inlineLinkRe = /(?<![!\\])\[(?:\\.|[^\]\\])*\]\([ \t]*(?:<([^>\n]+)>|((?:\\.|[^\s()<>]|\([^()]*\))+))[ \t]*(?:(?:"[^"]*"|'[^']*'|\([^()]*\))[ \t]*)?\)/g;
+const sourceAnchorRe = /(?:^|\.md)#(?:m\d{4,12}|atlas-original-[\w-]+)$/i;
 
 function fail(message) {
   throw new Error(message);
@@ -106,6 +111,7 @@ async function loadWorkspace() {
         alias,
         role,
         ...stats,
+        hasQuestion: /[?？](?=\s|$)/u.test(body),
         added: added.has(alias),
         edited: edited.has(alias),
       };
@@ -231,12 +237,12 @@ function formatScanText(report) {
   return lines.join("\n") + "\n";
 }
 
-function proseLength(line) {
+function readableProse(line) {
   // Strip citation links and markdown wrappers so citation URLs do not inflate readable length.
   return line
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/[*`~]/g, "")
-    .trim().length;
+    .trim();
 }
 
 function detectLongParagraphs(rawDoc) {
@@ -252,12 +258,156 @@ function detectLongParagraphs(rawDoc) {
     if (inFence || !trimmed) continue;
     if (/^<!--[\s\S]*-->$/.test(trimmed)) continue;
     if (/^#{1,6}\s/.test(trimmed) || /^\|/.test(trimmed)) continue;
-    const len = proseLength(trimmed);
+    const len = readableProse(trimmed).length;
     if (len > LONG_PARAGRAPH_CHARS) {
       hits.push({ line: idx + 1, chars: len });
     }
   }
   return hits;
+}
+
+function bodyLines(markdown) {
+  let fence;
+  let inComment = false;
+  return markdown.split("\n").map(line => {
+    if (inComment) {
+      const end = line.indexOf("-->");
+      if (end === -1) return "";
+      inComment = false;
+      line = " ".repeat(end + 3) + line.slice(end + 3);
+    }
+    const marker = /^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = undefined;
+      return "";
+    }
+    if (marker) {
+      fence = marker[1];
+      return "";
+    }
+    return line.replace(/(?<![\\\x60])(\x60+)(?!\x60).*?(?<!\x60)\1(?!\x60)|<!--.*?(?:-->|$)/g, token => {
+      if (!token.startsWith("<!--")) return token;
+      inComment = !token.endsWith("-->");
+      return " ".repeat(token.length);
+    });
+  });
+}
+
+function tableCells(line) {
+  const row = line.trim();
+  const pipes = Array.from(row.matchAll(/\\.|(\|)/g)).filter(match => match[1]);
+  if (!pipes.length) return undefined;
+  const cells = [];
+  let start = 0;
+  for (const { index } of pipes) {
+    if (index > 0) cells.push(row.slice(start, index));
+    start = index + 1;
+  }
+  if (start < row.length) cells.push(row.slice(start));
+  return cells;
+}
+
+function auditBodyEntries(lines, tableLines, sourceLinks, longParagraphs) {
+  const longEntries = [];
+  const crowdedEntries = [];
+  const flaggedLines = new Set(longParagraphs.map(({ line }) => line));
+  let entry;
+  function finishEntry() {
+    if (!entry) return;
+    const chars = Array.from(readableProse(entry.lines.join(" ")).replace(/\s+/g, " ")).length;
+    if (chars >= LONG_ENTRY_CHARS && !entry.hasLongLine) longEntries.push("L" + entry.line + " (" + chars + " chars)");
+    if (entry.citations > RECOMMENDED_CITATIONS) crowdedEntries.push("L" + entry.line + " (" + entry.citations + " citations)");
+    entry = undefined;
+  }
+  for (const [index, line] of lines.entries()) {
+    const trimmed = line.trim();
+    const item = /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/.exec(line);
+    // Leave tables, quoted sources, link definitions, and code outside prose guidance.
+    if (!trimmed || tableLines.has(index) ||
+        /^(?:#{1,6}(?:\s|$)|>|\[[^\]]+\]:|(?:[-*_]\s*){3,}$|=+$)/.test(trimmed) ||
+        (/^(?: {4}|\t)/.test(line) && !entry?.list)) {
+      finishEntry();
+      continue;
+    }
+    if (item || !entry) {
+      finishEntry();
+      entry = { line: index + 1, list: Boolean(item), lines: [], citations: 0, hasLongLine: false };
+    }
+    const citations = sourceLinks.get(index) ?? [];
+    let text = line;
+    for (const match of citations.slice().reverse()) {
+      text = text.slice(0, match.index) + " " + text.slice(match.index + match[0].length);
+    }
+    const body = text.slice(item?.[0].length ?? 0).trim();
+    if (body) entry.lines.push(body);
+    entry.citations += citations.length;
+    entry.hasLongLine ||= flaggedLines.has(index + 1);
+  }
+  finishEntry();
+  const warnings = [];
+  if (longEntries.length) {
+    warnings.push("Long Markdown list item(s) or paragraph(s). Keep one main point or split it into shorter points: " + longEntries.slice(0, 6).join(", "));
+  }
+  if (crowdedEntries.length) {
+    warnings.push("Many source citations in one Markdown item or paragraph. Keep the 1–3 strongest anchors for each claim: " + crowdedEntries.slice(0, 6).join(", "));
+  }
+  return warnings;
+}
+
+function markdownQuality(markdown) {
+  const longParagraphs = detectLongParagraphs(markdown);
+  const warnings = [];
+  if (longParagraphs.length) {
+    const detail = longParagraphs.slice(0, 6).map(p => "L" + p.line + "(" + p.chars + "字)").join(", ");
+    warnings.push("Long text block(s) > " + LONG_PARAGRAPH_CHARS + " chars without break: " + detail);
+  }
+  const lines = bodyLines(markdown);
+  const longCells = [];
+  const localLinks = [];
+  const tableLines = new Set();
+  const sourceLinks = new Map();
+  const countCells = (cells, line, width) => cells.slice(0, width).forEach((cell, index) => {
+    const chars = Array.from(readableProse(cell.replace(/\\\|/g, "|"))).length;
+    if (chars > LONG_TABLE_CELL_CHARS) longCells.push("L" + line + " C" + (index + 1) + " (" + chars + " chars)");
+  });
+  let tableWidth = 0;
+  let previousCells;
+  for (const [index, line] of lines.entries()) {
+    const cells = tableCells(line);
+    if (cells?.length && cells.length === previousCells?.length &&
+        cells.every(cell => /^:?-+:?$/.test(cell.trim()))) {
+      tableWidth = cells.length;
+      tableLines.add(index - 1);
+      tableLines.add(index);
+      countCells(previousCells, index, tableWidth);
+    } else if (tableWidth && cells) {
+      tableLines.add(index);
+      countCells(cells, index + 1, tableWidth);
+    } else {
+      tableWidth = 0;
+    }
+    previousCells = cells;
+
+    const prose = line.replace(/(?<![\\\x60])(\x60+)(?!\x60).*?(?<!\x60)\1(?!\x60)/g, code => " ".repeat(code.length));
+    const links = Array.from(prose.matchAll(inlineLinkRe));
+    const citations = links.filter(link => sourceAnchorRe.test((link[1] ?? link[2]).trim()));
+    if (citations.length) sourceLinks.set(index, citations);
+    const definition = /^ {0,3}\[(?:\\.|[^\]\\])+\]:[ \t]*(?:<([^>\n]+)>|([^\s<>]+))/.exec(prose);
+    for (const link of definition ? [...links, definition] : links) {
+      const target = (link[1] ?? link[2]).trim();
+      if (!/^(?:[a-z][a-z\d+.-]*:|[\\/])/i.test(target) && /\.html$/i.test(target.split(/[?#]/, 1)[0])) {
+        localLinks.push("L" + (index + 1) + " (" + target + ")");
+      }
+    }
+  }
+  if (longCells.length) {
+    warnings.push("Long Markdown table cell(s) > " + LONG_TABLE_CELL_CHARS + " chars. Shorten the cells or move detail to a list: " + longCells.slice(0, 6).join(", "));
+  }
+  if (localLinks.length) {
+    warnings.push("Relative .html link(s) in Markdown. Remove offline page links from the document: " + localLinks.slice(0, 6).join(", "));
+  }
+  warnings.push(...auditBodyEntries(lines, tableLines, sourceLinks, longParagraphs));
+  return { longParagraphs, warnings };
 }
 
 async function runCheck(state, conversations, aliasIndex, targetFile) {
@@ -306,6 +456,16 @@ async function runCheck(state, conversations, aliasIndex, targetFile) {
   }
   if (citationCount === 0 && contentWithoutMarker) {
     warnings.push("Document has no conversation citations (conversations/<file>.md#mXXXX)");
+  }
+  for (const { filename, turns } of conversations) {
+    const substantialUserTurns = turns.filter(turn => turn.role === "user" && (turn.hasQuestion || turn.chars >= 200));
+    if (substantialUserTurns.length < 6) continue;
+    const cited = turns.filter(turn => citedKeys.has(`${filename}#${turn.alias}`));
+    const assistantCount = cited.filter(turn => turn.role === "assistant").length;
+    if (cited.length >= 8 && assistantCount / cited.length >= 0.9 &&
+        substantialUserTurns.filter(turn => citedKeys.has(`${filename}#${turn.alias}`)).length <= 1) {
+      warnings.push(`Most cited turns in ${filename} are assistant replies (${assistantCount}/${cited.length}). Check whether important user questions or attempts need their own citations.`);
+    }
   }
 
   // 3. Exchange-level coverage gaps & uncovered images & uncovered deltas
@@ -386,12 +546,8 @@ async function runCheck(state, conversations, aliasIndex, targetFile) {
     );
   }
 
-  // 4. Readability wall-of-text check
-  const longParagraphs = detectLongParagraphs(normalized);
-  if (longParagraphs.length) {
-    const detail = longParagraphs.slice(0, 6).map(p => `L${p.line}(${p.chars}字)`).join(", ");
-    warnings.push(`Long text block(s) > ${LONG_PARAGRAPH_CHARS} chars without break: ${detail}`);
-  }
+  const quality = markdownQuality(normalized);
+  warnings.push(...quality.warnings);
 
   return {
     ok: errors.length === 0,
@@ -403,9 +559,27 @@ async function runCheck(state, conversations, aliasIndex, targetFile) {
     totalExchanges,
     coverageGaps,
     uncoveredImages,
-    longParagraphs,
+    longParagraphs: quality.longParagraphs,
     errors,
     warnings,
+  };
+}
+
+async function runStandaloneCheck(targetFile) {
+  requireValue(typeof targetFile === "string" && targetFile.trim() && targetFile.endsWith(".md"),
+    "Invalid Markdown target filename: " + String(targetFile));
+  const raw = await readFile(targetFile, "utf8");
+  const normalized = raw.replace(/\r\n?/g, "\n");
+  const errors = [];
+  if (!normalized.trim()) errors.push("Document is empty");
+  const quality = markdownQuality(normalized);
+  return {
+    ok: errors.length === 0,
+    mode: "check",
+    standalone: true,
+    file: targetFile,
+    ...quality,
+    errors,
   };
 }
 
@@ -414,10 +588,27 @@ async function main() {
   const wantScan = args.includes("--scan");
   const wantCheck = args.includes("--check");
   const wantJson = args.includes("--json");
+  const forceStandalone = args.includes("--standalone");
   const positional = args.filter(arg => !arg.startsWith("--"));
 
   if ((wantScan && wantCheck) || (!wantScan && !wantCheck)) {
-    fail("Usage (from project directory): node md-audit.mjs --scan [--json] | --check [项目进展.md]");
+    fail("Usage: node md-audit.mjs --scan [--json] | --check [项目进展.md] [--standalone]");
+  }
+
+  let hasState = false;
+  if (!forceStandalone) {
+    try { await stat("state.json"); hasState = true; }
+    catch { hasState = false; }
+  }
+  if (!hasState) {
+    if (wantScan) {
+      fail("No state.json found in current directory. In standalone mode without a SpecLeaf workspace, run --check <file.md>.");
+    }
+    const targetFile = positional[0] || DEFAULT_DOC;
+    const report = await runStandaloneCheck(targetFile);
+    process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+    if (!report.ok) process.exitCode = 1;
+    return;
   }
 
   const { state, conversations, aliasIndex } = await loadWorkspace();

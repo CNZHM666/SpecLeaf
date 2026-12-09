@@ -3,7 +3,7 @@ import type { AtlasMessage } from "../shared/messages";
 import type { ChatGPTAdapter } from "./chatgpt-adapter";
 import { chatGPTEntryAnchor, chatGPTEntryVisible } from "./chatgpt-adapter";
 import { sidecarStyle } from "./sidecar-style";
-import { brandLogos } from "../shared/brand-assets";
+import { brandTriggerLogos } from "../shared/brand-assets";
 import { ATLAS_TRIGGER_STYLE } from "./atlas-trigger-style";
 import { pageTheme } from "./page-theme";
 import { isVerticallyAligned } from "./top-right-anchor";
@@ -43,7 +43,7 @@ export class ConversationNavigator {
   stop = (): void => { this.active=false;window.clearInterval(this.entryTimer);this.entryTimer=undefined;this.entryObserver?.disconnect(); this.entryObserver=undefined; this.close(); this.trigger?.remove(); this.trigger = null; window.removeEventListener("pagehide", this.onPageHide);window.removeEventListener("pageshow",this.onPageShow); window.removeEventListener("message", this.onMessage);window.removeEventListener("focus",this.scheduleEntry);document.removeEventListener("visibilitychange",this.scheduleEntry);window.removeEventListener("resize",this.scheduleEntry);window.removeEventListener("popstate",this.scheduleEntry);window.removeEventListener("hashchange",this.scheduleEntry);document.removeEventListener("load",this.scheduleEntry,true);document.removeEventListener("scroll",this.scheduleEntry,true);document.removeEventListener("click",this.scheduleEntry);document.removeEventListener("transitionend",this.scheduleEntry);if(this.entryFrame!==undefined)cancelAnimationFrame(this.entryFrame);this.entryFrame=undefined; };
   private onPageHide=(event:PageTransitionEvent):void=>{this.stop();if(event.persisted)window.addEventListener("pageshow",this.onPageShow,{once:true});};
   private onPageShow=():void=>{this.start();};
-  private scheduleEntry=(event?:Event):void=>{if(event&&event.type!=="scroll")this.clippedAnchors=new WeakSet();if(this.entryFrame!==undefined)return;this.entryFrame=requestAnimationFrame(()=>{this.entryFrame=undefined;this.syncPage();this.ensureTrigger();});};
+  private scheduleEntry=(event?:Event):void=>{if(event&&(event.type==="resize"||event.type==="popstate"||event.type==="hashchange"))this.clippedAnchors=new WeakSet();if(this.entryFrame!==undefined)return;this.entryFrame=requestAnimationFrame(()=>{this.entryFrame=undefined;this.syncPage();this.ensureTrigger();});};
   private onMessage = (event: MessageEvent): void => { if (!this.frame || event.source !== this.frame.contentWindow) return; if (event.data?.type === "ATLAS_SIDECAR_COLLAPSE") this.setCollapsed(true); else if (event.data?.type === "ATLAS_SIDECAR_CLOSE") { this.close(); this.trigger?.focus(); } };
   syncPage(): void {
     if (!extensionAlive()) { this.stop(); return; }
@@ -51,32 +51,44 @@ export class ConversationNavigator {
     if (next !== this.conversationId) { this.conversationId = next; if (this.host) { if (next || location.pathname === "/") this.mountFrame(); else this.close(); } }
     this.syncTheme();
   }
+  private logoUrl(dark: boolean): string {
+    const source = brandTriggerLogos[dark ? "dark" : "light"];
+    return source.startsWith("data:") ? source : chrome.runtime.getURL(source.replace(/^\//u, ""));
+  }
   ensureTrigger(): void {
     let target = chatGPTEntryAnchor(Boolean(this.conversationId));
     const clippedFallback = Boolean(target && this.clippedAnchors.has(target.anchor));
     const fallbackRect = clippedFallback ? (target?.metricsTarget ?? target?.anchor)?.getBoundingClientRect() : undefined;
-    if (clippedFallback) target = { anchor: document.body, placement: "prepend", variant: "edge" };
+    if (clippedFallback) target = { anchor: document.body, placement: "append", variant: "edge" };
     const anchor = target?.anchor;
     if (!target || !anchor?.parentElement) { this.trigger?.remove(); this.trigger = null; return; }
     const button = this.trigger?.isConnected ? this.trigger : this.button("", "atlas-navigator-trigger", () => { if (this.host) this.setCollapsed(!this.collapsed); else void this.open(); });
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
     const alignEdgeTo = target.variant === "edge" && fallbackRect && fallbackRect.width > 0 && fallbackRect.top >= 0 && fallbackRect.top < 100 && fallbackRect.left > 60 ? fallbackRect : undefined;
     const className = `atlas-navigator-trigger${target.variant ? ` atlas-navigator-trigger--${target.variant}` : ""}${alignEdgeTo ? " is-anchor-aligned" : ""}`;
     if (button.className !== className) button.className = className;
     button.dataset.atlasPlatform = "chatgpt";
     button.dataset.atlasTheme = this.dark ? "dark" : "light";
     button.setAttribute("aria-label", this.zh ? "SpecLeaf 知识助手" : "SpecLeaf knowledge companion"); button.title = `${button.getAttribute("aria-label")} · Ctrl+Shift+Y`; button.setAttribute("aria-expanded", String(Boolean(this.host) && !this.collapsed));
-    if (!document.getElementById("atlas-navigator-trigger-style")) {
-      const style = document.createElement("style"); style.id = "atlas-navigator-trigger-style";
-      style.textContent = ATLAS_TRIGGER_STYLE;
+    let style = document.getElementById("atlas-navigator-trigger-style");
+    if (!style) {
+      style = document.createElement("style"); style.id = "atlas-navigator-trigger-style";
       (document.head ?? document.documentElement).append(style);
     }
+    if (style.textContent !== ATLAS_TRIGGER_STYLE) style.textContent = ATLAS_TRIGGER_STYLE;
     const metricsEl = target.metricsTarget ?? anchor;
-    const placed = this.trigger === button && (target.placement === "before" ? anchor.previousElementSibling === button : anchor.firstElementChild === button);
+    const placed = this.trigger === button && (
+      target.placement === "before"
+        ? anchor.previousElementSibling === button
+        : target.placement === "append"
+          ? button.parentElement === anchor
+          : anchor.firstElementChild === button
+    );
     if (placed && (target.variant === "edge" || (chatGPTEntryVisible(button) && isVerticallyAligned(button.getBoundingClientRect(), metricsEl.getBoundingClientRect())))) {
       if (alignEdgeTo) {
         const size = Math.round(Math.min(36, Math.max(28, alignEdgeTo.height)));
         button.style.top = `${Math.max(4, Math.round(alignEdgeTo.top + (alignEdgeTo.height - size) / 2))}px`;
-        button.style.right = `${Math.max(8, Math.round(window.innerWidth - alignEdgeTo.left + 8))}px`;
+        button.style.right = `${Math.max(8, Math.round(viewportWidth - alignEdgeTo.left + 8))}px`;
       }
       return;
     }
@@ -101,7 +113,7 @@ export class ConversationNavigator {
       button.style.setProperty("--atlas-trigger-icon", `${icon}px`);
       button.style.removeProperty("--atlas-trigger-radius");
       button.style.top = `${Math.max(4, Math.round(alignEdgeTo.top + (alignEdgeTo.height - size) / 2))}px`;
-      button.style.right = `${Math.max(8, Math.round(window.innerWidth - alignEdgeTo.left + 8))}px`;
+      button.style.right = `${Math.max(8, Math.round(viewportWidth - alignEdgeTo.left + 8))}px`;
     } else {
       button.style.removeProperty("--atlas-trigger-size");
       button.style.removeProperty("--atlas-trigger-icon");
@@ -109,28 +121,34 @@ export class ConversationNavigator {
       button.style.removeProperty("top");
       button.style.removeProperty("right");
     }
-    if (!placed) { if (target.placement === "before") anchor.before(button); else anchor.prepend(button); }
+    if (!placed) {
+      if (target.placement === "before") anchor.before(button);
+      else if (target.placement === "append") anchor.append(button);
+      else anchor.prepend(button);
+    }
     this.trigger = button;
     if (target.variant !== "edge") {
       const anchorRect = metricsEl.getBoundingClientRect();
-      const visible = chatGPTEntryVisible(button);
-      const aligned = visible && isVerticallyAligned(button.getBoundingClientRect(), anchorRect);
+      const buttonRect = button.getBoundingClientRect();
+      const squashed = Boolean(document.documentElement.clientWidth) && (buttonRect.width < 20 || buttonRect.height < 20);
+      const visible = !squashed && chatGPTEntryVisible(button);
+      const aligned = visible && isVerticallyAligned(buttonRect, anchorRect);
       if (!aligned) {
         this.clippedAnchors.add(anchor);
-        if (visible && anchorRect.width > 0 && anchorRect.top >= 0 && anchorRect.top < 100 && anchorRect.left > 60) {
+        if (anchorRect.width > 0 && anchorRect.top >= 0 && anchorRect.top < 100 && anchorRect.left > 60 && chatGPTEntryVisible(metricsEl)) {
           const size = Math.round(Math.min(36, Math.max(28, anchorRect.height)));
           const icon = Math.round(Math.min(27, Math.max(22, size * 0.76)));
           button.className = "atlas-navigator-trigger atlas-navigator-trigger--edge is-anchor-aligned";
           button.style.setProperty("--atlas-trigger-size", `${size}px`);
           button.style.setProperty("--atlas-trigger-icon", `${icon}px`);
           button.style.top = `${Math.max(4, Math.round(anchorRect.top + (anchorRect.height - size) / 2))}px`;
-          button.style.right = `${Math.max(8, Math.round(window.innerWidth - anchorRect.left + 8))}px`;
+          button.style.right = `${Math.max(8, Math.round(viewportWidth - anchorRect.left + 8))}px`;
         } else {
           button.className = "atlas-navigator-trigger atlas-navigator-trigger--edge";
           button.style.removeProperty("top");
           button.style.removeProperty("right");
         }
-        document.body.prepend(button);
+        document.body.append(button);
       }
     }
   }
@@ -168,13 +186,13 @@ export class ConversationNavigator {
   private syncTheme(): void {
     const dark = pageTheme() === "dark";
     this.dark = dark;
-    const logo = chrome.runtime.getURL(brandLogos[dark ? "dark" : "light"].replace(/^\//u, ""));
+    const logo = this.logoUrl(dark);
     for (const image of [this.trigger?.querySelector<HTMLImageElement>("img"), this.host?.shadowRoot?.querySelector<HTMLImageElement>(".brand img")]) if (image && image.getAttribute("src") !== logo) image.src = logo;
     if (this.trigger) this.trigger.dataset.atlasTheme = dark ? "dark" : "light";
     this.host?.classList.toggle("dark", dark); this.frame?.contentWindow?.postMessage({ type: "ATLAS_SIDECAR_APPEARANCE", theme: dark ? "dark" : "light" }, "*");
   }
   private setWidth(value: number): void { this.width = Math.min(480, Math.max(280, Math.round(value))); if (this.host && !this.collapsed) this.host.style.width = `${this.width}px`; }
-  private logoImage(): HTMLImageElement { const image = document.createElement("img"); image.src = chrome.runtime.getURL(brandLogos[this.dark ? "dark" : "light"].replace(/^\//u, "")); image.alt = ""; image.width = 32; image.height = 32; image.draggable = false; return image; }
+  private logoImage(): HTMLImageElement { const image = document.createElement("img"); image.src = this.logoUrl(this.dark); image.alt = ""; image.width = 32; image.height = 32; image.draggable = false; return image; }
   private button(label: string, className: string, action: () => void): HTMLButtonElement { const button = document.createElement("button"); button.type = "button"; button.className = className; button.textContent = label; button.addEventListener("click", action); return button; }
   private resizeHandle(): HTMLElement {
     const resize = document.createElement("div"); resize.className = "resize"; resize.setAttribute("role", "separator"); resize.setAttribute("aria-label", this.zh ? "调整侧边栏宽度" : "Resize sidebar"); resize.setAttribute("aria-orientation", "vertical"); resize.tabIndex = 0;

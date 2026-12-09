@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Copy, Layers, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Copy, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ReaderGuide } from "../canvas/components/ReaderGuide";
 import { groupProjectPageVersions, useProjectPages } from "../canvas/hooks/useProjectPages";
@@ -26,6 +26,43 @@ import { PROJECT_CONTEXT_DRAG } from "../storage/project-desk";
 import { deleteProjectPage } from "../storage/project-pages";
 import { sendSidecarMessage } from "./host";
 import { projectContext } from "./project-context";
+
+type PageSemanticMeta = { template?: string; studyMode?: string };
+
+function detectPageTag(page: ProjectPage, zh: boolean): { label: string; tone: "study" | "product" | "default" } {
+  const meta = (page as ProjectPage & { pageMeta?: PageSemanticMeta }).pageMeta;
+  let template: string | undefined = meta?.template;
+  let studyMode: string | undefined = meta?.studyMode;
+  if (!template) {
+    if (page.kind === "study") template = "study";
+    else if (page.kind === "architecture") template = "product";
+    else if (typeof page.html === "string") {
+      if (/<script\b[^>]*\bid=["']product-data["']/iu.test(page.html)) template = "product";
+      else if (/<script\b[^>]*\bid=["']review-data["']/iu.test(page.html)) {
+        const kindMatch = /"kind"\s*:\s*"(study|comparison|procedure)"/u.exec(page.html);
+        template = kindMatch?.[1] ?? "study";
+        if (!studyMode) {
+          const modeMatch = /"studyMode"\s*:\s*"(concept|drill|path)"/u.exec(page.html);
+          studyMode = modeMatch?.[1];
+        }
+      }
+    }
+  }
+  if (template === "study") {
+    const label = studyMode === "drill"
+      ? (zh ? "学习·刷题" : "Study · Drill")
+      : studyMode === "path"
+        ? (zh ? "学习·路线" : "Study · Path")
+        : studyMode === "concept"
+          ? (zh ? "学习·精讲" : "Study · Map")
+          : (zh ? "学习页" : "Study");
+    return { label, tone: "study" };
+  }
+  if (template === "product") {
+    return { label: zh ? "项目页" : "Project", tone: "product" };
+  }
+  return { label: zh ? "互动页" : "Interactive", tone: "default" };
+}
 
 function formatWorkspaceError(error: unknown, zh: boolean): string {
   const code = error instanceof Error ? error.message : String(error);
@@ -102,10 +139,9 @@ export function ProjectContextCards({
   const [overwritingDisk, setOverwritingDisk] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [localError, setLocalError] = useState("");
-  const [agentChooserOpen, setAgentChooserOpen] = useState(true);
   const [agentMode, setAgentMode] = useState<WorkspaceAgentMode>(() => readDefaultAgentMode());
-  const [pageFocus, setPageFocus] = useState<WorkspacePageFocus>("custom");
-  const [progressFocus, setProgressFocus] = useState<WorkspaceProgressFocus>("custom");
+  const [pageFocus, setPageFocus] = useState<WorkspacePageFocus>("auto");
+  const [progressFocus, setProgressFocus] = useState<WorkspaceProgressFocus>("auto");
   const [pageTargetFilename, setPageTargetFilename] = useState<string>("__latest__");
   const [pageHint, setPageHint] = useState("");
   const [handoffGuide, setHandoffGuide] = useState<{
@@ -115,6 +151,7 @@ export function ProjectContextCards({
     copied: boolean;
     title: string;
   }>();
+  const [recopied, setRecopied] = useState(false);
 
   useEffect(() => {
     if (!incomingWorkspaceDoc) return;
@@ -179,7 +216,6 @@ export function ProjectContextCards({
     }
     const result = await onSyncWorkspace({ silent: true, pullChat: "if-missing" });
     if (!result) return;
-    setAgentChooserOpen(false);
     const hasProgressDoc = Boolean(context.document || result.documentUpdated || result.incomingDocument);
     const trimmedHint = pageHint.trim() || undefined;
     const delta = {
@@ -234,15 +270,12 @@ export function ProjectContextCards({
           : t("生成互动网页", "Generate interactive HTML");
     setHandoffGuide({ kind, folder: result.folderRelativePath, prompt, copied, title });
     const emptyChats = result.emptyConversations ?? [];
-    const emptyHint = emptyChats.length
-      ? t(
-        `（另有 ${emptyChats.length} 条对话暂无同步正文：${emptyChats.slice(0, 2).map(chat => chat.title).join("、")}${emptyChats.length > 2 ? " 等" : ""}）`,
-        ` (${emptyChats.length} linked chat(s) have no synced messages yet: ${emptyChats.slice(0, 2).map(chat => chat.title).join(", ")}${emptyChats.length > 2 ? ", …" : ""})`,
-      )
-      : "";
-    reportInfo((copied
-      ? t("已写入工作区并复制 Agent 指令。", "Workspace updated and agent prompt copied.")
-      : t("已写入工作区，请从下方复制 Agent 指令。", "Workspace updated. Copy the agent prompt below.")) + emptyHint);
+    if (emptyChats.length) {
+      reportInfo(t(
+        `另有 ${emptyChats.length} 条对话暂无同步正文：${emptyChats.slice(0, 2).map(chat => chat.title).join("、")}${emptyChats.length > 2 ? " 等" : ""}。`,
+        `${emptyChats.length} linked chat(s) have no synced messages yet: ${emptyChats.slice(0, 2).map(chat => chat.title).join(", ")}${emptyChats.length > 2 ? ", …" : ""}.`,
+      ));
+    }
   };
 
   const prepareDroppedFile = async (file: File) => {
@@ -327,8 +360,7 @@ export function ProjectContextCards({
           await chrome.storage.local.set({ [PROJECT_PAGE_SIGNAL]: { projectId, updatedAt: Date.now(), nonce: crypto.randomUUID() } }).catch(() => undefined);
         }
       }
-      if (deleted) reportInfo(t("已移除该互动网页记录。", "Removed interactive page."));
-      else reportError(t("未能移除该互动网页，请重试。", "Could not remove this page. Try again."));
+      if (!deleted) reportError(t("未能移除该互动网页，请重试。", "Could not remove this page. Try again."));
     } catch {
       reportError(t("未能移除该互动网页，请重试。", "Could not remove this page. Try again."));
     }
@@ -357,187 +389,174 @@ export function ProjectContextCards({
   }, [docBlob]);
 
   const focusOptions = [
-    ["custom", "自由定制", "Custom", "按你的提示词自由发挥，留空则自动匹配", "Follow your own prompt; leave blank to auto-pick"],
-    ["product", "产品全景", "Product", "回顾方案现状、决策依据与未决问题", "Review current design, decisions, and open questions"],
-    ["study", "学习刷题", "Study", "接着学、复习知识点或验证独立作答", "Resume learning, review concepts, or practice recall"],
+    ["auto", "自动", "Auto", "按对话自动匹配「学习」或「项目」内置可视化模板", "Auto-match Study or Project built-in template"],
+    ["study", "学习", "Study", "结合对话整理学习足迹图、误解纠偏、尝试对照或刷题复盘", "Learning map, misconceptions, attempts, or practice"],
+    ["product", "项目", "Project", "梳理本轮变动、架构联动、关键转向与续聊上下文", "Changes, linked architecture, pivots & handoff context"],
   ] as const;
   const progressFocusOptions = [
-    ["custom", "自由定制", "Custom", "按你的提示词自由组织，留空则自动匹配", "Follow your own structure; leave blank to auto-pick"],
-    ["project", "项目复盘", "Project", "当前状态与下一步、关键转向与验证清单", "Current state, next steps, pivots, and checklist"],
-    ["study", "学习笔记", "Study", "概念公式、卡点纠偏与代表母题", "Concepts, misconceptions, and key worked archetypes"],
-    ["research", "调研对比", "Research", "硬约束、多维对比表与场景推荐", "Hard constraints, comparison table, and picks"],
-    ["writing", "写作构思", "Writing", "当前最佳成稿、风格边界与备选演进", "Ready-to-use draft, tone rules, and evolution"],
+    ["auto", "自动", "Auto", "按对话自动匹配「学习」或「项目」文档模式", "Auto-match Study or Project document profile"],
+    ["study", "学习", "Study", "学习进度、概念与误解纠偏、你的尝试记录与代表练习", "Progress, concepts, misconceptions, attempts & key exercises"],
+    ["project", "项目", "Project", "当前状态与本轮变动、关键转向、证据边界与续聊下一步", "Current state, changes, pivots, evidence & next steps"],
   ] as const;
-  const activeFocusDesc = focusOptions.find(([value]) => value === pageFocus) ?? focusOptions[0];
-  const activeProgressDesc = progressFocusOptions.find(([value]) => value === progressFocus) ?? progressFocusOptions[0];
-  const isCustomMode = agentMode === "progress" ? progressFocus === "custom" : pageFocus === "custom";
-  const hintPlaceholder = isCustomMode
+  const isAutoMode = agentMode === "progress" ? progressFocus === "auto" : pageFocus === "auto";
+  const hintPlaceholder = isAutoMode
     ? (agentMode === "progress"
-      ? t("例如：按结论 → 依据 → 待确认整理速查表…", "e.g. Organize as conclusions → evidence → open items…")
-      : t("例如：做成 5 天行程时间轴，或面试题折叠卡…", "e.g. Build a 5-day itinerary or interview flashcards…"))
+      ? t("补充要求（可选），如：突出我踩过的坑和待核对问题…", "Optional focus, e.g. highlight mistakes and open items…")
+      : t("补充要求（可选），如：重点画概念关系图和错因对照…", "Optional focus, e.g. focus on concept map & mistake diffs…"))
     : agentMode === "progress"
       ? (progressFocus === "study"
-        ? t("补充要求，如“完整保留第 3 题推导”（可选）", "Optional focus, e.g. keep full steps for Q3")
-        : progressFocus === "research"
-          ? t("补充要求，如“按成本和延迟做对比表”（可选）", "Optional focus, e.g. compare by cost & latency")
-          : progressFocus === "writing"
-            ? t("补充要求，如“保留开篇金句与风格禁忌”（可选）", "Optional focus, e.g. keep favorite opening lines & tone rules")
-            : t("补充要求，如“突出技术取舍与下一步”（可选）", "Optional focus, e.g. emphasize trade-offs & next steps"))
-      : t("补充要求，如“重点拆解架构对比”（可选）", "Optional idea, e.g. focus on architecture");
+        ? t("补充要求（可选），如：保留我写的原代码和纠偏原因…", "Optional focus, e.g. keep my original code & fixes…")
+        : t("补充要求（可选），如：突出本轮变动与技术取舍…", "Optional focus, e.g. highlight changes & trade-offs…"))
+      : (pageFocus === "study"
+        ? t("补充要求（可选），如：按概念理解整理，不要硬凑刷题…", "Optional focus, e.g. concept map & walkthroughs…")
+        : t("补充要求（可选），如：重点联动架构模块与未决取舍…", "Optional focus, e.g. link architecture & open trade-offs…"));
+  const hasOutputs = Boolean(context.document || pageGroups.length > 0 || pending);
 
   return (
-    <section className="native-context" aria-label={t("项目文档", "Project documents")}>
+    <section
+      className="native-context"
+      aria-label={t("项目文档", "Project documents")}
+      data-dragging={dragging || undefined}
+      onDragOver={event => {
+        if (disabled || !event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDragging(true);
+      }}
+      onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
+      onDrop={event => {
+        if (!event.dataTransfer.files.length) return;
+        event.preventDefault(); setDragging(false);
+        if (event.dataTransfer.files.length === 1) void prepareDroppedFile(event.dataTransfer.files[0]);
+        else reportError(t("一次请选择一份总结文档。", "Choose one summary Markdown file at a time."));
+      }}
+      onPaste={event => {
+        if (disabled || event.clipboardData.files.length !== 1) return;
+        event.preventDefault(); void prepareDroppedFile(event.clipboardData.files[0]);
+      }}
+    >
       {workspaceSupported && onSyncWorkspace ? (
-        <div className={`native-agent-launcher${agentChooserOpen ? " is-open" : ""}`}>
-          <button
-            type="button"
-            className="native-agent-launcher-trigger"
-            aria-expanded={agentChooserOpen}
-            disabled={disabled}
-            onClick={() => setAgentChooserOpen(open => !open)}
-          >
-            <span className="native-agent-launcher-label">
-              <Sparkles size={13} aria-hidden="true" />
-              <span>{syncingWorkspace ? t("正在准备…", "Preparing…") : t("交给 Agent 生成", "Generate with Agent")}</span>
-            </span>
-            <ChevronDown size={14} className="native-agent-launcher-chevron" aria-hidden="true" />
-          </button>
-          {agentChooserOpen ? (
-            <div className="native-agent-chooser native-agent-compact-form" role="group" aria-label={t("选择生成内容", "Choose what to generate")}>
-              <div className="native-agent-segmented" role="radiogroup" aria-label={t("生成类型", "Output type")}>
-                {([
-                  ["page", "互动网页", "Web page"],
-                  ["progress", "总结文档", "Summary MD"],
-                  ["both", "两者都要", "Both"],
-                ] as const).map(([value, cn, en]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={agentMode === value}
-                    className={`native-agent-seg-btn${agentMode === value ? " is-active" : ""}`}
-                    disabled={disabled}
-                    onClick={() => setAgentMode(value)}
-                  >
-                    {t(cn, en)}
-                  </button>
+        <div className="native-agent-flow" role="group" aria-label={t("选择生成内容", "Choose what to generate")}>
+          <div className="native-agent-segmented" role="radiogroup" aria-label={t("生成类型", "Output type")}>
+            {([
+              ["page", "互动网页", "Web page"],
+              ["progress", "总结文档", "Summary MD"],
+              ["both", "两者都要", "Both"],
+            ] as const).map(([value, cn, en]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={agentMode === value}
+                className={`native-agent-seg-btn${agentMode === value ? " is-active" : ""}`}
+                disabled={disabled}
+                onClick={() => setAgentMode(value)}
+              >
+                {t(cn, en)}
+              </button>
+            ))}
+          </div>
+
+          {agentMode !== "progress" && pageGroups.length > 0 ? (
+            <label className="native-agent-target-row">
+              <span>{t("目标", "Target")}</span>
+              <select
+                aria-label={t("选择网页更新目标", "Choose target interactive page")}
+                value={selectedTargetValue}
+                disabled={disabled}
+                onChange={event => setPageTargetFilename(event.target.value)}
+              >
+                {pageGroups.map(({ latest }) => (
+                  <option key={latest.id} value={latest.filename ?? ""}>
+                    {t(`原地更新：${latest.filename ?? `${latest.title}.html`}`, `Update in place: ${latest.filename ?? `${latest.title}.html`}`)}
+                  </option>
                 ))}
-              </div>
+                <option value="__new__">{t("+ 新建一份互动网页", "+ Create new HTML page")}</option>
+              </select>
+            </label>
+          ) : null}
+
+          <div className="native-agent-composer">
+            <textarea
+              rows={2}
+              className="native-agent-composer-input"
+              value={pageHint}
+              disabled={disabled}
+              aria-label={isAutoMode ? t("补充要求（可选）", "Optional prompt") : t("补充想法（可选）", "Optional instruction")}
+              placeholder={hintPlaceholder}
+              onChange={event => setPageHint(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage);
+                }
+              }}
+            />
+            <div className="native-agent-composer-bar">
               {agentMode === "progress" ? (
-                <div className="native-agent-template-group">
-                  <div className="native-agent-focus-chips" role="group" aria-label={t("总结文档模板", "Summary document profile")}>
-                    {progressFocusOptions.map(([value, cn, en]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="native-agent-focus-chip"
-                        aria-pressed={progressFocus === value}
-                        disabled={disabled}
-                        onClick={() => setProgressFocus(value)}
-                      >
-                        {t(cn, en)}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="native-agent-template-desc">{t(activeProgressDesc[3], activeProgressDesc[4])}</p>
+                <div className="native-agent-template-pills" role="group" aria-label={t("总结文档模板", "Summary document profile")}>
+                  {progressFocusOptions.map(([value, cn, en, descCn, descEn]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`native-agent-template-pill${progressFocus === value ? " is-active" : ""}`}
+                      aria-pressed={progressFocus === value}
+                      title={t(descCn, descEn)}
+                      disabled={disabled}
+                      onClick={() => setProgressFocus(value)}
+                    >
+                      {t(cn, en)}
+                    </button>
+                  ))}
                 </div>
               ) : (
-                <div className="native-agent-template-group">
-                  <div className="native-agent-focus-chips" role="group" aria-label={agentMode === "both" ? t("统一生成模板", "Unified output template") : t("互动网页模板", "Interactive page template")}>
-                    {focusOptions.map(([value, cn, en]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        className="native-agent-focus-chip"
-                        aria-pressed={pageFocus === value}
-                        disabled={disabled}
-                        onClick={() => setPageFocus(value)}
-                      >
-                        {t(cn, en)}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="native-agent-template-desc">{t(activeFocusDesc[3], activeFocusDesc[4])}</p>
+                <div className="native-agent-template-pills" role="group" aria-label={agentMode === "both" ? t("统一生成模板", "Unified output template") : t("互动网页模板", "Interactive page template")}>
+                  {focusOptions.map(([value, cn, en, descCn, descEn]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`native-agent-template-pill${pageFocus === value ? " is-active" : ""}`}
+                      aria-pressed={pageFocus === value}
+                      title={t(descCn, descEn)}
+                      disabled={disabled}
+                      onClick={() => setPageFocus(value)}
+                    >
+                      {t(cn, en)}
+                    </button>
+                  ))}
                 </div>
               )}
-              {agentMode !== "progress" && pageGroups.length > 0 ? (
-                <label className="native-agent-target-row">
-                  <span>{t("网页目标", "Page target")}</span>
-                  <select
-                    aria-label={t("选择网页更新目标", "Choose target interactive page")}
-                    value={selectedTargetValue}
-                    disabled={disabled}
-                    onChange={event => setPageTargetFilename(event.target.value)}
-                  >
-                    {pageGroups.map(({ latest }) => (
-                      <option key={latest.id} value={latest.filename ?? ""}>
-                        {t(`原地更新：${latest.filename ?? `${latest.title}.html`}`, `Update in place: ${latest.filename ?? `${latest.title}.html`}`)}
-                      </option>
-                    ))}
-                    <option value="__new__">{t("+ 新建一份互动网页", "+ Create new HTML page")}</option>
-                  </select>
-                </label>
-              ) : null}
-              {isCustomMode ? (
-                <textarea
-                  rows={2}
-                  className="native-agent-hint-input native-agent-hint-textarea"
-                  value={pageHint}
-                  disabled={disabled}
-                  aria-label={t("自定义提示词（可选）", "Custom prompt (optional)")}
-                  placeholder={hintPlaceholder}
-                  onChange={event => setPageHint(event.target.value)}
-                  onKeyDown={event => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage);
-                    }
-                  }}
-                />
-              ) : (
-                <input
-                  type="text"
-                  className="native-agent-hint-input"
-                  value={pageHint}
-                  disabled={disabled}
-                  aria-label={t("补充想法（可选）", "Optional instruction")}
-                  placeholder={hintPlaceholder}
-                  onChange={event => setPageHint(event.target.value)}
-                  onKeyDown={event => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage);
-                    }
-                  }}
-                />
-              )}
-              {workspaceStatus.state === "unconfigured" ? (
-                <p className="native-agent-ws-hint">
-                  {t("首次使用需选一个本地文件夹，用来把对话导出给 Codex / Claude Code 读取（选一次后所有项目共用）。", "First time: pick one local folder to export chats for Codex / Claude Code (shared by all projects).")}
-                </p>
-              ) : workspaceStatus.state === "needs_permission" ? (
-                <p className="native-agent-ws-hint is-warn">
-                  {t(`浏览器需要重新授权写入「${workspaceStatus.name}」，点击下方按钮后允许编辑即可。`, `Re-authorize write access to "${workspaceStatus.name}" to sync.`)}
-                </p>
-              ) : null}
               <button
                 type="button"
                 className="native-agent-run-btn"
                 disabled={disabled}
-                onClick={() => void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage)}
-              >
-                <Sparkles size={13} aria-hidden="true" />
-                <span>
-                  {syncingWorkspace
+                aria-label={
+                  syncingWorkspace
                     ? t("正在准备指令…", "Preparing prompt…")
                     : workspaceStatus.state === "unconfigured"
                       ? t("选择保存目录并复制指令", "Choose folder & copy prompt")
                       : workspaceStatus.state === "needs_permission"
                         ? t("授权目录并复制指令", "Authorize folder & copy prompt")
-                        : t("复制 Agent 指令", "Copy Agent prompt")}
+                        : t("复制 Agent 指令", "Copy Agent prompt")
+                }
+                onClick={() => void handOffToAgent(agentMode, agentMode === "progress" ? undefined : defaultTargetPage)}
+              >
+                <Sparkles size={12} aria-hidden="true" />
+                <span>
+                  {syncingWorkspace
+                    ? t("准备中…", "Preparing…")
+                    : workspaceStatus.state === "unconfigured"
+                      ? t("选目录并复制", "Folder & copy")
+                      : workspaceStatus.state === "needs_permission"
+                        ? t("授权并复制", "Authorize & copy")
+                        : t("复制指令", "Copy prompt")}
                 </span>
               </button>
             </div>
+          </div>
+
+          {workspaceStatus.state === "needs_permission" ? (
+            <p className="native-agent-ws-hint is-warn">
+              {t(`浏览器需要重新授权写入「${workspaceStatus.name}」，点击上方按钮后允许编辑即可。`, `Re-authorize write access to "${workspaceStatus.name}" to sync.`)}
+            </p>
           ) : null}
         </div>
       ) : null}
@@ -570,7 +589,7 @@ export function ProjectContextCards({
                 disabled={disabled}
                 onClick={() => void (async () => {
                   const res = await onSyncWorkspace({ pullChat: false });
-                  if (res && (res.incomingDocument || res.pages.length > 0)) {
+                  if (res && (res.documentUpdated || res.incomingDocument || res.pages.length > 0)) {
                     setHandoffGuide(undefined);
                   }
                 })()}
@@ -585,61 +604,47 @@ export function ProjectContextCards({
               onClick={() => void (async () => {
                 const ok = await copyText(handoffGuide.prompt);
                 setHandoffGuide(current => (current ? { ...current, copied: ok } : current));
-                if (ok) reportInfo(t("已再次复制 Agent 指令。", "Copied agent prompt again."));
+                if (ok) {
+                  setRecopied(true);
+                  window.setTimeout(() => setRecopied(false), 1600);
+                }
               })()}
             >
-              <Copy size={12} aria-hidden="true" />
-              <span>{t("重复制", "Copy")}</span>
+              {recopied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+              <span>{recopied ? t("已复制", "Copied") : t("重新复制", "Copy again")}</span>
             </button>
           </div>
         </section>
       ) : null}
 
-      <article
-        className="native-context-card native-progress-card native-hero-card native-sibling-card native-outputs-card"
-        data-kind="document"
-        data-dragging={dragging || undefined}
-        onDragOver={event => {
-          if (disabled || !event.dataTransfer.types.includes("Files")) return;
-          event.preventDefault(); event.dataTransfer.dropEffect = "copy"; setDragging(true);
-        }}
-        onDragLeave={event => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
-        onDrop={event => {
-          if (!event.dataTransfer.files.length) return;
-          event.preventDefault(); setDragging(false);
-          if (event.dataTransfer.files.length === 1) void prepareDroppedFile(event.dataTransfer.files[0]);
-          else reportError(t("一次请选择一份总结文档。", "Choose one summary Markdown file at a time."));
-        }}
-        onPaste={event => {
-          if (disabled || event.clipboardData.files.length !== 1) return;
-          event.preventDefault(); void prepareDroppedFile(event.clipboardData.files[0]);
-        }}
-      >
-        <div className="native-outputs-head">
-          <h2 className="native-sibling-title-with-count">
-            <Layers size={13} className="native-outputs-icon" aria-hidden="true" />
-            <span>{t("项目产出", "Project outputs")}</span>
-            {(context.document ? 1 : 0) + pageGroups.length > 0 ? (
-              <small className="native-sibling-count">{(context.document ? 1 : 0) + pageGroups.length}</small>
+      {hasOutputs ? (
+        <article
+          className="native-context-card native-progress-card native-hero-card native-sibling-card native-outputs-card"
+          data-kind="document"
+        >
+          <div className="native-outputs-head">
+            <h2 className="native-sibling-title-with-count">
+              <span>{t("项目产出", "Project outputs")}</span>
+              {(context.document ? 1 : 0) + pageGroups.length > 0 ? (
+                <small className="native-sibling-count">{(context.document ? 1 : 0) + pageGroups.length}</small>
+              ) : null}
+            </h2>
+            {workspaceSupported && onSyncWorkspace ? (
+              <button
+                type="button"
+                className="native-tool native-outputs-refresh-btn"
+                disabled={disabled}
+                aria-label={t("读取最新产出", "Reload outputs")}
+                title={t("从本地工作区读取最新 .md 与 .html 产出", "Load latest .md and .html outputs from workspace")}
+                onClick={() => void onSyncWorkspace({ pullChat: false })}
+              >
+                <RefreshCw size={12} className={syncingWorkspace ? "spin" : undefined} aria-hidden="true" />
+              </button>
             ) : null}
-          </h2>
-          {workspaceSupported && onSyncWorkspace ? (
-            <button
-              type="button"
-              className="native-tool native-outputs-refresh-btn"
-              disabled={disabled}
-              aria-label={t("读取最新产出", "Reload outputs")}
-              title={t("从本地工作区读取最新 .md 与 .html 产出", "Load latest .md and .html outputs from workspace")}
-              onClick={() => void onSyncWorkspace({ pullChat: false })}
-            >
-              <RefreshCw size={12} className={syncingWorkspace ? "spin" : undefined} aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-        <div className="native-outputs-body">
+          </div>
+          <div className="native-outputs-body">
 
-        {!pending ? (
-          context.document || pageGroups.length > 0 ? (
+        {!pending && (context.document || pageGroups.length > 0) ? (
             <ul className="native-pages-list" aria-label={t("项目产出文件", "Project output files")}>
               {context.document ? (
                 <li
@@ -676,13 +681,15 @@ export function ProjectContextCards({
                         }
                       }}
                     >
-                      <span className="native-page-file-badge" aria-hidden="true">MD</span>
+                      <span className="native-page-file-badge is-md" aria-hidden="true">MD</span>
                       <span className="native-page-copy">
                         <strong><span>{filename}</span></strong>
                         <small className="native-page-meta">
+                          <span className="native-page-kind-tag is-md">{t("事实底稿", "Source MD")}</span>
+                          <span>·</span>
                           <time dateTime={new Date(project.updatedAt).toISOString()}>{pageDate.format(project.updatedAt)}</time>
                           <span>·</span>
-                          <span>{t("拖入对话框", "Drag to chat")}</span>
+                          <span>{t("拖入续聊", "Drag to chat")}</span>
                         </small>
                       </span>
                     </div>
@@ -726,7 +733,9 @@ export function ProjectContextCards({
                   ) : null}
                 </li>
               ) : null}
-              {pageGroups.map(({ latest, versions }) => (
+              {pageGroups.map(({ latest, versions }) => {
+                const tag = detectPageTag(latest, zh);
+                return (
                 <li key={latest.id} className="native-page-card">
                   <div className="native-page-row">
                     <button
@@ -735,13 +744,15 @@ export function ProjectContextCards({
                       title={t("点击打开互动网页预览", "Click to open interactive preview")}
                       onClick={() => void openPage(latest)}
                     >
-                      <span className="native-page-file-badge" aria-hidden="true">HTML</span>
+                      <span className={`native-page-file-badge is-${tag.tone}`} aria-hidden="true">HTML</span>
                       <span className="native-page-copy">
                         <strong>
                           <span>{latest.filename ?? `${latest.title}.html`}</span>
                           {versions.length > 1 ? <em className="native-page-version">v{latest.version}</em> : null}
                         </strong>
                         <small className="native-page-meta">
+                          <span className={`native-page-kind-tag is-${tag.tone}`}>{tag.label}</span>
+                          <span>·</span>
                           <time dateTime={new Date(latest.updatedAt).toISOString()}>{pageDate.format(latest.updatedAt)}</time>
                           {latest.origin === "workspace" ? <><span>·</span><span>{t("本地目录", "Workspace")}</span></> : null}
                         </small>
@@ -782,13 +793,9 @@ export function ProjectContextCards({
                     </div>
                   ) : null}
                 </li>
-              ))}
+                );
+              })}
             </ul>
-          ) : (
-            <p className="native-outputs-empty">
-              {t("暂无产出 · 点上方生成，或直接拖入 .md", "No outputs yet · Generate above or drop a .md file")}
-            </p>
-          )
         ) : null}
 
         {pending ? (
@@ -821,9 +828,10 @@ export function ProjectContextCards({
           </section>
         ) : null}
 
-        {!onNotify && localError ? <p className="native-progress-error" role="alert">{localError}</p> : null}
-        </div>
-      </article>
+          </div>
+        </article>
+      ) : null}
+      {!onNotify && localError ? <p className="native-progress-error" role="alert">{localError}</p> : null}
     </section>
   );
 }

@@ -7,7 +7,7 @@ export function createManifest(_apiBaseUrl = "") {
   manifest_version: 3,
   name: "SpecLeaf",
   short_name: "SpecLeaf",
-  version: "0.2.0",
+  version: "0.2.1",
   description: "Turn scattered AI chats into living, source-cited Markdown docs and offline interactive pages right beside your chat.",
   icons: {
     16: "src/assets/brand/icon-16.png",

@@ -33,6 +33,10 @@ export interface ProjectPage {
   projectId: string;
   title: string;
   kind: ProjectPageSpec["kind"] | "custom";
+  readonly pageMeta?: Readonly<{
+    template?: "study" | "product" | "comparison" | "procedure";
+    studyMode?: "concept" | "drill" | "path";
+  }>;
   version: number;
   previousId?: string;
   spec?: ProjectPageSpec;

@@ -18,12 +18,12 @@
 </p>
 
 <p align="center">
-  <b>简体中文</b> · <a href="README.en.md">English</a> · <b>v0.2.0</b> · Local-First · MIT
+  <b>简体中文</b> · <a href="README.en.md">English</a> · <b>v0.2.1</b> · Local-First · MIT
 </p>
 
 <p align="center">
   <a href="https://cnzhm666.github.io/SpecLeaf/?lang=zh"><b>🚀 在线体验（0 安装）</b></a>
-  · <a href="https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip"><b>⬇️ 下载 v0.2.0 扩展包</b></a>
+  · <a href="https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.1/SpecLeaf-extension-v0.2.1.zip"><b>⬇️ 下载 v0.2.1 扩展包</b></a>
   · <a href="#效果预览">效果预览</a>
   · <a href="#安装到-chrome-或-edge">安装指南</a>
   · <a href="CHANGELOG.md">更新记录</a>
@@ -32,11 +32,11 @@
 
 <p align="center">
   聊过的不再沉底，学过的随时能复习。<br>
-  <strong>SpecLeaf</strong> 是一款本地优先的 Chrome / Edge 扩展：它安静地待在你正在聊的 AI 旁边，将多平台对话同步到本地工作区，配合 <strong>Codex / Claude Code Skills</strong>，让零散的聊天记录生长为可追溯的项目文档、产品全景页与交互式学习刷题台。
+  <strong>SpecLeaf</strong> 是一款本地优先的 Chrome / Edge 扩展：它安静地待在你正在聊的 AI 旁边，将多平台对话同步到本地工作区，配合 <strong>Codex / Claude Code Skills</strong>，让零散的聊天记录生长为可追溯的项目文档、产品全景页与对话驱动的学习复习台。
 </p>
 
 > [!NOTE]
-> **v0.2.0 · Chrome / Edge · 本地优先** · 原文收录、本地工作区同步、引用核对与离线交互网页查看全部在本地运行，无需配置云端服务器。搭配你手头的 **Codex** 或 **Claude Code**（支持内置分层 Skills）即可按需整理与持续迭代。
+> **v0.2.1 · Chrome / Edge · 本地优先** · 原文收录、本地工作区同步、引用核对与离线交互网页查看全部在本地运行，无需配置云端服务器。搭配你手头的 **Codex** 或 **Claude Code**（内置最新 v2 Skills）即可按需整理与持续迭代。
 
 ## 解决什么痛点？
 
@@ -47,22 +47,22 @@
 | 长篇大论的 Markdown 看完就忘，刷题和复盘不够直观 | 一键生成单文件**离线交互网页**：架构图、象限图、演进线、刷题矩阵与闪卡直接可点 |
 | 固定整理模板总差那么点意思，想按自己的思路定制 | 侧栏默认「**自由定制**」+ Skills 分层架构：既能自由写提示词发挥，也能一键套用预设模板 |
 
-## v0.2.0 核心亮点
+## v0.2.1 核心亮点
 
-- **🧭 原生侧边栏 + 本地工作区同步**：适配 ChatGPT、Claude、Gemini、DeepSeek、豆包、Kimi、通义千问等主流 AI 页面。项目文档、原始对话、资料附件与便利贴以明文形式与本地文件夹实时同步，数据完全归你所有。
-- **✨ 默认「自由定制」+ 分层 Skills 基底**：在侧栏直接用一句话描述你想把对话整理成什么（项目复盘、架构看板、面试题库、错题本、调研对比……），也可一键切换「互动网页 / 总结文档 / 两者都要」及「自由定制 / 产品全景 / 学习刷题」与「项目复盘 / 学习笔记 / 调研对比 / 写作构思」预设。内置 [specleaf-summarize](skills/specleaf-summarize/SKILL.md) 与 [specleaf-interactive-page](skills/specleaf-interactive-page/SKILL.md) 两套 Skill，将基础契约与内容模板分层解耦。
-- **🎨 把对话变成离线交互网页**：
-  - **产品全景页**：交互式演进时间线、点击联动详情的系统架构图、坐标与定位直接标注在图上的四象限图、清晰的前后取舍对比卡。
-  - **学习复习台**：极简双栏刷题工作室（左侧常驻题号矩阵与章节筛选）、支持精准对齐的 MathML 数学公式渲染、分步手写推导、闪卡自测与自动跟踪的学习路径。
-- **🔍 每一处结论都可追溯原话 `[1]`**：无论是 Markdown 项目文档还是离线交互网页，点击任意 `[1]` 引用编号即可在侧栏或工作台核对对应原话，清晰区分你的拍板、AI 建议与粘贴资料。
+- **🧭 原生侧边栏 + 本地工作区同步**：适配 ChatGPT、Claude、Gemini、DeepSeek、豆包、Kimi、通义千问等主流 AI 页面。默认工作区视觉更统一清爽，精简非必要提醒，已同步对话复制指令不再重复同步，项目文档、原始对话与资料以明文形式保存在你选定的本地目录。
+- **✨ 收敛聚焦「自动 / 学习 / 项目」双场景 + 独立直用 Skills**：在侧栏用一句话描述需求，或直接切换学习/项目整理模式。内置 [specleaf-summarize](skills/specleaf-summarize/SKILL.md) 与 [specleaf-interactive-page](skills/specleaf-interactive-page/SKILL.md) 两套 v2 Skill——**既可脱离扩展独立直用**，也可配合扩展自动解锁跨平台对话同步与 `[1]` 原话溯源。
+- **🎨 对话驱动的离线交互网页（v2）**：
+  - **学习精讲 & 双向分屏复习台（`review.html`）**：首屏直达「上次学到这」续学卡片、带防遮挡标签的学习足迹图、误解与顿悟对比、逐步机制推演与原对话错题回溯；**支持「学习精讲 ⇄ 分屏刷题」双向分屏对照**（切题自动同步右侧知识点，不丢解析状态与阅读位置）；离线 MathML 引擎升级支持上下分式自动排版、嵌套括号等高伸缩与 `PV` 正体/高阶撇号。
+  - **产品 / 项目全景页（`product.html`）**：新增本轮变化摘要（Delta）、顶部交互式状态筛选条、架构图点击节点直显连线短标签并联动关联取舍/转向、以及「仅看待决定」快速聚焦。
+- **🔍 每一处结论都可追溯原话 `[1]`**：无论是 Markdown 项目文档还是离线交互网页，点击任意 `[1]` 引用编号即可核对跨对话的完整问答原话，自动清理平台冗余标记与重复横幅。
 
 ## 效果预览
 
-**[🚀 在线交互体验馆（无需安装 / 无需 API Key）](https://cnzhm666.github.io/SpecLeaf/?lang=zh)** — 直接在浏览器里切换体验三个真实产物：
+**[🚀 在线交互体验馆（无需安装 / 无需 API Key）](https://cnzhm666.github.io/SpecLeaf/?lang=zh)** — 直接在浏览器里切换体验三个最新 v0.2.1 真实产物：
 
-1. **🗂️ v0.2.0 项目工作台（墨匣 LocalNote 示例）**：体验新版连续 Markdown 正文、左侧「正文目录 / 互动网页 / 对话来源」、右侧原话核对抽屉与三模式导出。
-2. **🧭 产品全景交互页（墨匣 LocalNote）**：由同一组 7 段跨平台 AI 讨论编译而成，含交互式系统架构图、图上直显坐标的四象限图、M1 压测柱状图与架构转向对比卡。
-3. **📐 学习刷题工作室（复变函数与积分变换 · 368 题真实题库）**：体验双栏极简刷题台、精准对齐的离线 MathML 数学公式、分步推导、34 张闪卡与 104 处 `[1]` 原话回溯。
+1. **🗂️ 项目工作台（墨匣 LocalNote 示例）**：体验连续 Markdown 正文、左侧「正文目录 / 互动网页 / 对话来源」、右侧原话核对抽屉与三模式导出。
+2. **🧭 产品全景交互页（墨匣 LocalNote）**：由同一组 7 段跨平台 AI 讨论编译而成，含本轮变化摘要、顶部交互状态筛选、点击节点直显连线标注的系统架构图、四象限图与取舍筛选。
+3. **📐 学习复习台（复变函数与积分变换 · 双向分屏 + 297 题）**：首屏体验「上次学到这」、学习足迹图、误解与顿悟、机制推演、**精讲 ⇄ 刷题双向分屏对照**、上下分式离线 MathML 渲染与原对话错题重练。
 
 <p align="center">
   <img src="docs/images/workbench-preview.png" alt="SpecLeaf 工作台：左侧正文目录与互动网页，中间可追溯 Markdown 文档，右侧原话核对抽屉" width="960">
@@ -96,26 +96,30 @@ flowchart LR
 
 ## 安装到 Chrome 或 Edge
 
-**[⬇️ 下载 v0.2.0 扩展安装包（ZIP）](https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip)** · [查看 v0.2.0 发布说明](https://github.com/CNZHM666/SpecLeaf/releases/tag/v0.2.0)
+**[⬇️ 下载 v0.2.1 扩展安装包（ZIP）](https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.1/SpecLeaf-extension-v0.2.1.zip)** · [查看 v0.2.1 发布说明](https://github.com/CNZHM666/SpecLeaf/releases/tag/v0.2.1)
 
-Chrome 和 Edge 共用同一个扩展包。
+Chrome 和 Edge 共用同一个扩展包；**扩展已内置全部 Skills，绑定本地工作区目录后会自动写入 `.agents/skills/`，无需手动克隆仓库或拷贝 Skill**。
 
-### 🤖 推荐：用 Claude Code / Codex 一句话安装
+### ⚡ 零扩展尝鲜：直接安装独立 Skills（10 秒上手）
+
+如果只想先在 **Claude Code / Codex** 里把本地课件、笔记或当前对话直接编译成离线刷题网页 / Markdown（不装浏览器扩展），直接让 Agent 复制本仓库的 `skills/specleaf-interactive-page` 与 `skills/specleaf-summarize` 到你的 `.agents/skills/` 即可——`build-review.mjs` 与 `md-audit.mjs` 无 `state.json` 时会自动以 **Standalone 独立模式**运行。
+
+### 🤖 推荐：用 Claude Code / Codex 一句话安装扩展
 
 > [!TIP]
 > 直接复制下面这段提示词发给 **Claude Code**、**Codex** 或任意具备终端能力的 AI 助手，它会自动完成下载、解压与目录校验，并告诉你浏览器里一步加载的路径：
 
 ```text
-请帮我安装 SpecLeaf v0.2.0 浏览器扩展：
-1. 下载扩展安装包：https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.0/SpecLeaf-extension-v0.2.0.zip
+请帮我安装 SpecLeaf v0.2.1 浏览器扩展：
+1. 下载扩展安装包：https://github.com/CNZHM666/SpecLeaf/releases/download/v0.2.1/SpecLeaf-extension-v0.2.1.zip
 2. 解压到一个长期保留的固定目录（Windows 推荐 %USERPROFILE%\SpecLeaf-extension，macOS/Linux 推荐 ~/SpecLeaf-extension；如果目录已存在请先备份或清空后覆盖）。
-3. 确认该目录根下直接包含 manifest.json，并检查其中 "version" 为 "0.2.0"；安装完成后可删除临时 zip。
+3. 确认该目录根下直接包含 manifest.json，并检查其中 "version" 为 "0.2.1"；安装完成后可删除临时 zip。
 4. 最后把该目录的绝对路径发给我，并用 3 步引导我在 Chrome（chrome://extensions）或 Edge（edge://extensions）中开启开发者模式并「加载已解压的扩展程序」。
 ```
 
 ### 手动安装（3 步）
 
-1. 点击上方链接下载 `SpecLeaf-extension-v0.2.0.zip`，解压到一个 **长期保留** 的固定文件夹。
+1. 点击上方链接下载 `SpecLeaf-extension-v0.2.1.zip`，解压到一个 **长期保留** 的固定文件夹。
 2. 在地址栏打开 `chrome://extensions` 或 `edge://extensions`，启用右上角「开发者模式」。
 3. 点击「加载已解压的扩展程序」，选中直接包含 `manifest.json` 的文件夹。安装后可从扩展菜单固定 **SpecLeaf**。
 

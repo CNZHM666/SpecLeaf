@@ -137,7 +137,7 @@
       "kind": "product",
       "lang": "zh",
       "pageId": "demo-localnote-product-zh",
-      "title": "墨匣 LocalNote · 产品全景（虚构示例项目）",
+      "title": "墨匣 LocalNote",
       "subtitle": "由 7 段跨平台 AI 讨论（ChatGPT / Claude / DeepSeek / Gemini）整理而成的本地优先播客与会议音频纪要桌面工具全景：点击任意节点、象限或 [1] 标号即可核对原始讨论。",
       "subtitleCite": [
         "m0101"
@@ -291,6 +291,13 @@
             "cite": [
               "m0102",
               "m0107"
+            ],
+            "delta": "changed",
+            "relatedPivots": [
+              "p1"
+            ],
+            "relatedTensions": [
+              "t1"
             ]
           },
           {
@@ -307,6 +314,10 @@
             ],
             "cite": [
               "m0103"
+            ],
+            "delta": "changed",
+            "relatedPivots": [
+              "p2"
             ]
           },
           {
@@ -323,6 +334,10 @@
             ],
             "cite": [
               "m0104"
+            ],
+            "delta": "new",
+            "relatedPivots": [
+              "p3"
             ]
           },
           {
@@ -340,6 +355,9 @@
             "cite": [
               "m0102",
               "m0105"
+            ],
+            "relatedTensions": [
+              "t2"
             ]
           }
         ],
@@ -739,7 +757,23 @@
         "落地无独显轻薄本硬件档位自动检测（内存 ≤ 8 GB 自动推荐 small-q5，允许手动切换）。",
         "补充 macOS 15 ScreenCaptureKit 系统录音权限月度重弹窗清晰引导页。",
         "确定 iOS 端录音同步方式（局域网扫码传输 vs iCloud Drive 文件夹监听）。"
-      ]
+      ],
+      "deltaSummary": {
+        "headline": "本轮完成 M1 端侧压测，敲定单 SQLite 唯一事实源与 segment_id 原声防伪机制",
+        "changed": [
+          "放弃云端 Whisper API 与 JSON+SQLite 双写，统一收敛到本地 whisper.cpp + 单 SQLite (WAL/FTS5)",
+          "禁止模型手写时间戳，改为模型仅引 segment_id、本地回查毫秒原声并支持 Obsidian 导出"
+        ],
+        "stillOpen": [
+          "多说话人分离：Pyannote（精度高但 +1.2 GB 内存）与 sherpa-onnx（40 MB 轻量）留待 M2 实测拍板",
+          "V2 端到端加密同步的商业化形式（个人买断 Pro vs 订阅制）"
+        ],
+        "cite": [
+          "m0103",
+          "m0104",
+          "m0107"
+        ]
+      }
     }
   },
   "product-en": {
@@ -880,7 +914,7 @@
       "kind": "product",
       "lang": "en",
       "pageId": "demo-localnote-product-en",
-      "title": "LocalNote · Product Panorama (Sample Project)",
+      "title": "LocalNote",
       "subtitle": "Synthesized from 7 multi-platform AI discussions (ChatGPT, Claude, DeepSeek, Gemini) for a local-first podcast & meeting notes desktop app—click any node, quadrant point, or [1] citation to verify the original quote.",
       "subtitleCite": [
         "m0101"
@@ -1034,6 +1068,13 @@
             "cite": [
               "m0102",
               "m0107"
+            ],
+            "delta": "changed",
+            "relatedPivots": [
+              "p1"
+            ],
+            "relatedTensions": [
+              "t1"
             ]
           },
           {
@@ -1050,6 +1091,10 @@
             ],
             "cite": [
               "m0103"
+            ],
+            "delta": "changed",
+            "relatedPivots": [
+              "p2"
             ]
           },
           {
@@ -1066,6 +1111,10 @@
             ],
             "cite": [
               "m0104"
+            ],
+            "delta": "new",
+            "relatedPivots": [
+              "p3"
             ]
           },
           {
@@ -1083,6 +1132,9 @@
             "cite": [
               "m0102",
               "m0105"
+            ],
+            "relatedTensions": [
+              "t2"
             ]
           }
         ],
@@ -1482,7 +1534,23 @@
         "Add automatic hardware-tier model recommendation (small-q5 on CPU-only ≤ 8 GB laptops).",
         "Ship a clear onboarding guide for macOS 15 ScreenCaptureKit monthly permission prompts.",
         "Decide iOS companion audio transfer (LAN QR transfer vs. iCloud Drive folder watch)."
-      ]
+      ],
+      "deltaSummary": {
+        "headline": "M1 local benchmarks passed; locked single-SQLite source of truth and segment_id timestamp verification",
+        "changed": [
+          "Dropped cloud Whisper API and JSON+SQLite dual-writes in favor of local whisper.cpp + single SQLite (WAL/FTS5)",
+          "Replaced LLM-generated timestamps with deterministic segment_id lookups and one-click Obsidian Vault export"
+        ],
+        "stillOpen": [
+          "Speaker diarization trade-off: Pyannote (+1.2 GB RAM) vs. lightweight sherpa-onnx (40 MB) pending M2 trial",
+          "V2 E2EE sync pricing model: one-time Pro license vs. subscription"
+        ],
+        "cite": [
+          "m0103",
+          "m0104",
+          "m0107"
+        ]
+      }
     }
   },
   "study-en": {
@@ -1605,7 +1673,7 @@
       "kind": "study",
       "lang": "en",
       "pageId": "demo-study-en",
-      "title": "Calculus · Infinite Series Drill Studio",
+      "title": "Calculus · Infinite Series",
       "intro": "Compiled directly from multi-turn AI tutoring chats into a two-column offline study studio: persistent question matrix, balanced native MathML math formulas, step-by-step written reveals, flashcards, and [1] source traceability.",
       "introCite": [
         "m0201"
@@ -1652,7 +1720,15 @@
           "cite": [
             "m0203",
             "m0204"
-          ]
+          ],
+          "aha": {
+            "question": "Why can't the Ratio Test decide $x = \\pm R$?",
+            "misconception": "Expected $\\rho < 1$ to cover the closed interval automatically.",
+            "breakthrough": "At $x = \\pm R$, the limit ratio equals $1$ by definition of $R$, so Ratio/Root tests become blind and each endpoint turns into a standalone numeric series.",
+            "cite": [
+              "m0203"
+            ]
+          }
         },
         {
           "id": "t-sum",
@@ -1721,7 +1797,8 @@
           "explanation": "For $0 < p \\le 1$, $1/n^p \\downarrow 0$ so the alternating series converges by Leibniz, while $\\sum 1/n^p$ diverges—making it conditionally convergent.",
           "cite": [
             "m0202"
-          ]
+          ],
+          "userMistake": "Checked Leibniz decrease only and called it absolutely convergent without testing $\\sum |u_n|$."
         },
         {
           "id": "q4",
@@ -1732,7 +1809,8 @@
           "explanation": "Step 1: $\\sqrt[n]{|a_n|}$ equals $2$ on even $n$ and $3$ on odd $n$.\nStep 2: Take the limit superior: $\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|} = \\max(2, 3) = 3$.\nStep 3: Apply Cauchy–Hadamard to get $R = 3^{-1} = \\frac{1}{3}$.",
           "cite": [
             "m0203"
-          ]
+          ],
+          "userMistake": "Skipped substituting $x = -1$ and wrote $(-1, 1)$ instead of $[-1, 1)$."
         },
         {
           "id": "q5",
@@ -1750,7 +1828,8 @@
           "explanation": "Ratio Test gives $R = 1$. At $x = 1$, the harmonic series $\\sum \\frac{1}{n}$ diverges; at $x = -1$, the alternating harmonic series converges by Leibniz. Hence $[-1, 1)$.",
           "cite": [
             "m0204"
-          ]
+          ],
+          "userMistake": "Skipped substituting $x = -1$ and wrote $(-1, 1)$ instead of $[-1, 1)$."
         },
         {
           "id": "q6",
@@ -1803,49 +1882,179 @@
           ]
         }
       ],
-      "path": {
-        "title": "2-Stage Series Mastery Path",
-        "current": "st-1",
-        "stages": [
+      "studyMode": "concept",
+      "resume": {
+        "whereWeLeftOff": "You mastered Ratio/Root selection and Leibniz alternating convergence, then paused right after checking boundary endpoints $x = \\pm R$ and termwise integration.",
+        "openQuestions": [
+          "Distinguish when $\\rho = 1$ forces a direct comparison vs. endpoint substitution",
+          "Verify whether termwise integration preserves convergence at both endpoints"
+        ],
+        "nextStep": "Practice the 2 past chat mistakes in split-screen mode alongside the Radius & Termwise cards.",
+        "cite": [
+          "m0203",
+          "m0204"
+        ]
+      },
+      "graph": {
+        "title": "Learning Footprint",
+        "nodes": [
           {
-            "id": "st-1",
-            "title": "Stage 1: Numerical Series Tests",
-            "status": "practiced",
-            "goal": "Choose the right convergence test at first glance and distinguish absolute vs. conditional convergence.",
-            "topics": [
-              "t-pos",
-              "t-alt"
-            ],
-            "nextAction": {
-              "intent": "practice",
-              "label": "Drill Stage 1 (3 Qs)"
-            },
+            "id": "n-div",
+            "label": "Divergence Check",
+            "layer": 0,
+            "topic": "t-pos",
+            "status": "retained",
+            "summary": "Always check whether $u_n \\to 0$ before running heavier tests.",
             "cite": [
-              "m0201",
+              "m0201"
+            ]
+          },
+          {
+            "id": "n-pos",
+            "label": "Ratio / Root / Comp",
+            "layer": 1,
+            "topic": "t-pos",
+            "status": "practiced",
+            "summary": "Match factorials to Ratio, $n$-th powers to Root, rational terms to $p$-series.",
+            "cite": [
+              "m0201"
+            ]
+          },
+          {
+            "id": "n-alt",
+            "label": "Alternating & Abs",
+            "layer": 1,
+            "topic": "t-alt",
+            "status": "taught",
+            "summary": "Separate absolute convergence from conditional Leibniz convergence.",
+            "cite": [
               "m0202"
             ]
           },
           {
-            "id": "st-2",
-            "title": "Stage 2: Power Series & Sum Functions",
-            "status": "next",
-            "goal": "Apply Cauchy–Hadamard, verify endpoints every time, and sum series via termwise differentiation.",
-            "topics": [
-              "t-radius",
-              "t-sum"
-            ],
-            "nextAction": {
-              "intent": "practice",
-              "label": "Drill Stage 2 (3 Qs)"
-            },
+            "id": "n-rad",
+            "label": "Radius & Endpoints",
+            "layer": 2,
+            "topic": "t-radius",
+            "status": "practiced",
+            "summary": "Compute $R$ via Cauchy–Hadamard, then test $x = \\pm R$ individually.",
             "cite": [
-              "m0203",
-              "m0204",
-              "m0205"
+              "m0203"
+            ]
+          },
+          {
+            "id": "n-sum",
+            "label": "Termwise Diff / Int",
+            "layer": 3,
+            "topic": "t-sum",
+            "status": "taught",
+            "summary": "Differentiate or integrate inside $(-R, R)$ to evaluate closed-form sums.",
+            "cite": [
+              "m0204"
             ]
           }
+        ],
+        "edges": [
+          {
+            "from": "n-div",
+            "to": "n-pos",
+            "label": "u_n -> 0"
+          },
+          {
+            "from": "n-div",
+            "to": "n-alt",
+            "label": "sign flips"
+          },
+          {
+            "from": "n-pos",
+            "to": "n-rad",
+            "label": "find R"
+          },
+          {
+            "from": "n-alt",
+            "to": "n-rad",
+            "label": "check x=-R"
+          },
+          {
+            "from": "n-rad",
+            "to": "n-sum",
+            "label": "inside (-R,R)"
+          }
         ]
-      }
+      },
+      "misconceptions": [
+        {
+          "id": "mc-div",
+          "topic": "t-pos",
+          "before": "Assuming $\\lim_{n \\to \\infty} u_n = 0$ proves the series converges.",
+          "after": "$u_n \\to 0$ is only necessary: the harmonic series $\\sum \\frac{1}{n}$ satisfies $\\frac{1}{n} \\to 0$ yet still diverges.",
+          "cite": [
+            "m0201"
+          ]
+        },
+        {
+          "id": "mc-end",
+          "topic": "t-radius",
+          "before": "Stopping as soon as $R$ is computed and writing $(-R, R)$ without testing $x = \\pm R$.",
+          "after": "Ratio and Root tests give $\\rho = 1$ on the boundary, so $x = R$ and $x = -R$ must always be plugged in and judged separately.",
+          "cite": [
+            "m0203"
+          ]
+        }
+      ],
+      "walkthroughs": [
+        {
+          "id": "wt-select",
+          "title": "3-Step Series Convergence Decision Tree",
+          "summary": "Walk through how to pick the fastest convergence test on sight without wasted algebra.",
+          "steps": [
+            {
+              "label": "01 Zero check",
+              "title": "First check the $n$-th term limit",
+              "body": "Compute $\\lim_{n \\to \\infty} u_n$. If it is nonzero or fails to exist, stop immediately—the series diverges.",
+              "highlight": "Never run Ratio or Comparison before confirming $u_n \\to 0$.",
+              "cite": [
+                "m0201"
+              ]
+            },
+            {
+              "label": "02 Match shape",
+              "title": "Match the algebraic signature",
+              "body": "Use Ratio Test for $n!$ and $a^n$; Root Test for $(\\cdot)^n$; Limit Comparison with $\\frac{1}{n^p}$ for rational expressions; Leibniz Test for $(-1)^{n-1}u_n$.",
+              "highlight": "When $\\rho = 1$, switch to Comparison or Integral Test.",
+              "cite": [
+                "m0201",
+                "m0202"
+              ]
+            },
+            {
+              "label": "03 Endpoints",
+              "title": "Substitute $x = \\pm R$ for power series",
+              "body": "After obtaining $R = (\\limsup_{n \\to \\infty} \\sqrt[n]{|a_n|})^{-1}$, plug both endpoints back into the original series to finalize open vs. closed brackets.",
+              "highlight": "Often one endpoint gives harmonic divergence while the other gives alternating conditional convergence.",
+              "cite": [
+                "m0203"
+              ]
+            }
+          ]
+        }
+      ],
+      "deferred": [
+        {
+          "label": "Uniform convergence & Weierstrass M-test",
+          "reason": "Deferred until after power series endpoint drills stabilize",
+          "cite": [
+            "m0204"
+          ]
+        },
+        {
+          "label": "Fourier series expansions",
+          "reason": "Scheduled for the next chapter",
+          "cite": [
+            "m0204"
+          ]
+        }
+      ]
     }
   }
 }

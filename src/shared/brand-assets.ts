@@ -1,9 +1,13 @@
 import lightLogo from "../assets/brand/icon-128.png";
 import darkLogo from "../assets/brand/icon-dark-128.png";
+import lightTriggerLogo from "../assets/brand/icon-48.png?inline";
+import darkTriggerLogo from "../assets/brand/icon-dark-48.png?inline";
 import lightFavicon from "../assets/brand/icon-32.png";
 import darkFavicon from "../assets/brand/icon-dark-32.png";
 
 export const brandLogos = { light: lightLogo, dark: darkLogo };
+/** Inline data-URI logos for content-script triggers so strict host CSP/COEP never breaks the icon. */
+export const brandTriggerLogos = { light: lightTriggerLogo, dark: darkTriggerLogo };
 
 /** Match the browser chrome's color scheme for the tab favicon, falling back to document theme. */
 export function installBrandFavicon(): void {

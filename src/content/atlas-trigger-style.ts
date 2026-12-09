@@ -10,13 +10,18 @@ export const ATLAS_TRIGGER_STYLE = `
   gap: 6px;
   vertical-align: middle;
   width: var(--atlas-trigger-size, 34px);
+  min-width: var(--atlas-trigger-size, 34px);
   height: var(--atlas-trigger-size, 34px);
+  min-height: var(--atlas-trigger-size, 34px);
   margin: 0 4px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--atlas-trigger-radius, 9px);
   color: CanvasText;
   background: transparent;
+  opacity: 1;
+  visibility: visible;
+  overflow: visible;
   line-height: 1;
   pointer-events: auto;
   touch-action: manipulation;
@@ -29,13 +34,16 @@ export const ATLAS_TRIGGER_STYLE = `
 .atlas-trigger-mark {
   display: block;
   width: var(--atlas-trigger-icon, 25px);
+  min-width: var(--atlas-trigger-icon, 25px);
   height: var(--atlas-trigger-icon, 25px);
+  min-height: var(--atlas-trigger-icon, 25px);
   flex: none;
 }
 .atlas-trigger-mark img {
   display: block;
   width: 100%;
   height: 100%;
+  max-width: none;
   object-fit: contain;
 }
 .atlas-trigger-label {

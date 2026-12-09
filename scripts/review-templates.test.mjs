@@ -147,6 +147,97 @@ function screenshotReportFixture(pageKiB, contextKiB) {
 
 const contextImageWarning = "存在较多仅用于引用弹窗的附带图片，注意离线体积";
 
+it("warns about damaged LaTeX in nested fields in both check modes without rewriting it", () => {
+  const fields = {
+    kind: "study",
+    studyMode: "drill",
+    resume: { whereWeLeftOff: "$iomega$", openQuestions: [String.raw`$\taule t-3$`] },
+    items: [{ ...topic, body: "Derive $$\n" + String.raw`3pidelta(\omega)` + "\n$$." }],
+    questions: [{
+      id: "derivation", topic: topic.id, cite,
+      prompt: "$f^{primeprime}(i)=-sin i=-isinh1$ and $\tau$",
+      options: [String.raw`$\pisinh1$`, "$\beta$"],
+      correct: 0,
+      explanation: String.raw`Check $\pile tle2pi$ and $0\geqz$` + " then $$\n\frac{1}{2}\n$$.",
+      formula: String.raw`i\omega F(\omega)\lex`,
+    }],
+  };
+  const preview = JSON.parse(compile(fields, "--check-only"));
+  expect(preview).toMatchObject({ ok: true, written: false });
+  expect(() => readFileSync(path.join(project, "review.html"))).toThrow(/ENOENT/);
+  const warnings = preview.warnings.filter(message => message.startsWith("Possible LaTeX damage"));
+  expect(warnings).toHaveLength(11);
+  expect(warnings.join("\n")).toMatch(/questions\[0\]\.prompt .*primeprime.*isinh/);
+  for (const [field, piece] of [
+    ["resume.whereWeLeftOff", "iomega"], ["resume.openQuestions[0]", "taule"],
+    ["items[0].body", "pidelta"], ["questions[0].options[0]", "pisinh"],
+    ["questions[0].options[1]", "\\b"], ["questions[0].prompt", "\\t"],
+    ["questions[0].explanation", "pile"], ["questions[0].explanation", "geqz"],
+    ["questions[0].explanation", "\\f"], ["questions[0].formula", "lex"],
+  ]) {
+    expect(warnings.some(message => message.includes(field) && message.includes(piece))).toBe(true);
+  }
+  expect(warnings.every(message => message.endsWith("then rebuild."))).toBe(true);
+  const written = JSON.parse(compile(fields, "--check"));
+  expect(written).toMatchObject({ ok: true, written: true, warnings: preview.warnings });
+  expect(payload(fields).data.questions).toEqual(fields.questions);
+});
+
+it("ignores valid LaTeX, escaped dollars and literal Markdown code", () => {
+  const fields = { kind: "study", studyMode: "drill", items: [{
+    ...topic,
+    body: [
+      String.raw`$\pi \sinh 1$, $x\leq y$, $x\geqq y$, $x\leqslant y$, $x\geqslant y$, $\left|x\right|$, $\gets$ and $\genfrac{}{}{}{}{a}{b}$.`,
+      String.raw`Escaped math example \$iomega\$.`,
+      "Literal code: " + "`$iomega$`.",
+      "```js\nconst formula = '$primeprime$';\n```",
+      "~~~text\n$pidelta$\n~~~",
+      "\tIndented prose.",
+      "$$\n" + String.raw`\frac{\beta}{\tau}\ge 0,\quad \pi\delta(\omega),\quad \text{cost \$5}` + "\n$$",
+    ].join("\n"),
+  }], questions: [{
+    id: "valid", topic: topic.id, cite,
+    prompt: "Valid formula", explanation: "Explanation",
+    formula: String.raw`\omega\le \pi`,
+  }] };
+  expect(JSON.parse(compile(fields, "--check-only")).warnings).toEqual([]);
+});
+
+it("reports non-blocking LaTeX warnings on localized product text as well", () => {
+  const report = JSON.parse(compile({ ...product, lang: "zh", subtitle: "$iomega$" }, "--check-only"));
+  expect(report.ok).toBe(true);
+  expect(report.warnings).toContainEqual(expect.stringMatching(/^疑似 LaTeX 损坏 subtitle .*iomega.*转义后重编/));
+});
+
+it("flags slash fractions in study notes and explanations while preserving the original input", () => {
+  const fields = {
+    kind: "study",
+    studyMode: "drill",
+    items: [{ ...topic, body: String.raw`$4/(\omega^2+4)$; $\frac{4}{\omega^2+4}$; $|a_n|^{1/n}$; $x_{i/{j/k}}$.` }],
+    questions: [{
+      id: "residue", topic: topic.id, cite, prompt: "$a/b$",
+      explanation: String.raw`$$g(a)/h'(a)$$; $\frac{g(a)}{h'(a)}$; $v\text{ in m/s}$` + " and `$a/b$`.",
+    }],
+  };
+  const preview = JSON.parse(compile(fields, "--check-only"));
+  expect(preview).toMatchObject({ ok: true, written: false, warnings: [
+    expect.stringContaining("Slash fraction in items[0].body (offset 0)"),
+    expect.stringContaining("Slash fraction in questions[0].explanation (offset 0)"),
+  ] });
+  expect(payload(fields).data).toMatchObject(fields);
+});
+
+it.each(["留数原文", " 原对话 ", "Original conversation"])("flags the generic study source label %j", label => {
+  const fields = { kind: "study", studyMode: "drill", items: [topic],
+    sources: { m0002: { ...base.sources.m0002, label } } };
+  const report = JSON.parse(compile(fields, "--check"));
+  expect(report).toMatchObject({ ok: true, written: true, warnings: [expect.stringContaining("sources.m0002.label")] });
+  expect(payload(fields).data.sources).toEqual(fields.sources);
+  expect(JSON.parse(compile({ ...fields, sources: {
+    m0002: { ...base.sources.m0002, label: "第 1 次卡壳：留数符号" },
+  } }, "--check-only")).warnings).toEqual([]);
+});
+
 it("reports unique embedded page and context-only images in both check modes", () => {
   const fields = screenshotReportFixture(64, 440);
   const preview = JSON.parse(compile(fields, "--check-only"));
@@ -235,6 +326,44 @@ it("leads with the requested handoff section and keeps path-specific changes and
   expect(() => build({ ...fields, sectionOrder: ["sec-matrix"] })).toThrow(/empty section/);
 });
 
+it("renders the formal title, focused edge labels, and interactive project statuses", () => {
+  const fields = {
+    ...product,
+    title: "Circuit Studio",
+    subtitle: "Source conversation · 硬件方向讨论",
+    nextSteps: ["Verify the confirmed flow"],
+    sectionOrder: ["sec-journey", "sec-arch", "sec-tensions", "sec-next"],
+    journey: { title: "Review the handoff", subtitle: "Example of the confirmed flow", items: [
+      { label: "Review", note: "A missing input prevents submission.", tag: "Internal evidence label", cite },
+      { label: "Submit", cite },
+    ] },
+    architecture: { ...product.architecture, edges: [{ from: "input", to: "output", label: "通过后提交" }] },
+    tensions: ["open", "decided", "rejected"].map(status => ({ ...product.tensions[0], id: status, title: status, status })),
+  };
+  const { doc, win, click } = openPage(build(fields));
+  expect(doc.querySelector(".hero h1").textContent).toBe("Circuit Studio");
+  expect(doc.querySelector(".hero-subtitle").textContent).toContain("硬件方向讨论");
+  expect(doc.querySelector("#sec-journey").textContent).toContain("A missing input prevents submission.");
+  expect(doc.querySelector("#sec-journey").textContent).not.toContain("Internal evidence label");
+
+  doc.querySelector('[data-node="input"]').dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+  expect(doc.querySelector(".arch-edge.is-hi")).not.toBeNull();
+  expect(doc.querySelector(".arch-edge-label text").textContent).toBe("通过后提交");
+  expect(doc.querySelector("#sec-arch .inspector-bar .relation-link")).toBeNull();
+  expect(doc.querySelector("#sec-arch .narrow-route-edge .relation-link").textContent).toContain("通过后提交");
+
+  const heroOpen = doc.querySelector(".status-filter-btn[data-status=open]");
+  heroOpen.click();
+  expect(heroOpen.getAttribute("aria-pressed")).toBe("true");
+  expect(doc.querySelector("#app").dataset.statusFilter).toBe("open");
+  heroOpen.click();
+  expect(doc.querySelector("#app").dataset.statusFilter).toBeUndefined();
+  click("Open only (1)");
+  expect([...doc.querySelectorAll(".tension-card:not([hidden])")].map(card => card.id)).toEqual(["tension-open"]);
+  click("All (3)");
+  expect(doc.querySelectorAll(".tension-card:not([hidden])")).toHaveLength(3);
+});
+
 it("uses a shared theme icon without changing the embedded theme controls", () => {
   const html = build(product);
   const { doc, click } = openPage(html, true);
@@ -285,6 +414,183 @@ it.each(legacyTemplates)("preserves legacy $kind input and accepts optional grap
 });
 
 const studyQuestion = { id: "recall", topic: topic.id, prompt: "Why?", explanation: "Reason", cite };
+
+const studyV2 = {
+  kind: "study",
+  studyMode: "concept",
+  sources: { ...base.sources, m0001: { question: "m0001" } },
+  resume: { whereWeLeftOff: "Boundary cases", openQuestions: ["Is zero valid?"], nextFocus: "Check a counterexample", cite },
+  items: [{ ...topic, status: "skipped", aha: { question: "Is it always true?", misconception: "No bounds",
+    breakthrough: "A counterexample shows the boundary", cite },
+  attempt: { label: "Original code", before: "x > 0", after: "x >= 0", reason: "Includes zero", isCode: true, cite: ["m0001"] } }],
+  misconceptions: [{ id: "boundary", topic: topic.id, title: "Zero", before: "Excluded", trigger: "Counterexample", after: "Included", cite }],
+  walkthroughs: [{ id: "derive", topic: topic.id, title: "Derivation", subtitle: "In two steps",
+    steps: [{ label: "Try", title: "Start", body: "Guess the boundary", highlight: "zero", code: "x > 0", cite },
+      { label: "Check", title: "Verify", body: "Test the counterexample" }] }],
+  deferred: [{ label: "Generalization", reason: "Start with integers", cite: [] }],
+  graph: { ...graph, nodes: [{ ...node, status: "skipped", aha: "Check the boundary" }] },
+  questions: [
+    { ...studyQuestion, kind: "mcq", options: ["Yes", "No"], correct: 0, userMistake: "Ignored zero" },
+    { ...studyQuestion, id: "written", kind: "written" },
+    { ...studyQuestion, id: "explain", kind: "feynman" },
+  ],
+};
+
+const productV2 = {
+  ...product,
+  deltaSummary: { label: "This round", headline: "Updated input boundary", added: [], changed: ["Input"], resolved: ["Scope"], cite },
+  anchors: [{ ...product.anchors[0], delta: "added" }],
+  pivots: [{ ...product.pivots[0], delta: "resolved" }],
+  architecture: { ...product.architecture, nodes: [
+    { ...product.architecture.nodes[0], delta: "changed", relatedPivots: ["pivot"], relatedTensions: ["scope"] },
+    product.architecture.nodes[1],
+  ] },
+  tensions: [{ ...product.tensions[0], delta: "reverted" }],
+};
+
+it.each([studyV2, productV2])("validates and round-trips all optional $kind v2 data", fields => {
+  const embedded = payload(fields);
+  expect(embedded.data).toEqual({ ...base, ...fields });
+  if (fields.kind === "study") expect(embedded.contexts.m0001.question).toBe("Why?");
+  const result = spawnSync(process.execPath, [builder, "--extract-data", "review.html", "extracted.json"], { cwd: project, encoding: "utf8" });
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(readFileSync(path.join(project, "extracted.json"), "utf8"))).toEqual(embedded.data);
+});
+
+it.each([
+  [{ studyMode: "quiz" }, "study.studyMode"],
+  [{ resume: { openQuestions: [] } }, "resume.whereWeLeftOff"],
+  [{ items: [{ ...topic, aha: {} }] }, "aha.breakthrough"],
+  [{ items: [{ ...studyV2.items[0], attempt: { ...studyV2.items[0].attempt, isCode: "yes" } }] }, "attempt.isCode"],
+  [{ misconceptions: [{ ...studyV2.misconceptions[0], topic: "absent" }] }, "misconceptions[0].topic"],
+  [{ walkthroughs: [{ ...studyV2.walkthroughs[0], topic: "absent" }] }, "walkthroughs[0].topic"],
+  [{ walkthroughs: [{ ...studyV2.walkthroughs[0], steps: studyV2.walkthroughs[0].steps.slice(0, 1) }] }, "walkthroughs[0].steps"],
+  [{ deferred: [{ label: "Later", cite: ["m9999"] }] }, "Missing context for m9999"],
+  [{ graph: { ...graph, nodes: [{ ...node, status: "done" }] } }, "graph.nodes.status"],
+  [{ questions: [{ ...studyQuestion, kind: "mcq" }] }, "An mcq needs options and correct"],
+  [{ questions: [{ ...studyQuestion, kind: "written", userMistake: true }] }, "userMistake"],
+])("rejects invalid study v2 fields %j", (changes, error) => {
+  expect(() => compile({ ...studyV2, ...changes }, "--check-only")).toThrow(error);
+});
+
+it.each([
+  [{ deltaSummary: { added: ["Input"] } }, "deltaSummary.headline"],
+  [{ anchors: [{ ...product.anchors[0], delta: "complete" }] }, "anchors[0].delta"],
+  [{ architecture: { ...product.architecture, nodes: [{ ...product.architecture.nodes[0], relatedPivots: ["missing"] }, product.architecture.nodes[1]] } }, "Unknown relatedPivots ID"],
+  [{ architecture: { ...product.architecture, nodes: [{ ...product.architecture.nodes[0], relatedTensions: ["missing"] }, product.architecture.nodes[1]] } }, "Unknown relatedTensions ID"],
+])("rejects invalid product v2 fields %j", (changes, error) => {
+  expect(() => compile({ ...productV2, ...changes }, "--check-only")).toThrow(error);
+});
+
+it("packs a cross-conversation episode in exported order with per-turn roles, purposes and images", () => {
+  const stateFile = path.join(project, "state.json");
+  const state = JSON.parse(readFileSync(stateFile, "utf8"));
+  state.conversations[0].title = "Original design";
+  state.conversations[0].platform = "claude";
+  state.conversations.push({ filename: "follow-up.md" });
+  writeFileSync(stateFile, JSON.stringify(state));
+  const dir = path.join(project, "conversations");
+  mkdirSync(path.join(dir, "images"));
+  writeFileSync(path.join(dir, "images/first.png"), Buffer.from("89504e470d0a1a0a", "hex"));
+  writeFileSync(path.join(dir, "images/second.png"), Buffer.from("89504e470d0a1a0a", "hex"));
+  writeFileSync(path.join(dir, "chat.md"), "### m0004\n\nuser\n\n> Original attempt\n> ![First](images/first.png)\n\n### m0002\n\nassistant\n\n> Feedback");
+  writeFileSync(path.join(dir, "follow-up.md"), "# Revised design\n\nPlatform: Gemini · Updated: 2026-01-03\n\n### m0003\n\nuser\n\n> Revised attempt\n> ![Second](images/second.png)");
+  const sources = { m0002: { label: "How the design evolved", turns: ["m0003", "m0002"], question: "m0004",
+    purposes: { question: "attempt", m0002: "clarification", m0003: "observation" } } };
+  const embedded = payload({ kind: "study", items: [topic], sources });
+  expect(embedded.contexts.m0002).toMatchObject({
+    title: "Claude · Original design", label: "How the design evolved", m0002: "Feedback",
+    turns: [
+      { field: "m0004", alias: "m0004", role: "user", label: "User · Attempt", conversationTitle: "Original design", platform: "Claude" },
+      { field: "m0002", alias: "m0002", role: "assistant", label: "AI · Clarification", conversationTitle: "Original design", platform: "Claude" },
+      { field: "m0003", alias: "m0003", role: "user", label: "User · Observation", conversationTitle: "Revised design", platform: "Gemini" },
+    ],
+  });
+  expect(embedded.sourceImages).toEqual({ m0004: ["images/first.png"], m0003: ["images/second.png"] });
+  expect(Object.keys(embedded.images).sort()).toEqual(["images/first.png", "images/second.png"]);
+});
+
+it.each([
+  [{ turns: [] }, "Invalid list"],
+  [{ turns: ["m0001"] }, "Missing context"],
+  [{ turns: ["m0002", "m9999"] }, "Unknown source turn"],
+  [{ turns: ["m0002"], purposes: { m0001: "attempt" } }, "Invalid citation purpose"],
+  [{ turns: ["m0002"], label: false }, "sources.m0002.label"],
+])("rejects invalid episodes %j", (source, error) => {
+  expect(() => compile({ kind: "study", items: [topic], sources: { m0002: source } }, "--check-only")).toThrow(error);
+});
+
+it("warns about AI-heavy questions and missing learning history without blocking compilation", () => {
+  const questions = Array.from({ length: 6 }, (_, i) => ({ ...studyQuestion, id: "q" + i }));
+  const fields = { kind: "study", studyMode: "concept", items: [topic], questions };
+  const ai = expect.stringContaining("based almost entirely on AI replies");
+  const trajectory = expect.stringContaining("lacks the learner's trajectory");
+  const check = changes => JSON.parse(compile({ ...fields, ...changes }, "--check"));
+  expect(check()).toMatchObject({ ok: true, written: true, warnings: expect.arrayContaining([ai, trajectory]) });
+  expect(check({ questions: questions.slice(0, 5) }).warnings).not.toContainEqual(ai);
+  const userCited = questions.map((question, i) => i < 2 ? { ...question, cite: ["m0001"] } : question);
+  expect(check({ questions: userCited, sources: studyV2.sources }).warnings).not.toContainEqual(ai);
+  expect(check({ questions: [{ ...questions[0], userMistake: "Original error" }, ...questions.slice(1)] }).warnings).not.toContainEqual(ai);
+  expect(check({ misconceptions: studyV2.misconceptions }).warnings).toEqual([]);
+  expect(check({ studyMode: "drill" }).warnings).not.toContainEqual(trajectory);
+});
+
+it("warns about isolated architecture and unmarked deltas only when applicable", () => {
+  const stateFile = path.join(project, "state.json");
+  const state = JSON.parse(readFileSync(stateFile, "utf8"));
+  writeFileSync(stateFile, JSON.stringify({ ...state, editedMessagesCount: 1 }));
+  const isolated = expect.stringContaining("Architecture is isolated");
+  const delta = expect.stringContaining("Incremental product update has no deltaSummary");
+  const check = (fields, mode = "--check") => JSON.parse(compile(fields, mode));
+  const created = check(product);
+  expect(created).toMatchObject({ ok: true, written: true });
+  expect(created.warnings).toContainEqual(isolated);
+  expect(created.warnings).not.toContainEqual(delta);
+  expect(check(product, "--check-only").warnings).toContainEqual(delta);
+  expect(check(productV2).warnings).toEqual([]);
+  expect(check({ ...productV2, deltaSummary: undefined }).warnings).not.toContainEqual(delta);
+  writeFileSync(stateFile, JSON.stringify({ ...state, newMessagesCount: 0, editedMessagesCount: 0, removedMessagesCount: 1 }));
+  expect(check(product).warnings).not.toContainEqual(delta);
+});
+
+it("reports first-draft deltas and summaries without a marked item while preserving old inputs", () => {
+  const summary = { headline: "The import issue is resolved" };
+  const firstDraft = expect.stringContaining("Omit deltaSummary and delta markers on a first draft");
+  const noMarker = expect.stringContaining("deltaSummary has no matching item delta");
+  const check = (fields, mode) => JSON.parse(compile(fields, mode));
+
+  expect(check(product, "--check-only").warnings).not.toContainEqual(firstDraft);
+  const firstDraftWithSummary = check({ ...product, deltaSummary: summary }, "--check-only");
+  expect(firstDraftWithSummary).toMatchObject({ ok: true, written: false, warnings: expect.arrayContaining([firstDraft, noMarker]) });
+  const firstPage = openPage(build(product));
+  expect(firstPage.doc.querySelector("#sec-delta")).toBeNull();
+  expect(firstPage.doc.querySelector(".delta-filter-bar")).toBeNull();
+
+  const checked = check({ ...product, deltaSummary: summary }, "--check");
+  expect(checked).toMatchObject({ ok: true, written: true });
+  expect(checked.warnings).toContainEqual(noMarker);
+  expect(checked.warnings).not.toContainEqual(firstDraft);
+
+  const change = { ...product, deltaSummary: summary, anchors: [{ ...product.anchors[0], delta: "resolved" }] };
+  const report = check(change, "--check");
+  expect(report.warnings).not.toContainEqual(noMarker);
+  expect(report.warnings).not.toContainEqual(firstDraft);
+  const current = openPage(readFileSync(path.join(project, "review.html"), "utf8"));
+  expect(current.doc.querySelector("#sec-delta").textContent).toContain(summary.headline);
+  expect(current.doc.querySelector("#sec-anchors [data-has-delta='1']")).not.toBeNull();
+  current.click("Changed (1)");
+  expect(current.doc.querySelector(".is-delta-only")).not.toBeNull();
+  expect(current.doc.querySelector(".delta-filter-bar [aria-pressed=true]").textContent).toBe("Changed (1)");
+});
+
+it("uses the generic evidence heading for an untitled standalone source with a label", () => {
+  compile({ ...legacyTemplates[0], sources: { m0002: { label: "A focused excerpt", excerpt: "An excerpt." } } }, "--standalone");
+  const { doc } = openPage(readFileSync(path.join(project, "review.html"), "utf8"), true);
+  doc.querySelector("dialog").showModal = vi.fn();
+  doc.querySelector("button[data-alias=m0002]").click();
+  expect(doc.querySelector("#source-title").textContent).toContain("Source");
+  expect(doc.querySelector(".ctx-episode-banner").textContent).toBe("A focused excerpt");
+});
 
 it("preserves a full question bank with optional formulas and hints", () => {
   const additions = [{}, { formula: "a² + b² = c²" }, { hint: "先列条件\n再代入" }, { formula: "a/b", hint: "检查分母" }];
@@ -417,7 +723,7 @@ it("keeps the read-through route clean and opens titled details on request", () 
   expect(route.compareDocumentPosition(architecture) & 4).toBeTruthy();
   expect(architecture.compareDocumentPosition(next) & 4).toBeTruthy();
   expect(next.textContent).toContain("Check the prototype");
-  expect(doc.querySelector(".hero-meta-row")).toBeNull();
+  expect(doc.querySelector(".hero > .hero-meta-row")).toBeNull();
   expect(route.querySelector(".inspector-bar").hidden).toBe(true);
   const stop = route.querySelector("button.evolution-stop");
   stop.click();
@@ -604,17 +910,20 @@ it.each(["product", "study"])("shows offline screenshots and messages in source 
   mkdirSync(path.join(project, "conversations", "images"));
   writeFileSync(path.join(project, "conversations", "images", "attempt.png"), Buffer.from(image, "base64"));
   writeFileSync(path.join(project, "conversations", "chat.md"), [
+    "# Conversation about import", "", "Platform: Claude", "",
     "### m0001", "", "user", "", "> ![Output](<images/attempt.png>)", "",
     "### m0002", "", "assistant", "", "> Earlier observation.", "",
     "### m0003", "", "assistant", "", "> Later conclusion.", "",
   ].join("\n"));
-  const sources = { m0003: { question: "m0001", answer: "m0003", correction: "m0002",
+  const sources = { m0003: { question: "m0001", answer: "m0003", correction: "m0002", label: "Import decision trail",
     purposes: { question: "attempt", correction: "observation" } } };
   const content = kind === "product" ? { evidence: ["m0003"] } : { items: [{ ...topic, cite: ["m0003"] }] };
   const { doc } = openPage(build({ kind, ...content, sources }), true);
   const dialog = doc.querySelector("dialog");
   dialog.showModal = vi.fn();
   doc.querySelector("button[data-alias=m0003]").click();
+  expect(dialog.querySelector("#cite-dialog-title, #source-title").textContent).toContain("Claude · Conversation about import");
+  expect(dialog.querySelector(".ctx-episode-banner").textContent).toBe("Import decision trail");
   expect([...dialog.querySelectorAll(".ctx-turn")].map(turn => turn.firstElementChild.textContent))
     .toEqual(["User · Attempt", "AI · Observation", "AI"]);
   expect(dialog.querySelector("img").src).toBe("data:image/png;base64," + image);
@@ -919,8 +1228,10 @@ it("supports two-column study studio, persistent sidebar matrix, step-by-step re
   expect(doc.querySelector("#search-wrap .search-icon svg")).not.toBeNull();
   expect(doc.querySelector("#search-wrap").textContent).not.toContain("⌕");
 
-  // Large question banks (>= 6) land directly in Practice Quiz with persistent left sidebar.
+  // Study pages with notes land in Study Notes first, then enter Practice Quiz on demand.
   expect(doc.querySelector(".study-sidebar .study-nav")).not.toBeNull();
+  expect(doc.querySelector(".note-card")).not.toBeNull();
+  click("Practice Quiz");
   expect(doc.querySelector(".quiz-filter-strip")).not.toBeNull();
   expect(doc.querySelector("[data-side-stats]").textContent).toContain("0/12");
 
@@ -982,6 +1293,7 @@ it("pairs MathML delimiters symmetrically for brackets/abs with exponents and au
   const { doc, click } = openPage(html);
 
   // 1. Verify MathML delimiter symmetry:
+  click("Start practice (6)");
   const maths = [...doc.querySelectorAll(".quiz-prompt math")];
   expect(maths).toHaveLength(3);
   // First formula: (\limsup \sqrt[n]{|a_n|})^{-1} -> <msup> wraps entire <mrow>( ... )</mrow>, both parens stretchy="true"
@@ -1014,4 +1326,128 @@ it("pairs MathML delimiters symmetrically for brackets/abs with exponents and au
   expect(doc.querySelector(".path-status-select")).toBeNull();
   expect(doc.querySelector(".path-focus-progress").textContent).toContain("1 / 6");
   expect(doc.querySelector(".path-stage-summary").textContent).toContain("1 / 6");
+});
+
+it("compiles standalone study pages without state.json and supports inline standalone citations", () => {
+  const standaloneDir = mkdtempSync(path.join(tmpdir(), "specleaf-standalone-"));
+  try {
+    const input = path.join(standaloneDir, "study.json");
+    writeFileSync(input, JSON.stringify({
+      kind: "study",
+      title: "独立刷题测试",
+      items: [
+        { id: "c1", title: "共轭复数", body: "定义：$\\overline{z_1/z_2}=\\bar z_1/\\bar z_2$。", cite: ["book-p12"] },
+        { id: "c2", title: "无引用知识点", body: "纯本地笔记也可直接编译。" },
+      ],
+      questions: [
+        { id: "q1", topic: "c1", prompt: "求 $\\overline{1+i}$。", explanation: "虚部取反得 $1-i$。" },
+      ],
+      sources: {
+        "book-p12": { title: "复变教材 · 第 1 章 p.12", excerpt: "共轭复数满足四则运算分配律。" },
+      },
+    }));
+    const res = spawnSync(process.execPath, [builder, input, "standalone.html", "--check"], { cwd: standaloneDir, encoding: "utf8" });
+    expect(res.status, res.stderr).toBe(0);
+    const report = JSON.parse(res.stdout);
+    expect(report).toMatchObject({ ok: true, mode: "standalone", written: true, kind: "study", citations: 1 });
+    const html = readFileSync(path.join(standaloneDir, "standalone.html"), "utf8");
+    const { doc, click } = openPage(html, true);
+    const dialog = doc.querySelector("dialog");
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    click(/精讲|知识点/);
+    const citeBtn = doc.querySelector("button[data-alias='book-p12']");
+    expect(citeBtn).not.toBeNull();
+    citeBtn.click();
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    const dialogText = dialog?.textContent ?? "";
+    expect(dialogText).toContain("复变教材 · 第 1 章 p.12");
+    expect(dialogText).toContain("共轭复数满足四则运算分配律");
+  } finally {
+    rmSync(standaloneDir, { recursive: true, force: true });
+  }
+});
+
+it("folds inline slash fractions into stacked MathML while preserving exponents, primes, upright PV, and bidirectional split screen", () => {
+  const html = build({
+    kind: "study",
+    title: "复变",
+    lang: "en",
+    items: [
+      {
+        id: "t1",
+        title: "Fourier & PV",
+        body: "Formula $F(\\omega)=4/(\\omega^2+4)$, principal value $\\operatorname{PV}[F(\\omega)/(i\\omega)]$, exponent $|a_n|^{1/n}$, chained $a/b/c$, and $y''(t)+g(a)/h'(a)$ with $(1-e^{-s})/[s(1-e^{-2s})]$.",
+        cite,
+      },
+      {
+        id: "t2",
+        title: "Residue",
+        body: "Simple pole $1/(2\\pi)$ and $2\\pi i/(m-1)!$.",
+        cite,
+      },
+    ],
+    questions: [
+      { id: "q1", topic: "t1", prompt: "Compute $1/(2\\pi) e^{i\\omega t}$.", explanation: "Use $F(\\omega)=4/(\\omega^2+4)$.", cite },
+      { id: "q2", topic: "t2", prompt: "Find residue at $z=a$.", explanation: "Use $g(a)/h'(a)$.", cite },
+    ],
+  });
+  const { doc, click } = openPage(html);
+
+  // 1. MathML slash-fraction folding in Study Notes
+  const note1 = doc.getElementById("topic-t1");
+  const maths = [...note1.querySelectorAll("math")];
+  expect(maths.length).toBeGreaterThanOrEqual(6);
+  // 4/(\omega^2+4) -> <mfrac> with unwrapped denominator
+  expect(maths[0].querySelector("mfrac")).not.toBeNull();
+  expect(maths[0].querySelector("mfrac").children[0].textContent).toBe("4");
+  expect(maths[0].querySelector("mfrac").children[1].textContent).toBe("ω2+4");
+  // PV[F(\omega)/(i\omega)] -> <mfrac> inside stretchy brackets
+  expect(maths[1].querySelector("mfrac")).not.toBeNull();
+  expect(maths[1].querySelector("mfrac").children[0].textContent).toBe("F(ω)");
+  expect(maths[1].querySelector("mfrac").children[1].textContent).toBe("iω");
+  // |a_n|^{1/n} -> stays slash inside exponent (no cramped stacked mfrac in superscript)
+  expect(maths[2].querySelector("mfrac")).toBeNull();
+  expect(maths[2].textContent).toContain("1/n");
+  // a/b/c -> ambiguous chained slash left literal
+  expect(maths[3].querySelector("mfrac")).toBeNull();
+  // y''(t) + g(a)/h'(a) -> double prime ″ + stacked mfrac
+  expect(maths[4].textContent).toContain("″");
+  expect(maths[4].querySelector("mfrac")).not.toBeNull();
+  // (1-e^{-s})/[s(1-e^{-2s})] -> both outer (...) and [...] unwrapped
+  const m5Frac = maths[5].querySelector("mfrac");
+  expect(m5Frac).not.toBeNull();
+  expect(m5Frac.children[0].textContent).toBe("1−e−s");
+  expect(m5Frac.children[1].textContent).toBe("s(1−e−2s)");
+
+  // 2. Notes -> Split Practice pane (without leaving Notes)
+  click(/^Practice \(1\)/);
+  expect(doc.querySelector(".page-shell").classList.contains("is-split-open")).toBe(true);
+  expect(doc.querySelector(".study-split-grid")).not.toBeNull();
+  expect(doc.querySelector(".split-companion").hidden).toBe(false);
+  expect(doc.getElementById("topic-t1").classList.contains("is-split-active")).toBe(true);
+  // 1/(2\pi) e^{i\omega t} stops denominator after (2\pi)
+  const q1Frac = doc.querySelector(".split-companion .quiz-prompt math mfrac");
+  expect(q1Frac).not.toBeNull();
+  expect(q1Frac.children[0].textContent).toBe("1");
+  expect(q1Frac.children[1].textContent).toBe("2π");
+  // Escape closes split pane cleanly
+  doc.defaultView.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(doc.querySelector(".page-shell").classList.contains("is-split-open")).toBe(false);
+  expect(doc.querySelector(".split-companion").hidden).toBe(true);
+
+  // 3. Quiz -> Split Concept Reference pane + auto-sync on Next question
+  click("Self-Check");
+  click("Reveal answer");
+  expect(doc.querySelector(".quiz-feedback").hidden).toBe(false);
+  click("Review concept");
+  expect(doc.querySelector(".page-shell").classList.contains("is-split-open")).toBe(true);
+  expect(doc.querySelector(".split-companion #topic-t1")).not.toBeNull();
+  // Opening split concept pane preserves the revealed answer on the left quiz card!
+  expect(doc.querySelector(".split-primary .quiz-feedback").hidden).toBe(false);
+  // Advancing to Q2 auto-syncs right split concept pane to t2
+  click("Next →");
+  expect(doc.querySelector(".split-companion #topic-t2")).not.toBeNull();
+  // Closing split concept pane via close button restores single column
+  doc.querySelector(".split-close-btn").click();
+  expect(doc.querySelector(".page-shell").classList.contains("is-split-open")).toBe(false);
 });

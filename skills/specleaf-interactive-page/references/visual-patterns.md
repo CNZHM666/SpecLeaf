@@ -1,6 +1,8 @@
 # 用可探索的图解释真实关系
 
-先查 [离线模板手册](review-templates.md)。现有模板已提供节点联动、演进路线、对比矩阵和专题图表。只有资料里的关系超出这些组件的表达范围时，才需要自定义画布。
+先查[离线模板手册](review-templates.md)，默认用 `build-review.mjs` 编译 `study` 或 `product`。只有用户明确要求内置模板无法表达的交互时，才需要自定义画布。用原对话里的结构、变化和取舍设计图，事实及续聊文字留在 Markdown 底稿。
+
+学习图用 `graph` 串起有依据的概念依赖。用 `walkthroughs` 回放真实卡点、原样尝试与纠偏，并标出 `deferred` 的范围。项目图用 `relatedPivots` 和 `relatedTensions` 关联转向与取舍，修订已有项目页时才用 `deltaSummary` 与 `delta` 呈现实质变化。跨对话转折可用 `sources[alias].turns` 集齐前后证据。
 
 ## 1. 按读者要理解的关系选图
 

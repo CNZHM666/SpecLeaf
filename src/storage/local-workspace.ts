@@ -583,6 +583,31 @@ async function syncDocument(dir: FileSystemDirectoryHandle, project: FocusSessio
     conflict: state.lastProjectDocHash === undefined ? !!current.trim() : currentHash !== state.lastProjectDocHash } };
 }
 
+function readPageMeta(root: DefaultTreeAdapterMap["document"]): ProjectPage["pageMeta"] {
+  const pending: DefaultTreeAdapterMap["node"][] = [root];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if ("tagName" in node && node.tagName === "script" &&
+        node.attrs.some(attr => attr.name === "id" && (attr.value === "review-data" || attr.value === "product-data")) &&
+        !node.attrs.some(attr => attr.name === "src" || (attr.name === "type" && attr.value.toLowerCase().trim() !== "application/json"))) {
+      const raw = node.childNodes.map(child => "value" in child ? child.value : "").join("");
+      try {
+        const { kind, studyMode } = JSON.parse(raw)?.data ?? {};
+        if (kind === "study") {
+          return studyMode === "concept" || studyMode === "drill" || studyMode === "path"
+            ? { template: kind, studyMode }
+            : { template: kind };
+        }
+        if (kind === "product" || kind === "comparison" || kind === "procedure") return { template: kind };
+      } catch { /* Invalid metadata does not prevent the HTML from being imported. */ }
+    }
+    if ("childNodes" in node) {
+      for (let i = node.childNodes.length - 1; i >= 0; i--) pending.push(node.childNodes[i]);
+    }
+  }
+  return undefined;
+}
+
 async function scanPages(dir: FileSystemDirectoryHandle, projectId: string, plan: Sources, now: number) {
   const db = await getDatabase();
   const prior = (await db.getAllFromIndex("projectPages", "by-project", projectId)).filter(page => page.origin === "workspace");
@@ -607,12 +632,17 @@ async function scanPages(dir: FileSystemDirectoryHandle, projectId: string, plan
       const contentHash = await hashContent(bytes);
       const before = byName.get(filename);
       if (before?.contentHash === contentHash) {
-        const page = before.sourceMtime === disk.lastModified ? before : { ...before, sourceMtime: disk.lastModified };
+        const pageMeta = !before.pageMeta && /(?:review|product)-data/iu.test(html) ? readPageMeta(parse(html)) : undefined;
+        const page = before.sourceMtime === disk.lastModified && !pageMeta ? before : {
+          ...before, sourceMtime: disk.lastModified,
+          ...(pageMeta && { pageMeta, kind: pageMeta.template === "study" ? "study" : before.kind }),
+        } satisfies ProjectPage;
         pages.push(page);
         if (page !== before) writes.push(page);
         continue;
       }
       const root = parse(html);
+      const pageMeta = readPageMeta(root);
       const tag = (node: DefaultTreeAdapterMap["parentNode"] | undefined, name: string) =>
         node?.childNodes.find((child): child is DefaultTreeAdapterMap["element"] => "tagName" in child && child.tagName === name);
       const title = tag(tag(tag(root, "html"), "head"), "title")?.childNodes.map(child => "value" in child ? child.value : "").join("").trim();
@@ -626,7 +656,8 @@ async function scanPages(dir: FileSystemDirectoryHandle, projectId: string, plan
         return aliases.has(alias) ? [{ ...ref, id: alias }] : [];
       });
       const page: ProjectPage = { id: before?.id ?? "workspace:" + await hashContent(JSON.stringify([projectId, filename])),
-        projectId, kind: "custom", origin: "workspace", filename, sourceMtime: disk.lastModified, contentHash,
+        projectId, kind: pageMeta?.template === "study" ? "study" : "custom", ...(pageMeta && { pageMeta }),
+        origin: "workspace", filename, sourceMtime: disk.lastModified, contentHash,
         title: title || filename.replace(/\.html$/iu, ""), version: (before?.version ?? 0) + 1, html, sourceMode: "conversations",
         sourceIds, covered: plan.covered, handoffId: handoff?.id, evidence, createdAt: before?.createdAt ?? now, updatedAt: now };
       pages.push(page);
@@ -778,7 +809,7 @@ export function createLocalWorkspace(options: { pickDirectory?: DirectoryPicker;
       await updateGuide(dir, [
         "## " + headingText(project.title),
         zh ? "从 state.json 与 conversations/index.md 确认来源。用 specleaf-summarize 更新 项目进展.md，用 specleaf-interactive-page 在项目目录下创建或修订离线网页 .html（与 项目进展.md 同级）。" :
-          "Read state.json and conversations/index.md to confirm the sources. Use specleaf-summarize to update 项目进展.md and specleaf-interactive-page to create or revise an offline `.html` file in the project directory (alongside 项目进展.md).",
+          "Read state.json and conversations/index.md to confirm sources. Use specleaf-summarize to update 项目进展.md and specleaf-interactive-page to create or revise an offline `.html` file in the project directory (alongside 项目进展.md).",
         ...(project.goal.trim() ? [`${zh ? "项目目标" : "Project goal"} — ${headingText(project.goal)}`] : []),
         ...plan.files.map(file => `- [${headingText(file.conversation.title).replace(/[[\]\\]/gu, "\\$&")}](conversations/${linkName(file.filename)})`),
       ].join("\n\n"));
@@ -799,7 +830,8 @@ export function createLocalWorkspace(options: { pickDirectory?: DirectoryPicker;
       await tx.objectStore("localWorkspaces").put({ ...state, ...consumed, covered: plan.covered, lastSyncedAt: now, lastHandoffId: plan.handoff.id });
       await tx.done;
       notify(id, !!(scanned.writes.length || scanned.deleted.length));
-      return { folderRelativePath: "projects/" + folderName, ...written, ...summary, documentUpdated: !!incomingDocument,
+      return { folderRelativePath: "projects/" + folderName, ...written,
+        ...summary, documentUpdated: !!incomingDocument,
         ...(incomingDocument && { incomingDocument }), pages: scanned.pages, skippedPages: scanned.skipped };
     });
   }

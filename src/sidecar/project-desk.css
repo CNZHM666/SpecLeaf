@@ -2093,6 +2093,53 @@
   font-weight: 700;
   letter-spacing: 0.03em;
 }
+.native-page-file-badge.is-md {
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+.native-page-file-badge.is-study {
+  background: rgba(29, 78, 216, 0.10);
+  color: #1d4ed8;
+}
+.native-page-file-badge.is-product {
+  background: rgba(21, 128, 61, 0.11);
+  color: #15803d;
+}
+:root[data-theme="dark"] .native-page-file-badge.is-study {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+}
+:root[data-theme="dark"] .native-page-file-badge.is-product {
+  background: rgba(74, 222, 128, 0.15);
+  color: #4ade80;
+}
+.native-page-kind-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  background: var(--surface-muted);
+  color: var(--muted);
+}
+.native-page-kind-tag.is-study {
+  background: rgba(29, 78, 216, 0.09);
+  color: #1d4ed8;
+}
+.native-page-kind-tag.is-product {
+  background: rgba(21, 128, 61, 0.10);
+  color: #15803d;
+}
+:root[data-theme="dark"] .native-page-kind-tag.is-study {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+}
+:root[data-theme="dark"] .native-page-kind-tag.is-product {
+  background: rgba(74, 222, 128, 0.15);
+  color: #4ade80;
+}
 .native-page-copy {
   flex: 1;
   min-width: 0;
@@ -3441,31 +3488,49 @@
 }
 
 /* ==========================================================================
-   Sidecar Gallery Minimalist Redesign (Overrides legacy green/capsule styles)
+   Sidecar Gallery Minimalist Redesign (Light, airy, hairline SpecLeaf aesthetic)
    ========================================================================== */
 .sidecar-project.native-projects {
-  --sc-bg: #fafaf9;
+  --sc-bg: #ffffff;
   --sc-card: #ffffff;
-  --sc-subtle: #f4f4f2;
-  --sc-line: #e7e5e4;
-  --sc-line-strong: #d6d3d1;
+  --sc-subtle: #f5f5f4;
+  --sc-line: rgba(24, 24, 27, 0.08);
+  --sc-line-strong: rgba(24, 24, 27, 0.16);
   --sc-ink: #18181b;
+  --sc-ink-hover: #27272a;
   --sc-muted: #71717a;
+  --sc-brand: #15803d;
+  --sc-brand-soft: rgba(21, 128, 61, 0.08);
+  --sc-brand-border: rgba(21, 128, 61, 0.24);
   background: var(--sc-bg);
   color: var(--sc-ink);
 }
 :root[data-theme="dark"] .sidecar-project.native-projects {
-  --sc-bg: #0c0d10;
-  --sc-card: #14161b;
-  --sc-subtle: #1b1e25;
-  --sc-line: #23262f;
-  --sc-line-strong: #323644;
+  --sc-bg: #0e1014;
+  --sc-card: #15181f;
+  --sc-subtle: #1b1f28;
+  --sc-line: rgba(255, 255, 255, 0.08);
+  --sc-line-strong: rgba(255, 255, 255, 0.16);
   --sc-ink: #f4f4f5;
-  --sc-muted: #a1a1aa;
+  --sc-ink-hover: #e4e4e7;
+  --sc-muted: #9ca3af;
+  --sc-brand: #4ade80;
+  --sc-brand-soft: rgba(74, 222, 128, 0.12);
+  --sc-brand-border: rgba(74, 222, 128, 0.30);
 }
 .native-projects .native-project-top {
+  min-height: 42px;
+  height: 42px;
   background: var(--sc-bg);
   border-bottom: 1px solid var(--sc-line);
+}
+.native-projects .native-project-bar-title {
+  gap: 0;
+  font-size: 13.5px;
+}
+.native-projects .native-project-bar-title > strong {
+  font-weight: 640;
+  letter-spacing: -0.01em;
 }
 .native-projects .native-project-top button.native-top-icon {
   border: 1px solid transparent;
@@ -3487,111 +3552,373 @@
 }
 .native-projects .native-project-content {
   background: var(--sc-bg);
-  padding: 6px 12px 16px;
-  gap: 8px;
+  padding: 10px 12px 18px;
+  gap: 10px;
 }
 .native-projects .native-project-directory {
   gap: 10px;
 }
 
-/* Directory view: clean quick-create card & workspace strip */
+/* Directory view: Vercel / Linear minimalist single-row quick-create & frameless project rows */
 .native-projects .native-dir-chat-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
   border: 1px solid var(--sc-line);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--sc-card);
   box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
 }
+.native-projects .native-dir-chat-card > .native-dir-chat-copy {
+  flex: 1;
+  min-width: 0;
+}
+.native-projects .native-dir-chat-card > .native-dir-chat-copy > strong {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--sc-ink);
+  letter-spacing: -0.01em;
+}
+.native-projects .native-dir-chat-card > .native-dir-chat-copy > small {
+  font-size: 11px;
+  color: var(--sc-muted);
+}
 .native-projects button.native-dir-quick-create {
-  border: 1px solid var(--sc-ink);
-  background: var(--sc-ink);
-  color: var(--sc-card);
-  box-shadow: none;
+  flex: none;
+  width: auto;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 11px;
+  gap: 4px;
+  border: 1px solid rgba(24, 24, 27, 0.9);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 110ms ease, box-shadow 130ms ease, background 130ms ease;
 }
 .native-projects button.native-dir-quick-create:hover:not(:disabled) {
-  opacity: 0.9;
-  background: var(--sc-ink);
-  color: var(--sc-card);
+  background: linear-gradient(180deg, #323236 0%, #1f1f23 100%);
+  border-color: #18181b;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
+.native-projects button.native-dir-quick-create:active:not(:disabled) {
+  transform: scale(0.97);
+}
+:root[data-theme="dark"] .native-projects button.native-dir-quick-create {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+  color: #09090b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+:root[data-theme="dark"] .native-projects button.native-dir-quick-create:hover:not(:disabled) {
+  background: #ffffff;
+  color: #09090b;
+}
+
 .native-projects .native-dir-workspace-bar {
-  padding: 7px 10px;
-  border: 1px solid var(--sc-line);
-  border-radius: 10px;
-  background: var(--sc-card);
+  display: flex;
+  align-items: center;
   gap: 10px;
-}
-.native-projects .native-dir-workspace-bar[data-state="unconfigured"] {
-  border-color: var(--sc-line-strong);
+  padding: 10px 11px;
+  border: 1px solid var(--sc-line);
+  border-radius: 12px;
   background: var(--sc-card);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
 }
 .native-projects .native-dir-workspace-bar[data-state="needs_permission"] {
-  border-color: rgba(217, 119, 6, 0.34);
-  background: rgba(254, 243, 199, 0.32);
+  border-color: rgba(217, 119, 6, 0.36);
+  background: rgba(254, 243, 199, 0.24);
 }
 :root[data-theme="dark"] .native-projects .native-dir-workspace-bar[data-state="needs_permission"] {
+  border-color: rgba(245, 158, 11, 0.38);
   background: rgba(180, 83, 9, 0.16);
 }
-.native-projects .native-dir-ws-info > strong {
-  font-size: 12px;
-  font-weight: 580;
+.native-projects .native-dir-ws-badge {
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--sc-line);
+  background: var(--sc-subtle);
   color: var(--sc-ink);
 }
-.native-projects button.native-dir-ws-btn.is-action {
-  border-color: var(--sc-ink);
-  background: var(--sc-ink);
-  color: var(--sc-card);
+.native-projects .native-dir-ws-badge > .native-ws-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--sc-card);
+  box-shadow: none;
+}
+.native-projects .native-dir-ws-badge > .native-ws-dot.is-ready {
+  background: #16a34a;
+}
+.native-projects .native-dir-ws-badge > .native-ws-dot.is-warn {
+  background: #d97706;
+}
+.native-projects .native-dir-ws-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.native-projects .native-dir-ws-copy > strong {
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--sc-ink);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.native-projects .native-dir-ws-copy > small {
+  font-size: 11px;
+  color: var(--sc-muted);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.native-projects .native-dir-workspace-bar[data-state="needs_permission"] .native-dir-ws-copy > small {
+  color: #b45309;
+}
+:root[data-theme="dark"] .native-projects .native-dir-workspace-bar[data-state="needs_permission"] .native-dir-ws-copy > small {
+  color: #fbbf24;
+}
+.native-projects .native-dir-ws-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.native-projects button.native-dir-ws-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
   font-weight: 600;
+  letter-spacing: -0.005em;
+  transition: transform 110ms ease, box-shadow 130ms ease, background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+.native-projects button.native-dir-ws-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.native-projects button.native-dir-ws-btn.is-action {
+  border: 1px solid rgba(24, 24, 27, 0.9);
+  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 .native-projects button.native-dir-ws-btn.is-action:hover:not(:disabled) {
-  opacity: 0.9;
-  background: var(--sc-ink);
-  color: var(--sc-card);
+  background: linear-gradient(180deg, #323236 0%, #1f1f23 100%);
+  border-color: #18181b;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
-.native-projects button.native-dir-ws-btn.is-ghost {
-  border-color: transparent;
+:root[data-theme="dark"] .native-projects button.native-dir-ws-btn.is-action {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+  color: #09090b;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+:root[data-theme="dark"] .native-projects button.native-dir-ws-btn.is-action:hover:not(:disabled) {
+  background: #ffffff;
+  color: #09090b;
+}
+.native-projects button.native-dir-ws-btn.is-outline {
+  border: 1px solid var(--sc-line);
+  background: var(--sc-card);
+  color: var(--sc-ink);
+  font-weight: 560;
+}
+.native-projects button.native-dir-ws-btn.is-outline:hover:not(:disabled) {
+  border-color: var(--sc-line-strong);
+  background: var(--sc-subtle);
+  color: var(--sc-ink);
+}
+.native-projects .native-project-directory .native-dir-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 2px 2px;
+  margin: 0;
+}
+.native-projects .native-project-directory .native-dir-section-head > h2 {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sc-muted);
+  letter-spacing: 0.01em;
+}
+.native-projects .native-project-directory .native-dir-section-head > button.native-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: var(--sc-muted);
+  font-size: 11.5px;
   font-weight: 560;
-  padding: 0 6px;
+  box-shadow: none;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.native-projects button.native-dir-ws-btn.is-ghost:hover:not(:disabled) {
+.native-projects .native-project-directory .native-dir-section-head > button.native-new:hover:not(:disabled) {
   border-color: var(--sc-line);
   background: var(--sc-subtle);
   color: var(--sc-ink);
 }
-.native-projects .native-project-list {
-  border: 1px solid var(--sc-line);
-  border-radius: 11px;
-  background: var(--sc-card);
+.native-projects .native-project-directory .native-project-list {
+  display: grid;
+  gap: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
 }
-.native-projects .native-project-list-icon,
-.native-projects .native-project-switcher-badge {
+.native-projects .native-project-directory .native-project-list > li {
+  border: 0;
+}
+.native-projects .native-project-directory .native-project-list > li + li {
+  border-top: 0;
+}
+.native-projects .native-project-directory .native-project-list > li > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  gap: 10px;
+  text-align: left;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.native-projects .native-project-directory .native-project-list > li > button:hover {
   background: var(--sc-subtle);
+}
+.native-projects .native-project-directory .native-project-list > li[data-current] > button {
+  background: color-mix(in srgb, var(--sc-subtle) 78%, var(--sc-card));
+  border-color: var(--sc-line);
+}
+.native-projects .native-project-directory .native-project-list > li[data-current] > button:hover {
+  background: var(--sc-subtle);
+  border-color: var(--sc-line-strong);
+}
+.native-projects .native-project-directory .native-project-list > li > button > svg:last-child {
+  color: var(--sc-muted);
+  opacity: 0.36;
+  transition: transform 130ms ease, opacity 130ms ease, color 130ms ease;
+}
+.native-projects .native-project-directory .native-project-list > li > button:hover > svg:last-child {
+  opacity: 0.85;
   color: var(--sc-ink);
-  border: 1px solid var(--sc-line);
+  transform: translateX(2px);
+}
+.native-projects .native-project-directory .native-project-list .native-project-list-icon,
+.native-projects .native-project-switcher-badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--sc-subtle);
+  color: var(--sc-muted);
+  border: 1px solid transparent;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.native-projects .native-project-directory .native-project-list .native-project-list-icon > svg {
+  color: currentColor;
+}
+.native-projects .native-project-directory .native-project-list > li[data-current] .native-project-list-icon {
+  background: var(--sc-card);
+  color: var(--sc-ink);
+  border-color: var(--sc-line);
+}
+.native-projects .native-project-directory .native-project-list > li > button:hover .native-project-list-icon {
+  background: var(--sc-card);
+  color: var(--sc-ink);
+  border-color: var(--sc-line);
+}
+.native-projects .native-project-directory .native-project-list .native-project-list-text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  line-height: 1.3;
+}
+.native-projects .native-project-list-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.native-projects .native-project-list-title-row > strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--sc-ink);
+  letter-spacing: -0.01em;
+}
+.native-projects .native-project-directory .native-project-list .native-project-list-text > small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--sc-muted);
+  font-variant-numeric: tabular-nums;
+}
+.native-projects .native-list-sep {
+  font-style: normal;
+  opacity: 0.6;
 }
 .native-projects .native-list-linked-tag {
+  flex: none;
   padding: 1px 6px;
   border-radius: 999px;
-  background: #ecfdf5;
-  color: #047857;
-  border: 1px solid rgba(4, 120, 87, 0.24);
-  font-size: 10.5px;
+  background: var(--sc-card);
+  color: var(--sc-ink);
+  border: 1px solid var(--sc-line-strong);
+  font-style: normal;
+  font-size: 10px;
   font-weight: 600;
   line-height: 1.35;
 }
-:root[data-theme="dark"] .native-projects .native-list-linked-tag {
-  background: rgba(52, 211, 153, 0.14);
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.3);
-}
 
-/* Project detail: clean white chat card (zero extra top margin, clean rounded corners) */
+/* Project detail: elevated hairline chat card with subtle tinted linked footer */
 .native-projects .native-workspace-sources-card.native-chats-only-card {
   margin-top: 0;
   border: 1px solid var(--sc-line);
-  border-radius: 11px;
+  border-radius: 12px;
   background: var(--sc-card);
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.025);
   overflow: hidden;
 }
 .native-projects .native-workspace-sources-card.native-chats-only-card .native-chat-strip.is-embedded,
@@ -3601,29 +3928,45 @@
   border-radius: 0;
   background: var(--sc-card);
   border-bottom: 1px solid var(--sc-line);
-  padding: 9px 12px;
+  padding: 9px 11px;
+  gap: 9px;
+}
+.native-projects .native-workspace-sources-card.native-chats-only-card .native-chat-strip-copy > h1 {
+  font-size: 12.5px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+}
+.native-projects .native-workspace-sources-card.native-chats-only-card .native-chat-strip-meta {
+  font-size: 11px;
 }
 .native-projects .native-workspace-sources-card.native-chats-only-card > .native-project-sources {
   border-top: 0;
+  background: var(--sc-subtle);
 }
 .native-projects .native-workspace-sources-card.native-chats-only-card > .native-project-sources > summary {
-  padding: 6px 12px;
+  padding: 6px 11px;
+  font-size: 11.5px;
+  font-weight: 540;
+  color: var(--sc-muted);
+}
+.native-projects .native-workspace-sources-card.native-chats-only-card > .native-project-sources > summary:hover {
+  color: var(--sc-ink);
 }
 .native-projects button.native-chat-link-btn {
-  height: 26px;
-  min-height: 26px;
+  height: 25px;
+  min-height: 25px;
   padding: 0 9px;
   border: 1px solid var(--sc-line-strong);
-  border-radius: 7px;
+  border-radius: 999px;
   background: var(--sc-card);
   color: var(--sc-ink);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 560;
 }
 .native-projects button.native-chat-link-btn:hover:not(:disabled) {
   border-color: var(--sc-ink);
-  background: var(--sc-subtle);
-  color: var(--sc-ink);
+  background: var(--sc-ink);
+  color: var(--sc-card);
 }
 .native-projects .native-chat-sync-btn {
   width: 26px;
@@ -3638,7 +3981,7 @@
 }
 .native-projects .native-chat-sync-btn:hover:not(:disabled) {
   border-color: var(--sc-line);
-  background: var(--sc-subtle);
+  background: var(--sc-card);
   color: var(--sc-ink);
 }
 .native-source-count {
@@ -3648,7 +3991,7 @@
   padding-right: 4px;
 }
 
-/* Minimalist underline Tabs (replacing bulky capsule boxes) */
+/* Minimalist underline Tabs (light hairline + SpecLeaf emerald indicator) */
 .native-projects .project-desk-tabs {
   display: flex;
   align-items: center;
@@ -3665,20 +4008,23 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 31px;
-  min-height: 31px;
+  gap: 5px;
+  height: 29px;
+  min-height: 29px;
   padding: 0 2px;
   margin-bottom: -1px;
   border: 0;
-  border-bottom: 2px solid transparent;
+  border-bottom: 1.5px solid transparent;
   border-radius: 0;
   background: transparent;
   color: var(--sc-muted);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 560;
   box-shadow: none;
   transition: color 120ms ease, border-color 120ms ease;
+}
+.native-projects .project-desk-tabs > [role="tab"] > svg {
+  opacity: 0.72;
 }
 .native-projects .project-desk-tabs > [role="tab"]:hover {
   color: var(--sc-ink);
@@ -3689,13 +4035,14 @@
   border-bottom-color: var(--sc-ink);
   background: transparent;
   box-shadow: none;
-  font-weight: 700;
+  font-weight: 650;
 }
 .native-projects .project-desk-tabs > [role="tab"][aria-selected="true"] svg {
   color: var(--sc-ink);
+  opacity: 1;
 }
 .native-projects [role="tabpanel"] > .native-context {
-  gap: 10px;
+  gap: 14px;
 }
 
 /* Assets tab spacing polish (balanced below underline tabs & above 项目资料) */
@@ -3734,66 +4081,62 @@
   color: var(--sc-ink);
 }
 
-/* Clean White Agent Generator Card (zero green gradient border) */
-.native-projects .native-agent-launcher {
-  border: 1px solid var(--sc-line);
-  border-radius: 11px;
-  background: var(--sc-card);
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
-  overflow: hidden;
-}
-.native-projects button.native-agent-launcher-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--sc-ink);
-  font-size: 12.5px;
-  font-weight: 700;
-  box-shadow: none;
-}
-.native-projects button.native-agent-launcher-trigger:hover:not(:disabled) {
-  background: var(--sc-subtle);
-}
-.native-projects .native-agent-launcher.is-open > button.native-agent-launcher-trigger {
-  border-bottom: 1px solid var(--sc-line);
-}
-.native-projects .native-agent-launcher-chevron {
-  color: var(--sc-muted);
-  transition: transform 140ms ease;
-}
-.native-projects .native-agent-launcher.is-open .native-agent-launcher-chevron {
-  transform: rotate(180deg);
-}
-.native-projects .native-agent-chooser.native-agent-compact-form {
+.native-projects .native-project-flow {
   display: grid;
-  gap: 11px;
-  padding: 12px;
-  border: 0;
-  border-radius: 0;
-  background: var(--sc-card);
-  box-shadow: none;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.native-projects .native-project-flow > .native-context {
+  gap: 16px;
+}
+.native-projects .native-context[data-dragging] {
+  outline: 1.5px dashed var(--sc-ink);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+/* Frameless Monochrome Single-Page Generator Flow */
+.native-projects .native-agent-flow {
+  display: grid;
+  gap: 12px;
+  padding: 2px 0 0;
+}
+.native-projects .native-agent-field {
+  display: grid;
+  gap: 6px;
+}
+.native-projects .native-agent-field-label {
+  padding-inline-start: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sc-muted);
+  line-height: 1.2;
 }
 .native-projects .native-agent-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: var(--sc-subtle);
-  border: 1px solid var(--sc-line);
-  border-radius: 8px;
-  padding: 2px;
-  gap: 2px;
+  border: 0;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 3px;
 }
 .native-projects button.native-agent-seg-btn {
-  height: 26px;
-  min-height: 26px;
-  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
   color: var(--sc-muted);
   font-size: 12px;
   font-weight: 500;
+  line-height: 1;
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 .native-projects button.native-agent-seg-btn:hover:not(:disabled) {
   color: var(--sc-ink);
@@ -3801,55 +4144,11 @@
 .native-projects button.native-agent-seg-btn.is-active {
   background: var(--sc-card);
   color: var(--sc-ink);
-  font-weight: 650;
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+  font-weight: 630;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08), inset 0 0 0 1px var(--sc-line);
 }
-.native-agent-template-group {
-  display: grid;
-  gap: 6px;
-}
-.native-projects .native-agent-compact-form .native-agent-focus-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.native-projects .native-agent-compact-form button.native-agent-focus-chip {
-  width: auto;
-  height: 25px;
-  min-height: 25px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--sc-subtle);
-  color: var(--sc-muted);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1;
-}
-.native-projects .native-agent-compact-form button.native-agent-focus-chip:hover:not(:disabled) {
-  border-color: var(--sc-line);
-  color: var(--sc-ink);
-  background: var(--sc-subtle);
-}
-.native-projects .native-agent-compact-form button.native-agent-focus-chip[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--accent, #15803d) 30%, var(--sc-line));
-  background: color-mix(in srgb, var(--accent, #15803d) 9%, var(--sc-card));
-  color: var(--accent, #15803d);
-  font-weight: 620;
-}
-:root[data-theme="dark"] .native-projects .native-agent-compact-form button.native-agent-focus-chip[aria-pressed="true"] {
-  border-color: rgba(74, 222, 128, 0.34);
-  background: rgba(74, 222, 128, 0.12);
-  color: #86efac;
-}
-.native-agent-template-desc {
-  margin: 0;
-  padding: 0 2px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--sc-muted);
-  opacity: 0.9;
+:root[data-theme="dark"] .native-projects button.native-agent-seg-btn.is-active {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32), inset 0 0 0 1px var(--sc-line-strong);
 }
 .native-projects .native-agent-target-row {
   display: flex;
@@ -3860,72 +4159,159 @@
 }
 .native-projects .native-agent-target-row > span {
   flex: none;
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 11px;
 }
 .native-projects .native-agent-target-row > select {
   flex: 1;
   min-width: 0;
-  height: 28px;
+  height: 30px;
   padding: 0 8px;
   border: 1px solid var(--sc-line);
   border-radius: 8px;
-  background: var(--sc-bg);
+  background: var(--sc-subtle);
   color: var(--sc-ink);
   font-size: 11.5px;
   text-overflow: ellipsis;
 }
 .native-projects .native-agent-target-row > select:focus-visible {
   outline: none;
-  border-color: var(--sc-accent, var(--accent));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc-accent, var(--accent)) 18%, transparent);
-}
-.native-projects .native-agent-hint-input {
-  width: 100%;
-  box-sizing: border-box;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--sc-line);
-  border-radius: 8px;
-  background: var(--sc-bg);
-  color: var(--sc-ink);
-  font: inherit;
-  font-size: 12px;
-  transition: border-color 120ms ease, background-color 120ms ease, box-shadow 120ms ease;
-}
-.native-projects textarea.native-agent-hint-textarea {
-  height: auto;
-  min-height: 48px;
-  max-height: 112px;
-  padding: 8px 10px;
-  line-height: 1.45;
-  resize: none;
-}
-.native-projects .native-agent-hint-input:focus {
-  outline: none;
   border-color: var(--sc-ink);
-  background: var(--sc-card);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--sc-ink) 8%, transparent);
 }
-.native-projects button.native-agent-run-btn {
-  height: 34px;
-  min-height: 34px;
-  border: 1px solid var(--sc-ink);
-  border-radius: 8px;
-  background: var(--sc-ink);
-  color: var(--sc-card);
+/* Unified Monochrome AI Composer Box (Cursor / ChatGPT / Linear style — zero giant black brick) */
+.native-projects .native-agent-composer {
+  display: grid;
+  border: 1px solid var(--sc-line-strong);
+  border-radius: 12px;
+  background: var(--sc-card);
+  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.04);
+  overflow: hidden;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.native-projects .native-agent-composer:focus-within {
+  border-color: var(--sc-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc-ink) 7%, transparent), 0 2px 6px rgba(24, 24, 27, 0.05);
+}
+.native-projects textarea.native-agent-composer-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 52px;
+  max-height: 120px;
+  margin: 0;
+  padding: 10px 12px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--sc-ink);
+  font: inherit;
   font-size: 12.5px;
-  font-weight: 660;
+  line-height: 1.5;
+  resize: none;
+}
+.native-projects textarea.native-agent-composer-input::placeholder {
+  color: var(--sc-muted);
+  opacity: 0.78;
+}
+.native-projects textarea.native-agent-composer-input:focus {
+  outline: none;
+}
+.native-projects .native-agent-composer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px 7px 8px;
+  border-top: 1px solid var(--sc-line);
+  background: color-mix(in srgb, var(--sc-subtle) 42%, var(--sc-card));
+}
+.native-projects .native-agent-template-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.native-projects button.native-agent-template-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sc-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.native-projects button.native-agent-template-pill:hover:not(:disabled) {
+  color: var(--sc-ink);
+  background: var(--sc-subtle);
+}
+.native-projects button.native-agent-template-pill.is-active {
+  background: var(--sc-card);
+  border-color: var(--sc-line-strong);
+  color: var(--sc-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.05);
+}
+:root[data-theme="dark"] .native-projects button.native-agent-template-pill.is-active {
+  background: var(--sc-subtle);
+  border-color: var(--sc-line-strong);
+  color: var(--sc-ink);
+}
+.native-projects button.native-agent-run-btn {
+  flex: none;
+  margin-left: auto;
+  width: auto;
+  height: 27px;
+  min-height: 27px;
+  padding: 0 11px;
+  gap: 4px;
+  border: 1px solid rgba(24, 24, 27, 0.9);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transition: transform 110ms ease, box-shadow 130ms ease, background 130ms ease, opacity 120ms ease;
+}
+.native-projects button.native-agent-run-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #323236 0%, #1f1f23 100%);
+  border-color: #18181b;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(24, 24, 27, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  opacity: 1;
+}
+.native-projects button.native-agent-run-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+:root[data-theme="dark"] .native-projects button.native-agent-run-btn {
+  border-color: rgba(255, 255, 255, 0.88);
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+  color: #09090b;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+:root[data-theme="dark"] .native-projects button.native-agent-run-btn:hover:not(:disabled) {
+  background: #ffffff;
+  color: #09090b;
 }
 
-/* Compact 2-row Handoff Strip (replaces half-screen green instruction card) */
+/* Compact 2-row Handoff Strip */
 .native-agent-handoff-strip {
   display: grid;
   gap: 8px;
-  padding: 10px 11px;
+  padding: 10px 12px;
   border: 1px solid var(--sc-line);
-  border-radius: 10px;
-  background: var(--sc-card);
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
+  border-radius: 12px;
+  background: var(--sc-subtle);
+  box-shadow: none;
 }
 .native-handoff-top {
   display: flex;
@@ -3939,89 +4325,97 @@
   gap: 6px;
   min-width: 0;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 580;
   color: var(--sc-ink);
 }
 .native-handoff-status > svg {
   flex: none;
-  color: #16a34a;
+  color: var(--sc-brand);
 }
 .native-handoff-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
 }
 .native-projects button.native-handoff-read-btn {
-  flex: 1 1 auto;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 30px;
-  min-height: 30px;
-  padding: 0 10px;
-  border: 1px solid var(--sc-ink);
-  border-radius: 7px;
-  background: var(--sc-ink);
-  color: var(--sc-card);
-  font-size: 12px;
-  font-weight: 640;
+  gap: 5px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(24, 24, 27, 0.9);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
   cursor: pointer;
 }
 .native-projects button.native-handoff-read-btn:hover:not(:disabled) {
-  opacity: 0.9;
+  background: linear-gradient(180deg, #323236 0%, #1f1f23 100%);
+}
+:root[data-theme="dark"] .native-projects button.native-handoff-read-btn {
+  border-color: rgba(255, 255, 255, 0.88);
+  background: linear-gradient(180deg, #ffffff 0%, #e4e4e7 100%);
+  color: #09090b;
 }
 .native-projects button.native-handoff-copy-btn {
   flex: none;
-  height: 30px;
-  min-height: 30px;
+  height: 28px;
+  min-height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--sc-line);
-  border-radius: 7px;
+  border: 1px solid var(--sc-line-strong);
+  border-radius: 999px;
   background: var(--sc-card);
   color: var(--sc-ink);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 560;
 }
 
-/* Project Outputs Card: pixel-exact twin of Agent Generator (overrides 4-class sibling rule) */
+/* Frameless Project Outputs Section (only rendered when outputs exist) */
 .native-projects .native-context-card.native-progress-card.native-hero-card.native-sibling-card.native-outputs-card {
-  border: 1px solid var(--sc-line);
-  border-radius: 11px;
-  background: var(--sc-card);
-  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
-  padding: 0;
-  gap: 0;
-  overflow: hidden;
+  border: 0;
+  border-top: 1px solid var(--sc-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 12px 0 0;
+  gap: 8px;
+  overflow: visible;
 }
 .native-projects .native-outputs-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  height: 36px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--sc-line);
+  height: 24px;
+  min-height: 24px;
+  padding: 0 2px;
+  border-bottom: 0;
 }
 .native-projects .native-outputs-head > h2.native-sibling-title-with-count {
   margin: 0;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--sc-ink);
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 620;
+  color: var(--sc-muted);
   line-height: 1;
 }
 .native-projects .native-outputs-icon {
-  color: var(--sc-ink);
+  color: var(--sc-muted);
   flex: none;
 }
 .native-projects .native-outputs-body {
   display: grid;
-  gap: 8px;
-  padding: 11px 12px;
+  gap: 6px;
+  padding: 0;
 }
 .native-projects button.native-outputs-refresh-btn {
   display: inline-grid;
@@ -4030,7 +4424,7 @@
   height: 24px;
   min-width: 24px;
   min-height: 24px;
-  margin-right: -5px;
+  margin-right: -3px;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -4044,14 +4438,29 @@
 }
 .native-projects .native-outputs-empty {
   margin: 0;
-  padding: 10px 8px;
-  border: 1px dashed var(--sc-line);
-  border-radius: 8px;
-  background: var(--sc-bg);
+  padding: 11px 10px;
+  border: 1px dashed var(--sc-line-strong);
+  border-radius: 9px;
+  background: transparent;
   color: var(--sc-muted);
   font-size: 11.5px;
   line-height: 1.45;
   text-align: center;
+}
+.native-projects .native-outputs-card[data-dragging] .native-outputs-empty {
+  border-color: var(--sc-ink);
+  background: var(--sc-subtle);
+  color: var(--sc-ink);
+}
+.native-projects .native-outputs-card .native-page-card {
+  border: 1px solid var(--sc-line);
+  border-radius: 9px;
+  background: var(--sc-card);
+  box-shadow: none;
+}
+.native-projects .native-outputs-card .native-page-card:hover {
+  border-color: var(--sc-line-strong);
+  background: var(--sc-subtle);
 }
 .native-projects .native-notice-bar {
   border: 1px solid var(--sc-line);
@@ -4168,11 +4577,11 @@
   border-color: var(--sc-ink);
   background: var(--sc-ink);
   color: var(--sc-card);
-  font-weight: 640;
+  font-weight: 620;
 }
 .native-projects .native-progress-preview .native-task-actions > button.native-tool.native-primary:hover:not(:disabled) {
-  opacity: 0.9;
-  background: var(--sc-ink);
+  background: var(--sc-ink-hover);
+  border-color: var(--sc-ink-hover);
   color: var(--sc-card);
 }
 

@@ -104,6 +104,10 @@ html { scrollbar-gutter: stable; }
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px clamp(16px, 3vw, 28px) 64px;
+  transition: max-width 180ms ease;
+}
+.page-shell.is-split-open {
+  max-width: 1440px;
 }
 .storage-banner {
   margin: 0 0 14px;
@@ -130,7 +134,144 @@ html { scrollbar-gutter: stable; }
   margin-inline: auto;
 }
 .layout-grid.has-toc .main-col {
-  width: min(780px, 100%);
+  width: min(860px, 100%);
+}
+.layout-grid.has-split .main-col {
+  width: 100%;
+  max-width: none;
+}
+.study-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  gap: 18px;
+  align-items: start;
+}
+.split-primary {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+.split-companion {
+  position: sticky;
+  top: 64px;
+  min-width: 0;
+  max-height: calc(100dvh - 84px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 78%, var(--surface));
+  flex: none;
+}
+.split-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.split-kicker {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.split-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.split-topic-select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  height: 27px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+}
+.split-topic-select:focus-visible {
+  outline: 2px solid var(--accent-ring);
+  outline-offset: 1px;
+}
+.split-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.split-close-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+.split-close-btn:hover {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.split-body {
+  padding: 16px 18px 20px;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  scrollbar-width: thin;
+}
+.split-body .quiz-card {
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.split-body .note-card {
+  padding: 0;
+  border: 0;
+}
+.note-card.is-split-active {
+  background: color-mix(in srgb, var(--brand-soft) 24%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+.btn.is-split-on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 620;
 }
 .toc-aside {
   position: sticky;
@@ -1125,6 +1266,16 @@ math[display="block"] {
 math mfrac {
   padding-inline: 2px;
 }
+.ui-prose math mfrac,
+.reading-prose math mfrac {
+  font-size: 0.94em;
+}
+.ui-prose p,
+.ui-prose li,
+.reading-prose p,
+.reading-prose li {
+  line-height: 1.78;
+}
 math .math-fence {
   padding-inline: 0.05em;
 }
@@ -1378,36 +1529,58 @@ math mtext {
 .graph-toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
 .graph-viewport {
   position: relative;
-  height: clamp(260px, 38vh, 380px);
+  height: clamp(290px, 42vh, 420px);
   background: var(--bg);
-  background-image: radial-gradient(circle, var(--line-strong) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--line-strong) 42%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
   overflow: hidden;
   touch-action: none;
   cursor: grab;
 }
 .graph-viewport.is-panning { cursor: grabbing; }
 .graph-viewport svg { width: 100%; height: 100%; display: block; user-select: none; }
-.g-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.8; transition: opacity 150ms ease, stroke 150ms ease; }
-.g-edge.is-hi { stroke: var(--accent); stroke-width: 2.4; }
-.g-edge.is-dim { opacity: 0.22; }
-.g-edge-label { fill: var(--muted); font-size: 10.5px; font-weight: 600; }
-.g-edge-label.is-dim { opacity: 0.22; }
+.g-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.7; transition: opacity 150ms ease, stroke 150ms ease; }
+.g-edge.is-hi { stroke: var(--brand); stroke-width: 2.2; }
+.g-edge.is-dim { opacity: 0.2; }
+.g-edge-pill { transition: opacity 150ms ease; pointer-events: none; }
+.g-edge-pill rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1;
+  rx: 9;
+  ry: 9;
+}
+.g-edge-pill text {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-weight: 580;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.g-edge-pill.is-hi rect {
+  fill: var(--surface);
+  stroke: var(--brand-border);
+}
+.g-edge-pill.is-hi text {
+  fill: var(--brand);
+  font-weight: 650;
+}
+.g-edge-pill.is-dim { opacity: 0.18; }
 .g-node { cursor: pointer; outline: none; transition: opacity 150ms ease; }
 .g-node:focus, .g-node:focus-visible { outline: none; }
-.g-node.is-dim { opacity: 0.3; }
-.g-node rect {
+.g-node.is-dim { opacity: 0.28; }
+.g-node rect.g-node-box {
   fill: var(--surface);
   stroke: var(--line-strong);
-  stroke-width: 1.5;
+  stroke-width: 1.4;
   rx: 10;
   transition: stroke 140ms ease, fill 140ms ease;
 }
-.g-node:hover rect { stroke: var(--brand); }
-.g-node:focus-visible rect { stroke: var(--brand); stroke-width: 2.4; }
-.g-node.is-hi rect { stroke: var(--brand); fill: var(--brand-soft); stroke-width: 1.8; }
-.g-node.is-selected rect { stroke: var(--brand); fill: color-mix(in srgb, var(--brand-soft) 72%, var(--surface)); stroke-width: 2; }
-.g-node text { fill: var(--ink); font-size: 12px; font-weight: 600; pointer-events: none; }
+.g-node:hover rect.g-node-box { stroke: var(--brand); }
+.g-node:focus-visible rect.g-node-box { stroke: var(--brand); stroke-width: 2.2; }
+.g-node.is-hi rect.g-node-box { stroke: var(--brand); fill: color-mix(in srgb, var(--brand-soft) 58%, var(--surface)); stroke-width: 1.7; }
+.g-node.is-selected rect.g-node-box { stroke: var(--brand); fill: color-mix(in srgb, var(--brand-soft) 78%, var(--surface)); stroke-width: 2; }
+.g-node text { fill: var(--ink); font-size: 12.5px; font-weight: 600; pointer-events: none; }
 .g-node.is-selected text { fill: var(--ink); }
 .graph-detail {
   padding: 13px 16px;
@@ -1996,6 +2169,512 @@ math .math-underline {
   color: var(--ink);
 }
 
+/* Learning Status Extensions & V2 Conversation-Driven Study Components */
+.learn-status[data-status="skipped"] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+.learn-status[data-status="taught"] {
+  border-color: var(--info-border);
+  background: var(--info-soft);
+  color: var(--info);
+}
+
+/* 1. Cognitive Recovery Card (Where I Left Off) */
+.resume-card {
+  padding: clamp(18px, 2.6vw, 24px);
+  display: grid;
+  gap: 14px;
+  border-inline-start: 3px solid var(--brand);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--brand-soft) 28%, var(--surface)) 0%, var(--surface) 64%);
+}
+.resume-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+.resume-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+.resume-lead {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 560;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.resume-meter-wrap {
+  display: grid;
+  gap: 6px;
+}
+.resume-meter {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-3);
+  gap: 2px;
+}
+.resume-meter-seg { height: 100%; transition: width 220ms ease; }
+.resume-meter-seg.is-ok { background: var(--ok); }
+.resume-meter-seg.is-warn { background: var(--warn); }
+.resume-meter-seg.is-info { background: var(--info); }
+.resume-meter-seg.is-muted { background: var(--line-strong); opacity: 0.55; }
+.resume-meter-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.resume-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.resume-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.resume-legend-dot.is-ok { background: var(--ok); }
+.resume-legend-dot.is-warn { background: var(--warn); }
+.resume-legend-dot.is-info { background: var(--info); }
+.resume-legend-dot.is-muted { background: var(--line-strong); }
+.resume-open-block {
+  display: grid;
+  gap: 6px;
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.resume-open-title {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--muted);
+}
+.resume-open-list {
+  margin: 0;
+  padding-left: 17px;
+  display: grid;
+  gap: 4px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.resume-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.resume-next-copy {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  flex: 1 1 220px;
+}
+.resume-next-copy strong { color: var(--ink); font-weight: 650; }
+
+/* 2. Upgraded Learning Footprint Graph */
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.g-node-bar { rx: 2; ry: 2; stroke: none; pointer-events: none; }
+.g-node[data-status="verified"] .g-node-bar,
+.g-node[data-status="retained"] .g-node-bar { fill: var(--ok); }
+.g-node[data-status="practiced"] .g-node-bar,
+.g-node[data-status="next"] .g-node-bar { fill: var(--warn); }
+.g-node[data-status="taught"] .g-node-bar { fill: var(--info); }
+.g-node[data-status="planned"] .g-node-bar { fill: var(--line-strong); }
+.g-node[data-status="skipped"] rect.g-node-box { stroke-dasharray: 4 3; opacity: 0.78; }
+.g-node[data-status="skipped"] .g-node-bar { fill: var(--muted); opacity: 0.45; }
+.graph-detail-aha {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--brand);
+  background: color-mix(in srgb, var(--brand-soft) 36%, var(--surface));
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.graph-detail-aha strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  color: var(--brand);
+}
+.graph-narrow-list {
+  display: none;
+  padding: 12px;
+  gap: 8px;
+}
+.graph-narrow-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.graph-narrow-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 620;
+  text-align: start;
+}
+.graph-narrow-row.is-selected {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand-soft) 28%, var(--surface));
+}
+.graph-narrow-edges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.graph-edge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 11.5px;
+}
+.graph-edge-chip:hover { border-color: var(--brand); color: var(--brand); }
+
+/* 3. Misconception -> Aha! & Attempt Diff Cards */
+.study-section-block {
+  display: grid;
+  gap: 12px;
+}
+.study-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 2px 2px 0;
+}
+.study-section-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.study-section-sub {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.misconception-grid {
+  display: grid;
+  gap: 12px;
+}
+.misconception-card {
+  padding: var(--reading-pad);
+  display: grid;
+  gap: 12px;
+}
+.misconception-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.misconception-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 660;
+  color: var(--ink);
+}
+.misconception-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.mc-pane {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.mc-pane.is-before {
+  border-color: var(--err-border);
+  background: color-mix(in srgb, var(--err-soft) 52%, var(--surface));
+}
+.mc-pane.is-after {
+  border-color: var(--ok-border);
+  background: color-mix(in srgb, var(--ok-soft) 52%, var(--surface));
+}
+.mc-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.mc-pane.is-before .mc-label { color: var(--err); }
+.mc-pane.is-after .mc-label { color: var(--ok); }
+.mc-trigger {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.mc-trigger strong { color: var(--ink); font-weight: 650; }
+
+/* Inline Aha & Attempt Diff inside Note Cards */
+.note-aha-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--brand-border);
+  background: color-mix(in srgb, var(--brand-soft) 32%, var(--surface));
+  display: grid;
+  gap: 6px;
+}
+.note-aha-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.note-aha-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.note-attempt-box {
+  display: grid;
+  gap: 10px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.note-attempt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink);
+}
+.attempt-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.attempt-pane {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.attempt-pane.is-before { border-color: var(--err-border); }
+.attempt-pane.is-after { border-color: var(--ok-border); }
+.attempt-pane pre {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: 7px;
+  background: var(--code-block-bg);
+  color: var(--code-block-ink);
+  font: 12.5px/1.55 var(--mono);
+  overflow-x: auto;
+}
+.attempt-reason {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.attempt-reason strong { color: var(--ink); font-weight: 650; }
+
+/* 4. Step-by-Step Interactive Walkthrough */
+.walkthrough-card {
+  padding: var(--reading-pad);
+  display: grid;
+  gap: 14px;
+}
+.walkthrough-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+.walkthrough-head h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 680;
+  color: var(--ink);
+}
+.walkthrough-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.walkthrough-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 560;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+.walkthrough-step-pill:hover { border-color: var(--line-strong); color: var(--ink); }
+.walkthrough-step-pill[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 620;
+}
+.walkthrough-stage {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  display: grid;
+  gap: 10px;
+}
+.walkthrough-stage h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 660;
+  color: var(--ink);
+}
+.walkthrough-highlight {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border-inline-start: 3px solid var(--brand);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink);
+}
+.walkthrough-code {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--code-block-bg);
+  color: var(--code-block-ink);
+  font: 12.5px/1.55 var(--mono);
+  overflow-x: auto;
+}
+.walkthrough-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 5. Deferred ("暂不学") Boundary & Quiz User-Mistake Banner */
+.deferred-card {
+  padding: 14px 18px;
+  display: grid;
+  gap: 10px;
+  border-style: dashed;
+  background: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+}
+.deferred-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.deferred-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.deferred-item strong { color: var(--ink); font-weight: 600; }
+.deferred-reason { color: var(--muted); font-size: 12px; }
+.quiz-mistake-recall {
+  padding: 10px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.quiz-mistake-recall strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  color: var(--warn);
+}
+
+@media (max-width: 720px) {
+  .misconception-split,
+  .attempt-diff-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .graph-card .graph-viewport,
+  .graph-card .graph-toolbar { display: none; }
+  .graph-card .graph-narrow-list { display: grid; }
+}
+
+@media (max-width: 880px) {
+  .study-split-grid { grid-template-columns: minmax(0, 1fr); }
+  .split-companion { position: static; max-height: none; }
+}
 @media (max-width: 960px) {
   .layout-grid.has-toc { grid-template-columns: minmax(0, 1fr); }
   .toc-aside { position: static; }
@@ -2144,12 +2823,84 @@ function looksLikeBareLatexLine(line) {
   return /^[A-Za-z0-9()[\]{}|.,;:′'"+-−*/=<>≤≥≠≈≡^_\sα-ωΑ-Ωπ∞∫∮∑√·×±]+$/.test(s) && /[=<>≤≥≠^_√∫∮∑]/.test(s);
 }
 
+function stripBalancedTag(text, tagName, onMatch) {
+  const lower = text.toLowerCase();
+  const needle = "<" + tagName.toLowerCase();
+  let out = "";
+  let i = 0;
+  while (i < text.length) {
+    const start = lower.indexOf(needle, i);
+    if (start < 0) { out += text.slice(i); break; }
+    const after = text[start + needle.length] || "";
+    if (after && !/[\s/>]/.test(after)) {
+      out += text.slice(i, start + needle.length);
+      i = start + needle.length;
+      continue;
+    }
+    out += text.slice(i, start);
+    let pos = start + needle.length;
+    let brace = 0;
+    let quote = "";
+    while (pos < text.length) {
+      const ch = text[pos];
+      if (quote) {
+        if (ch === "\\" && pos + 1 < text.length) { pos += 2; continue; }
+        if (ch === quote) quote = "";
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === "{") {
+        brace++;
+      } else if (ch === "}") {
+        if (brace > 0) brace--;
+      } else if (ch === ">" && brace === 0) {
+        pos++;
+        break;
+      }
+      pos++;
+    }
+    const openTag = text.slice(start, pos);
+    const selfClosing = /\/\s*>$/.test(openTag);
+    if (selfClosing || !onMatch) {
+      if (onMatch) out += onMatch("", true);
+      i = pos;
+    } else {
+      const closeNeedle = "</" + tagName.toLowerCase() + ">";
+      const closeIdx = lower.indexOf(closeNeedle, pos);
+      if (closeIdx < 0) {
+        i = pos;
+      } else {
+        const inner = text.slice(pos, closeIdx);
+        out += onMatch(inner, false);
+        i = closeIdx + closeNeedle.length;
+      }
+    }
+  }
+  return out;
+}
+
 function cleanPlatformDIL(rawText) {
   let out = String(rawText ?? "").replace(/\r\n?/g, "\n");
   out = out
     .replace(/\{#each\b[^}]*\}[\s\S]*?\{\/each\}/g, "")
-    .replace(/<svg\b[\s\S]*?<\/svg>/gi, "")
-    .replace(/<learningviz\b[\s\S]*?<\/learningviz>/gi, "");
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, "");
+  out = stripBalancedTag(out, "learningviz", () => "");
+  out = stripBalancedTag(out, "button", () => "");
+  out = stripBalancedTag(out, "badge", inner => {
+    const trimmed = inner.trim();
+    return (!trimmed || /\{[^}]+\}/.test(trimmed)) ? "" : `**${trimmed}**`;
+  });
+  out = stripBalancedTag(out, "title", inner => {
+    const trimmed = inner.trim();
+    return (!trimmed || /\{[^}]+\}/.test(trimmed)) ? "" : `### ${trimmed}`;
+  });
+  out = stripBalancedTag(out, "radio", inner => {
+    const trimmed = inner.trim();
+    return (!trimmed || /\{[^}]+\}/.test(trimmed)) ? "" : `- ${trimmed}`;
+  });
+  for (const tag of ["radio-group", "box", "row", "col", "column", "stack", "text", "card", "grid", "grid-item", "list", "caption", "input", "textarea", "icon", "spacer", "asyncimage", "checkbox", "memorycite", "filecite", "cite", "math"]) {
+    out = stripBalancedTag(out, tag, null);
+    out = out.replace(new RegExp(`<\\/${tag}\\s*>`, "gi"), "");
+  }
   let idx = 0, rebuilt = "";
   while (idx < out.length) {
     const start = out.indexOf("{@body", idx);
@@ -2176,14 +2927,9 @@ function cleanPlatformDIL(rawText) {
     if (fenced) return line;
     if (/^\s*\{(?:#if\b|:else\b|\/if\b|#each\b|\/each\b|@body\b)/.test(line)) return "";
     const cleaned = line
-      .replace(/<title\b[^>\n]*>([^<\n]*)<\/title>/gi, (_, t) => (!t.trim() || /^\{[\s\S]*\}$/.test(t.trim()) ? "" : "### " + t.trim()))
-      .replace(/<radio\b[^>\n]*>([^<\n]*)<\/radio>/gi, (_, t) => (!t.trim() || /\{[^}]+\}/.test(t) ? "" : "- " + t.trim()))
       .replace(/<list-item\b[^>\n]*>/gi, "- ")
       .replace(/<\/list-item>/gi, "")
       .replace(/<divider\b[^>\n]*\/?>/gi, "\n---\n")
-      .replace(/<button\b[^>\n]*>[^<\n]*<\/button>/gi, "")
-      .replace(/<(?:input|textarea|icon|spacer|asyncimage|checkbox|memorycite|filecite|cite|math)\b[^>\n]*\/?>/gi, "")
-      .replace(/<\/?(?:box|row|col|column|stack|text|card|grid|grid-item|list|radio-group|caption)\b[^>\n]*\/?>/gi, "")
       .replace(/^\s+/, "");
     if (/^\s*\{[^}\n]*(?:===|!==|=>|\?.*:|\.\w+\()[^}\n]*\}\s*$/.test(cleaned)) return "";
     return cleaned;
@@ -2202,30 +2948,52 @@ function preprocessSourceMarkdown(rawText) {
 
 function openCitation(alias, trigger) {
   if (!alias) return;
+  const evidence = contexts[alias] ?? {};
+  const episodeAliases = Array.isArray(evidence.turns)
+    ? [...new Set(evidence.turns.map(turn => turn?.alias).filter(Boolean))]
+    : [];
   if (window.parent !== window) {
-    window.parent.postMessage({ type: "specleaf-cite", alias }, "*");
+    window.parent.postMessage({
+      type: "specleaf-cite",
+      alias,
+      ...(episodeAliases.length > 1 ? { aliases: episodeAliases } : {}),
+    }, "*");
     return;
   }
   const n = numberFor(alias) ?? "";
   lastCiteTrigger = trigger ?? null;
   const ctxBox = document.querySelector("#context");
   ctxBox.replaceChildren();
-  const evidence = contexts[alias] ?? {};
   document.querySelector("#source-title").textContent = evidence.title
     ? evidence.title + " [" + n + "]"
     : t("原文依据 ", "Source ") + "[" + n + "]";
+
+  const epLabel = typeof evidence.label === "string" ? evidence.label.trim() : "";
+  const citeHeading = typeof evidence.title === "string" ? evidence.title.trim() : "";
+  const pageTitleText = typeof data.title === "string" ? data.title.trim() : "";
+  const isGenericEpLabel = !epLabel
+    || epLabel === citeHeading
+    || /^(?:原文|原对话|来源原文|原讨论)$/.test(epLabel)
+    || (pageTitleText && epLabel === pageTitleText + "原文");
+  if (!isGenericEpLabel) {
+    el("p", epLabel, ctxBox, "ctx-episode-banner");
+  }
 
   const turns = evidence.turns ?? [
     { field: "question", role: "user", label: t("用户", "User") },
     { field: "answer", role: "assistant", label: "AI" },
     { field: "correction", label: t("后续讨论", "Follow-up") },
   ].filter(turn => evidence[turn.field]);
-  for (const { field, role, label } of turns) {
+  for (const item of turns) {
+    const { field, role, label, platform, conversationTitle } = item;
     const isUser = role === "user";
     const turn = el("article", undefined, ctxBox, isUser ? "ctx-turn is-user" : "ctx-turn is-ai");
-    el("div", label, turn, "ctx-ai-head");
+    const head = el("div", undefined, turn, "ctx-ai-head ctx-turn-meta");
+    el("span", label || (isUser ? t("用户", "User") : "AI"), head);
+    const metaTag = [platform, conversationTitle].filter(Boolean).join(" · ");
+    if (metaTag) el("span", metaTag, head, "ctx-platform-tag");
     const prose = el("div", undefined, turn, isUser ? "ctx-bubble" : "ctx-prose");
-    const body = evidence[field];
+    const body = evidence[field] ?? item.body ?? item.text ?? "";
     const sel = isUser && parseSelectionPrompt(body);
     if (sel) {
       const qBox = el("div", undefined, prose, "ctx-quote");
@@ -2288,7 +3056,7 @@ const LATEX_SYM = {
 const LATEX_FUNCS = new Set([
   "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan",
   "sinh", "cosh", "tanh", "coth", "ln", "log", "exp", "arg", "Arg", "Ln",
-  "det", "dim", "ker", "deg", "gcd", "lcm", "mod", "bmod", "Res", "Re", "Im",
+  "det", "dim", "ker", "deg", "gcd", "lcm", "mod", "bmod", "Res", "Re", "Im", "PV",
 ]);
 const LATEX_BIG_MOVABLE = {
   sum: "∑", prod: "∏", coprod: "∐", bigcup: "⋃", bigcap: "⋂",
@@ -2341,6 +3109,9 @@ function hasMatchingChar(src, startPos, openCh, closeCh) {
   let depth = 1;
   let brace = 0;
   let leftDepth = 0;
+  let otherDepth = 0;
+  const otherOpen = openCh === "(" ? "[" : openCh === "[" ? "(" : "";
+  const otherClose = openCh === "(" ? "]" : openCh === "[" ? ")" : "";
   for (let i = startPos; i < src.length; i++) {
     const c = src[i];
     if (c === "\\" && i + 1 < src.length) {
@@ -2355,12 +3126,17 @@ function hasMatchingChar(src, startPos, openCh, closeCh) {
     if (c === "{") { brace++; continue; }
     if (c === "}") { if (brace === 0) return false; brace--; continue; }
     if (brace > 0 || leftDepth > 0) continue;
+    if (otherOpen && c === otherOpen) { otherDepth++; continue; }
+    if (otherClose && c === otherClose) {
+      if (otherDepth > 0) { otherDepth--; continue; }
+      if (depth === 1) return false;
+      continue;
+    }
+    if (otherDepth > 0) continue;
     if (c === openCh) depth++;
     else if (c === closeCh) {
       depth--;
       if (depth === 0) return true;
-    } else if (depth === 1 && ((openCh === "(" && c === "]") || (openCh === "[" && c === ")"))) {
-      return false;
     }
   }
   return false;
@@ -2515,27 +3291,27 @@ function wrapMrow(nodes) {
   return row;
 }
 
-function parseMathArg(p, display, depth) {
+function parseMathArg(p, display, depth, inCompact = false) {
   skipMathWs(p);
   if (p.pos >= p.src.length) return mEl("mrow");
   if (p.src[p.pos] === "{") {
     p.pos++;
-    const items = parseMathSeq(p, display, depth + 1, "}");
+    const items = parseMathSeq(p, display, depth + 1, "}", inCompact);
     if (p.src[p.pos] === "}") p.pos++;
     return wrapMrow(items);
   }
-  const atom = parseMathAtom(p, display, depth + 1);
+  const atom = parseMathAtom(p, display, depth + 1, inCompact);
   return atom ? atom.node : mEl("mrow");
 }
 
-function parseMathAtom(p, display, depth) {
+function parseMathAtom(p, display, depth, inCompact = false) {
   skipMathWs(p);
   if (p.pos >= p.src.length || depth > 14) return null;
   const ch = p.src[p.pos];
 
   if (ch === "{") {
     p.pos++;
-    const items = parseMathSeq(p, display, depth + 1, "}");
+    const items = parseMathSeq(p, display, depth + 1, "}", inCompact);
     if (p.src[p.pos] === "}") p.pos++;
     return { node: wrapMrow(items), movable: false };
   }
@@ -2553,7 +3329,7 @@ function parseMathAtom(p, display, depth) {
       }
       if (next === "|") {
         if (hasMatchingToken(p.src, p.pos, "\\|", "\\|")) {
-          const inner = parseMathSeq(p, display, depth + 1, "\\|");
+          const inner = parseMathSeq(p, display, depth + 1, "\\|", inCompact);
           if (p.src.startsWith("\\|", p.pos)) p.pos += 2;
           return { node: makePairedRow("‖", inner, "‖", false), movable: false };
         }
@@ -2567,7 +3343,7 @@ function parseMathAtom(p, display, depth) {
     while (p.pos < p.src.length && /[A-Za-z]/.test(p.src[p.pos])) cmd += p.src[p.pos++];
 
     if (cmd === "limits" || cmd === "nolimits" || cmd === "displaystyle" || cmd === "textstyle" || cmd === "scriptstyle" || cmd === "scriptscriptstyle") {
-      return parseMathAtom(p, cmd === "displaystyle" ? true : (cmd === "textstyle" || cmd === "scriptstyle" || cmd === "scriptscriptstyle") ? false : display, depth + 1);
+      return parseMathAtom(p, cmd === "displaystyle" ? true : (cmd === "textstyle" || cmd === "scriptstyle" || cmd === "scriptscriptstyle") ? false : display, depth + 1, inCompact);
     }
     if (cmd in LATEX_SPACES) {
       const sp = mEl("mspace");
@@ -2575,8 +3351,8 @@ function parseMathAtom(p, display, depth) {
       return { node: sp, movable: false };
     }
     if (cmd === "frac" || cmd === "dfrac" || cmd === "tfrac") {
-      const num = parseMathArg(p, cmd === "dfrac" ? true : display, depth + 1);
-      const den = parseMathArg(p, cmd === "dfrac" ? true : display, depth + 1);
+      const num = parseMathArg(p, cmd === "dfrac" ? true : display, depth + 1, true);
+      const den = parseMathArg(p, cmd === "dfrac" ? true : display, depth + 1, true);
       const frac = mEl("mfrac");
       frac.append(num, den);
       return { node: frac, movable: false };
@@ -2598,7 +3374,7 @@ function parseMathAtom(p, display, depth) {
         if (p.src[p.pos] === "]") p.pos++;
         idxNode = wrapMrow(idxItems);
       }
-      const rad = parseMathArg(p, display, depth + 1);
+      const rad = parseMathArg(p, display, depth + 1, inCompact);
       if (idxNode) {
         const rootNode = mEl("mroot");
         rootNode.append(rad, idxNode);
@@ -2717,7 +3493,7 @@ function parseMathAtom(p, display, depth) {
     }
     if (cmd === "left") {
       const openDelim = readDelimToken(p);
-      const inner = parseMathSeq(p, display, depth + 1, "\\right");
+      const inner = parseMathSeq(p, display, depth + 1, "\\right", inCompact);
       let closeDelim = "";
       if (p.src.startsWith("\\right", p.pos)) {
         p.pos += 6;
@@ -2729,7 +3505,7 @@ function parseMathAtom(p, display, depth) {
       const openDelim = readDelimToken(p);
       const minsize = BIG_OPEN_SIZE[cmd];
       if (hasMatchingToken(p.src, p.pos, "\\bigr*", "\\bigl*")) {
-        const inner = parseMathSeq(p, display, depth + 1, "\\bigr*");
+        const inner = parseMathSeq(p, display, depth + 1, "\\bigr*", inCompact);
         let closeDelim = "";
         const closeMatch = /^\\(?:bigr|Bigr|biggr|Biggr)(?![A-Za-z])/.exec(p.src.slice(p.pos));
         if (closeMatch) {
@@ -2880,19 +3656,19 @@ function parseMathAtom(p, display, depth) {
   // Paired delimiters: (...) / [...] / |...| grouped as a single <mrow> atom so left & right match identically and scripts attach to the pair
   if (ch === "(" && hasMatchingChar(p.src, p.pos + 1, "(", ")")) {
     p.pos++;
-    const inner = parseMathSeq(p, display, depth + 1, ")");
+    const inner = parseMathSeq(p, display, depth + 1, ")", inCompact);
     if (p.src[p.pos] === ")") p.pos++;
     return { node: makePairedRow("(", inner, ")", false), movable: false };
   }
   if (ch === "[" && hasMatchingChar(p.src, p.pos + 1, "[", "]")) {
     p.pos++;
-    const inner = parseMathSeq(p, display, depth + 1, "]");
+    const inner = parseMathSeq(p, display, depth + 1, "]", inCompact);
     if (p.src[p.pos] === "]") p.pos++;
     return { node: makePairedRow("[", inner, "]", false), movable: false };
   }
   if (ch === "|" && hasMatchingToken(p.src, p.pos + 1, "|", "|")) {
     p.pos++;
-    const inner = parseMathSeq(p, display, depth + 1, "|");
+    const inner = parseMathSeq(p, display, depth + 1, "|", inCompact);
     if (p.src[p.pos] === "|") p.pos++;
     return { node: makePairedRow("|", inner, "|", false), movable: false };
   }
@@ -2904,10 +3680,10 @@ function parseMathAtom(p, display, depth) {
     return { node: mEl("mo", ch === "-" ? "−" : ch), movable: false };
   }
 
-  // Identifiers (single Latin/Greek letter, or upright known word like Arg/Re/Im/Res/sin/cos/ln)
+  // Identifiers (single Latin/Greek letter, or upright known word like Arg/Re/Im/Res/PV/sin/cos/ln)
   if (/[A-Za-zα-ωΑ-Ω]/.test(ch)) {
     const rest = p.src.slice(p.pos);
-    const wordMatch = /^(sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|ln|log|exp|Arg|arg|Ln|Re|Im|Res|lim|max|min|sup|inf|det)\b/.exec(rest);
+    const wordMatch = /^(sin|cos|tan|cot|sec|csc|sinh|cosh|tanh|ln|log|exp|Arg|arg|Ln|Re|Im|Res|PV|lim|max|min|sup|inf|det)\b/.exec(rest);
     if (wordMatch) {
       const w = wordMatch[1];
       p.pos += w.length;
@@ -2926,7 +3702,135 @@ function parseMathAtom(p, display, depth) {
   return { node: mEl("mo", ch), movable: false };
 }
 
-function parseMathSeq(p, display, depth, stopToken) {
+const SLASH_STOP_OPS = new Set([
+  "+", "−", "-", "=", "<", ">", "≤", "≥", "≠", "≈", "≡", "∼", "≃", "≅", "∝",
+  ",", ";", ":", "→", "←", "↔", "↦", "⟶", "⟵", "⟷", "⇒", "⇐", "⇔", "⟹", "⟸", "⟺",
+  "±", "∓", "∈", "∉", "⊂", "⊆", "⊃", "⊇", "∪", "∩", "·", "×", "÷", "∣", "|", "‖",
+  "∧", "∨", "¬", "∀", "∃", "∴", "∵", "≜", "≐", "≔",
+]);
+const SLASH_BIG_WORDS = new Set(["lim", "lim sup", "lim inf", "max", "min", "sup", "inf", "∑", "∏", "∐", "∫", "∬", "∭", "∮", "∯"]);
+
+function mathNodeTag(node) {
+  return node?.localName || node?.tagName?.toLowerCase() || "";
+}
+
+function isSlashBoundaryNode(node) {
+  if (!node) return true;
+  const tag = mathNodeTag(node);
+  if (tag === "mtext" || tag === "mspace") return true;
+  if (tag === "mo") {
+    const txt = (node.textContent || "").trim();
+    if (SLASH_STOP_OPS.has(txt) || SLASH_BIG_WORDS.has(txt) || node.getAttribute("largeop") === "true") return true;
+    return false;
+  }
+  if (tag === "msub" || tag === "msup" || tag === "msubsup" || tag === "munder" || tag === "mover" || tag === "munderover") {
+    const base = node.firstElementChild;
+    if (base && mathNodeTag(base) === "mo") {
+      const txt = (base.textContent || "").trim();
+      if (SLASH_BIG_WORDS.has(txt) || base.getAttribute("largeop") === "true") return true;
+    }
+  }
+  return false;
+}
+
+function isFencedGroupNode(node) {
+  if (!node) return false;
+  const tag = mathNodeTag(node);
+  if (tag === "mrow") {
+    const kids = node.children;
+    if (kids.length >= 2) {
+      const first = kids[0];
+      const last = kids[kids.length - 1];
+      if (mathNodeTag(first) === "mo" && mathNodeTag(last) === "mo") {
+        const a = first.textContent;
+        const b = last.textContent;
+        return (a === "(" && b === ")") || (a === "[" && b === "]");
+      }
+    }
+    return false;
+  }
+  if (tag === "msup" || tag === "msub" || tag === "msubsup") {
+    return isFencedGroupNode(node.firstElementChild);
+  }
+  return false;
+}
+
+function unwrapSingleFence(slice) {
+  if (slice.length !== 1) return wrapMrow(slice);
+  const only = slice[0];
+  if (mathNodeTag(only) === "mrow") {
+    const kids = Array.from(only.children);
+    if (kids.length >= 3 && mathNodeTag(kids[0]) === "mo" && mathNodeTag(kids[kids.length - 1]) === "mo") {
+      const a = kids[0].textContent;
+      const b = kids[kids.length - 1].textContent;
+      if ((a === "(" && b === ")") || (a === "[" && b === "]")) {
+        return wrapMrow(kids.slice(1, -1));
+      }
+    }
+  }
+  return only;
+}
+
+function isSlashMo(node) {
+  return mathNodeTag(node) === "mo" && node.textContent === "/";
+}
+
+function foldSlashFractions(nodes) {
+  if (!nodes || nodes.length < 3 || !nodes.some(isSlashMo)) return nodes;
+  const out = [];
+  let i = 0;
+  while (i < nodes.length) {
+    if (!isSlashMo(nodes[i])) {
+      out.push(nodes[i]);
+      i++;
+      continue;
+    }
+    // Collect numerator from already-emitted `out` back to nearest boundary
+    let numStart = out.length;
+    while (numStart > 0 && !isSlashBoundaryNode(out[numStart - 1]) && !isSlashMo(out[numStart - 1])) {
+      numStart--;
+    }
+    // Collect denominator forward from i + 1
+    let denEnd = i + 1;
+    if (denEnd < nodes.length && !isSlashBoundaryNode(nodes[denEnd]) && !isSlashMo(nodes[denEnd])) {
+      if (isFencedGroupNode(nodes[denEnd])) {
+        denEnd++;
+        if (denEnd < nodes.length && mathNodeTag(nodes[denEnd]) === "mo" && nodes[denEnd].textContent === "!") {
+          denEnd++;
+        }
+      } else {
+        while (denEnd < nodes.length && !isSlashBoundaryNode(nodes[denEnd]) && !isSlashMo(nodes[denEnd])) {
+          denEnd++;
+        }
+      }
+    }
+    const numCount = out.length - numStart;
+    const denCount = denEnd - (i + 1);
+    // Avoid ambiguous chained slashes (a/b/c)
+    const chainedAfter = denEnd < nodes.length && isSlashMo(nodes[denEnd]);
+    if (numCount > 0 && denCount > 0 && !chainedAfter) {
+      const numSlice = out.splice(numStart, numCount);
+      const denSlice = nodes.slice(i + 1, denEnd);
+      const frac = mEl("mfrac");
+      frac.append(unwrapSingleFence(numSlice), unwrapSingleFence(denSlice));
+      out.push(frac);
+      i = denEnd;
+      continue;
+    }
+    // Leave chained or incomplete slashes literal
+    out.push(nodes[i]);
+    i++;
+    if (chainedAfter) {
+      while (i < nodes.length && !isSlashBoundaryNode(nodes[i])) {
+        out.push(nodes[i]);
+        i++;
+      }
+    }
+  }
+  return out;
+}
+
+function parseMathSeq(p, display, depth, stopToken, inCompact = false) {
   const nodes = [];
   while (p.pos < p.src.length) {
     skipMathWs(p);
@@ -2935,7 +3839,7 @@ function parseMathSeq(p, display, depth, stopToken) {
     if (!stopToken && p.src[p.pos] === "}") { p.pos++; break; }
     if (p.src.startsWith("\\right", p.pos)) break;
     const before = p.pos;
-    const atom = parseMathAtom(p, display, depth);
+    const atom = parseMathAtom(p, display, depth, inCompact);
     if (!atom) {
       if (p.pos === before) p.pos++;
       continue;
@@ -2944,10 +3848,13 @@ function parseMathSeq(p, display, depth, stopToken) {
     let subNode = null;
     let supNode = null;
 
-    // Collect trailing primes (f', f'') and _ / ^ scripts in either order
-    let primes = "";
-    while (p.src[p.pos] === "'") { primes += "′"; p.pos++; }
-    if (primes) supNode = mEl("mo", primes);
+    // Collect trailing primes (f', f'', f''') and _ / ^ scripts in either order
+    let primeCount = 0;
+    while (p.src[p.pos] === "'") { primeCount++; p.pos++; }
+    if (primeCount) {
+      const primeStr = primeCount === 1 ? "′" : primeCount === 2 ? "″" : primeCount === 3 ? "‴" : "′".repeat(primeCount);
+      supNode = mEl("mo", primeStr);
+    }
 
     for (let k = 0; k < 4; k++) {
       skipMathWs(p);
@@ -2955,10 +3862,10 @@ function parseMathSeq(p, display, depth, stopToken) {
       if (p.src.startsWith("\\nolimits", p.pos)) { p.pos += 9; continue; }
       if (p.src[p.pos] === "_" && !subNode) {
         p.pos++;
-        subNode = parseMathArg(p, false, depth + 1);
+        subNode = parseMathArg(p, false, depth + 1, true);
       } else if (p.src[p.pos] === "^" && !supNode) {
         p.pos++;
-        supNode = parseMathArg(p, false, depth + 1);
+        supNode = parseMathArg(p, false, depth + 1, true);
       } else {
         break;
       }
@@ -2980,7 +3887,7 @@ function parseMathSeq(p, display, depth, stopToken) {
     nodes.push(node);
     if (p.pos === before) p.pos++;
   }
-  return nodes;
+  return inCompact ? nodes : foldSlashFractions(nodes);
 }
 
 function appendMathML(parent, rawExpr, display = false) {
@@ -3319,8 +4226,8 @@ function pulseCard(node) {
   setTimeout(() => node.classList.remove("is-pulse"), 1400);
 }
 
-// Optional Archify-style Pan/Zoom Interactive SVG Graph
-function renderGraph(parent, graph, onJumpTopic) {
+// Optional Archify-style Pan/Zoom Interactive SVG Learning Map
+function renderGraph(parent, graph, onJumpTopic, resolveNodeMeta) {
   if (!graph || !Array.isArray(graph.nodes) || !graph.nodes.length) return null;
   const nodes = graph.nodes;
   const edges = Array.isArray(graph.edges) ? graph.edges : [];
@@ -3329,8 +4236,24 @@ function renderGraph(parent, graph, onJumpTopic) {
 
   const head = el("div", undefined, card, "graph-head");
   const titleWrap = el("div", undefined, head, "graph-head-title");
-  el("strong", graph.title || t("关系脉络图", "Concept & Flow Map"), titleWrap);
+  el("strong", graph.title || t("个人学习足迹图", "Learning Footprint Map"), titleWrap);
   const toolbar = el("div", undefined, head, "graph-toolbar");
+
+  const metaOf = n => (typeof resolveNodeMeta === "function" ? resolveNodeMeta(n) : {}) || {};
+  const hasAnyStatus = nodes.some(n => Boolean(metaOf(n).status || n.status));
+  if (hasAnyStatus) {
+    const legend = el("div", undefined, titleWrap, "graph-legend");
+    for (const [cls, label] of [
+      ["is-ok", t("已掌握", "Mastered")],
+      ["is-warn", t("曾踩坑/练习", "Practiced")],
+      ["is-info", t("已讲解", "Taught")],
+      ["is-muted", t("待学/暂不学", "Planned / Skipped")],
+    ]) {
+      const item = el("span", undefined, legend, "resume-legend-item");
+      el("span", undefined, item, "resume-legend-dot " + cls);
+      el("span", label, item);
+    }
+  }
 
   const viewport = el("div", undefined, card, "graph-viewport");
   const svgNS = "http://www.w3.org/2000/svg";
@@ -3398,11 +4321,12 @@ function renderGraph(parent, graph, onJumpTopic) {
     layers.get(d).push(n);
   }
   const sortedLayers = [...layers.keys()].sort((a, b) => a - b);
-  const NODE_W = 176;
-  const NODE_H = 54;
-  const COL_GAP = 74;
-  const ROW_GAP = 26;
-  const PAD = 36;
+  const hasEdgeLabels = edges.some(e => typeof e.label === "string" && e.label.trim());
+  const NODE_W = 178;
+  const NODE_H = 56;
+  const COL_GAP = hasEdgeLabels ? 138 : 88;
+  const ROW_GAP = 42;
+  const PAD = 42;
   const maxRows = Math.max(...sortedLayers.map(k => layers.get(k).length));
   const totalH = maxRows * NODE_H + Math.max(0, maxRows - 1) * ROW_GAP;
   const totalW = sortedLayers.length * NODE_W + Math.max(0, sortedLayers.length - 1) * COL_GAP;
@@ -3413,52 +4337,127 @@ function renderGraph(parent, graph, onJumpTopic) {
     const startY = PAD + (totalH - colH) / 2;
     const x = PAD + colIdx * (NODE_W + COL_GAP);
     colNodes.forEach((n, rowIdx) => {
-      pos.set(n.id, { x, y: startY + rowIdx * (NODE_H + ROW_GAP) });
+      pos.set(n.id, { x, y: startY + rowIdx * (NODE_H + ROW_GAP), col: colIdx });
     });
   });
 
-  const bounds = { x: 0, y: 0, w: Math.max(420, totalW + PAD * 2), h: Math.max(220, totalH + PAD * 2) };
-  let vb = { ...bounds };
-  function applyViewBox() {
-    svg.setAttribute("viewBox", `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
-  }
-  applyViewBox();
-
   const edgeGroup = document.createElementNS(svgNS, "g");
   const nodeGroup = document.createElementNS(svgNS, "g");
-  svg.append(edgeGroup, nodeGroup);
+  const edgeLabelGroup = document.createElementNS(svgNS, "g");
+  svg.append(edgeGroup, nodeGroup, edgeLabelGroup);
 
+  function approxGraphPillW(text) {
+    let units = 0;
+    for (const ch of String(text || "")) units += /[\u2e80-\uffff]/.test(ch) ? 10.8 : 6.1;
+    return Math.min(148, Math.max(46, Math.ceil(units + 16)));
+  }
+
+  let minYBound = 0;
+  let maxYBound = Math.max(240, totalH + PAD * 2);
+  let bypassTopCount = 0;
+  let bypassBottomCount = 0;
+  const placedPills = [];
   const edgeEls = [];
   for (const e of edges) {
     const p1 = pos.get(e.from);
     const p2 = pos.get(e.to);
     if (!p1 || !p2) continue;
-    const sameOrBack = p2.x <= p1.x;
+    const sameOrBack = p2.col <= p1.col;
     const x1 = sameOrBack ? p1.x + NODE_W / 2 : p1.x + NODE_W;
     const y1 = sameOrBack ? p1.y : p1.y + NODE_H / 2;
     const x2 = sameOrBack ? p2.x + NODE_W / 2 : p2.x;
     const y2 = sameOrBack ? p2.y : p2.y + NODE_H / 2;
-    const dx = Math.max(32, Math.abs(x2 - x1) * 0.48);
-    const d = sameOrBack
-      ? `M ${x1} ${y1} C ${x1} ${y1 - 44}, ${x2} ${y2 - 44}, ${x2} ${y2}`
-      : `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+
+    let d;
+    let lx = (x1 + x2) / 2;
+    let ly = (y1 + y2) / 2;
+
+    if (sameOrBack) {
+      const arcY = Math.min(y1, y2) - 48;
+      d = `M ${x1} ${y1} C ${x1} ${arcY}, ${x2} ${arcY}, ${x2} ${y2}`;
+      ly = arcY + 12;
+      minYBound = Math.min(minYBound, arcY - 18);
+    } else if (p2.col - p1.col > 1) {
+      // Check if any intermediate node lies in the path corridor; route around it cleanly.
+      const blockers = [];
+      for (const n of nodes) {
+        const pm = pos.get(n.id);
+        if (!pm || pm.col <= p1.col || pm.col >= p2.col) continue;
+        const tFrac = (pm.x + NODE_W / 2 - x1) / Math.max(1, x2 - x1);
+        const lineY = y1 + (y2 - y1) * tFrac;
+        if (lineY >= pm.y - 16 && lineY <= pm.y + NODE_H + 16) blockers.push(pm);
+      }
+      if (blockers.length) {
+        const midBandY = (y1 + y2) / 2;
+        const blockTop = Math.min(...blockers.map(b => b.y));
+        const blockBottom = Math.max(...blockers.map(b => b.y + NODE_H));
+        const goAbove = (midBandY - blockTop) <= (blockBottom - midBandY);
+        const arcY = goAbove
+          ? blockTop - 30 - bypassTopCount++ * 24
+          : blockBottom + 30 + bypassBottomCount++ * 24;
+        const ctrlX1 = x1 + Math.min(72, (x2 - x1) * 0.22);
+        const ctrlX2 = x2 - Math.min(72, (x2 - x1) * 0.22);
+        d = `M ${x1} ${y1} C ${ctrlX1} ${arcY}, ${ctrlX2} ${arcY}, ${x2} ${y2}`;
+        ly = 0.125 * y1 + 0.75 * arcY + 0.125 * y2;
+        minYBound = Math.min(minYBound, ly - 24);
+        maxYBound = Math.max(maxYBound, ly + 24);
+      } else {
+        const dx = Math.max(40, Math.abs(x2 - x1) * 0.45);
+        d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+      }
+    } else {
+      const dx = Math.max(38, Math.abs(x2 - x1) * 0.46);
+      d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    }
+
     const pathEl = document.createElementNS(svgNS, "path");
     pathEl.setAttribute("d", d);
     pathEl.setAttribute("class", "g-edge");
     pathEl.setAttribute("marker-end", "url(#specleaf-arrow)");
     edgeGroup.append(pathEl);
+
     let labelEl = null;
     if (e.label) {
-      labelEl = document.createElementNS(svgNS, "text");
-      labelEl.setAttribute("class", "g-edge-label");
-      labelEl.setAttribute("text-anchor", "middle");
-      labelEl.setAttribute("x", String((x1 + x2) / 2));
-      labelEl.setAttribute("y", String((sameOrBack ? Math.min(y1, y2) - 34 : (y1 + y2) / 2 - 6)));
-      labelEl.textContent = e.label.length > 18 ? e.label.slice(0, 17) + "…" : e.label;
-      edgeGroup.append(labelEl);
+      const text = e.label.length > 13 ? e.label.slice(0, 12) + "…" : e.label;
+      const pillW = approxGraphPillW(text);
+      const pillH = 20;
+      for (const prev of placedPills) {
+        if (Math.abs(lx - prev.x) < (pillW + prev.w) / 2 + 6 && Math.abs(ly - prev.y) < pillH + 4) {
+          ly = ly <= prev.y ? prev.y - pillH - 5 : prev.y + pillH + 5;
+        }
+      }
+      placedPills.push({ x: lx, y: ly, w: pillW });
+      minYBound = Math.min(minYBound, ly - pillH / 2 - 12);
+      maxYBound = Math.max(maxYBound, ly + pillH / 2 + 12);
+
+      labelEl = document.createElementNS(svgNS, "g");
+      labelEl.setAttribute("class", "g-edge-pill");
+      const bg = document.createElementNS(svgNS, "rect");
+      bg.setAttribute("x", String(lx - pillW / 2));
+      bg.setAttribute("y", String(ly - pillH / 2));
+      bg.setAttribute("width", String(pillW));
+      bg.setAttribute("height", String(pillH));
+      const txt = document.createElementNS(svgNS, "text");
+      txt.setAttribute("x", String(lx));
+      txt.setAttribute("y", String(ly));
+      txt.textContent = text;
+      labelEl.append(bg, txt);
+      edgeLabelGroup.append(labelEl);
     }
     edgeEls.push({ edge: e, pathEl, labelEl });
   }
+
+  const bounds = {
+    x: 0,
+    y: minYBound,
+    w: Math.max(460, totalW + PAD * 2),
+    h: Math.max(240, maxYBound - minYBound),
+  };
+  let vb = { ...bounds };
+  function applyViewBox() {
+    svg.setAttribute("viewBox", `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+  }
+  applyViewBox();
 
   function wrapLabel(text, maxChars) {
     const s = String(text ?? "").trim();
@@ -3468,6 +4467,8 @@ function renderGraph(parent, graph, onJumpTopic) {
 
   let selectedId = null;
   const nodeEls = new Map();
+  const narrowRowEls = new Map();
+  const narrowList = el("div", undefined, card, "graph-narrow-list");
   const detail = el("div", undefined, card, "graph-detail");
   const detailCopy = el("div", undefined, detail, "graph-detail-copy");
   const detailActions = el("div", undefined, detail, "quiz-nav-group");
@@ -3478,11 +4479,21 @@ function renderGraph(parent, graph, onJumpTopic) {
     detail.hidden = !nodeMap.has(selectedId);
     if (detail.hidden) return;
     const n = nodeMap.get(selectedId);
-    const titleEl = el("strong", n.label, detailCopy);
+    const meta = metaOf(n);
+    const status = meta.status || n.status;
+    const headRow = el("div", undefined, detailCopy, "card-title-row");
+    const titleEl = el("strong", n.label, headRow);
+    if (status) appendLearnStatus(headRow, status);
     if (n.cite?.length) appendCitations(titleEl, n.cite);
     if (n.summary) el("p", n.summary, detailCopy);
+    const ahaText = n.aha || meta.aha;
+    if (ahaText) {
+      const ahaBox = el("div", undefined, detailCopy, "graph-detail-aha");
+      el("strong", t("对话里的顿悟", "Breakthrough from your chat"), ahaBox);
+      appendInline(ahaBox, ahaText);
+    }
     if (n.topic && onJumpTopic) {
-      makeBtn(detailActions, t("定位对应内容 →", "Jump to section →"), () => onJumpTopic(n.topic), "btn btn-soft btn-sm");
+      makeBtn(detailActions, t("定位对应精讲 →", "Jump to concept →"), () => onJumpTopic(n.topic), "btn btn-soft btn-sm");
     }
   }
 
@@ -3513,7 +4524,7 @@ function renderGraph(parent, graph, onJumpTopic) {
       for (const g of nodeEls.values()) g.setAttribute("class", "g-node");
       for (const { pathEl, labelEl } of edgeEls) {
         pathEl.setAttribute("class", "g-edge");
-        if (labelEl) labelEl.setAttribute("class", "g-edge-label");
+        if (labelEl) labelEl.setAttribute("class", "g-edge-pill");
       }
     } else {
       const { connectedNodes, connectedEdges } = traceConnected(selectedId);
@@ -3524,30 +4535,48 @@ function renderGraph(parent, graph, onJumpTopic) {
       for (const { edge, pathEl, labelEl } of edgeEls) {
         const hit = connectedEdges.has(edge);
         pathEl.setAttribute("class", hit ? "g-edge is-hi" : "g-edge is-dim");
-        if (labelEl) labelEl.setAttribute("class", hit ? "g-edge-label" : "g-edge-label is-dim");
+        if (labelEl) labelEl.setAttribute("class", hit ? "g-edge-pill is-hi" : "g-edge-pill is-dim");
       }
+    }
+    for (const [nid, row] of narrowRowEls.entries()) {
+      row.classList.toggle("is-selected", nid === selectedId);
     }
     renderDetail();
   }
 
   for (const n of nodes) {
     const p = pos.get(n.id);
+    const meta = metaOf(n);
+    const status = meta.status || n.status;
     const g = document.createElementNS(svgNS, "g");
     g.setAttribute("class", "g-node");
+    if (status) g.setAttribute("data-status", status);
     g.setAttribute("tabindex", "0");
     g.setAttribute("role", "button");
     g.setAttribute("aria-label", n.label);
     const rect = document.createElementNS(svgNS, "rect");
+    rect.setAttribute("class", "g-node-box");
     rect.setAttribute("x", String(p.x));
     rect.setAttribute("y", String(p.y));
     rect.setAttribute("width", String(NODE_W));
     rect.setAttribute("height", String(NODE_H));
+    rect.setAttribute("rx", "10");
+    rect.setAttribute("ry", "10");
     g.append(rect);
+    if (status) {
+      const bar = document.createElementNS(svgNS, "rect");
+      bar.setAttribute("class", "g-node-bar");
+      bar.setAttribute("x", String(p.x + 14));
+      bar.setAttribute("y", String(p.y + 4));
+      bar.setAttribute("width", String(NODE_W - 28));
+      bar.setAttribute("height", "3");
+      g.append(bar);
+    }
     const lines = wrapLabel(n.label, 12);
     lines.forEach((line, idx) => {
       const text = document.createElementNS(svgNS, "text");
       text.setAttribute("x", String(p.x + NODE_W / 2));
-      text.setAttribute("y", String(p.y + (lines.length === 1 ? NODE_H / 2 + 4 : 23 + idx * 16)));
+      text.setAttribute("y", String(p.y + (lines.length === 1 ? NODE_H / 2 + 5 : 24 + idx * 16)));
       text.setAttribute("text-anchor", "middle");
       text.textContent = line;
       g.append(text);
@@ -3558,6 +4587,25 @@ function renderGraph(parent, graph, onJumpTopic) {
     });
     nodeGroup.append(g);
     nodeEls.set(n.id, g);
+
+    // Narrow-screen accessible relationship list row
+    const row = el("div", undefined, narrowList, "graph-narrow-row");
+    const rowBtn = el("button", undefined, row, "graph-narrow-btn");
+    rowBtn.type = "button";
+    el("span", n.label, rowBtn);
+    if (status) appendLearnStatus(rowBtn, status);
+    rowBtn.addEventListener("click", () => selectNode(n.id));
+    const outs = outEdges.get(n.id) ?? [];
+    if (outs.length) {
+      const edgeRow = el("div", undefined, row, "graph-narrow-edges");
+      for (const e of outs) {
+        const target = nodeMap.get(e.to);
+        if (!target) continue;
+        const chip = makeBtn(edgeRow, `→ ${target.label}${e.label ? " · " + e.label : ""}`, () => selectNode(e.to), "graph-edge-chip");
+        chip.title = target.label;
+      }
+    }
+    narrowRowEls.set(n.id, row);
   }
   renderDetail();
 
@@ -3758,8 +4806,8 @@ const searchInput = document.querySelector("#search-input");
 searchInput.placeholder = t("搜索内容…", "Search…");
 searchInput.setAttribute("aria-label", t("搜索本页内容", "Search this page"));
 
-// 1. STUDY MODE (Optional Learning Path + Notes + Flashcards + Quiz + Mistake Review)
-const LEARN_STATUS_ORDER = ["planned", "taught", "practiced", "verified", "retained"];
+// 1. STUDY MODE (Conversation-Driven Learning Workbench: Concept / Path / Drill)
+const LEARN_STATUS_ORDER = ["planned", "taught", "practiced", "verified", "retained", "skipped"];
 function learnStatusText(status, fallback) {
   if (fallback) return fallback;
   const map = {
@@ -3769,6 +4817,7 @@ function learnStatusText(status, fallback) {
     practiced: t("已练习", "Practiced"),
     verified: t("独立验收", "Verified"),
     retained: t("复习通过", "Retained"),
+    skipped: t("暂不学", "Deferred"),
   };
   return map[status] || status || "";
 }
@@ -3834,7 +4883,25 @@ function renderStudy() {
     return svg;
   }
 
-  let viewMode = questions.length >= 6 ? "quiz" : (hasPath ? "path" : "notes"); // path | notes | flashcards | quiz | mistakes
+  const misconceptions = Array.isArray(data.misconceptions) ? data.misconceptions : [];
+  const walkthroughs = Array.isArray(data.walkthroughs) ? data.walkthroughs : [];
+  const deferred = Array.isArray(data.deferred) ? data.deferred : [];
+  const hasResume = Boolean(data.resume && typeof data.resume.whereWeLeftOff === "string" && data.resume.whereWeLeftOff.trim());
+  const hasConceptSignals = hasResume || misconceptions.length > 0 || walkthroughs.length > 0
+    || Boolean(data.graph?.nodes?.length) || items.some(it => Boolean(it.aha || it.attempt));
+  const isFeynmanSet = questions.length > 0 && questions.every(q => q.kind === "feynman" || (!q.options && questions.length <= 5));
+
+  let viewMode = data.studyMode === "path" && hasPath
+    ? "path"
+    : data.studyMode === "concept"
+      ? "notes"
+      : hasPath
+        ? "path"
+        : items.length > 0 || hasConceptSignals
+          ? "notes"
+          : questions.length
+            ? "quiz"
+            : "notes"; // path | notes | flashcards | quiz | mistakes
   let filterPending = false;
   let activeGroup = "";
   let searchQuery = "";
@@ -3908,7 +4975,10 @@ function renderStudy() {
     return steps.length >= 2 ? steps : [];
   }
 
+  const isChatMistake = q => typeof q?.userMistake === "string" && q.userMistake.trim().length > 0;
+
   function applyQuizFilter(baseList, mode) {
+    if (mode === "chatMistake") return baseList.filter(isChatMistake);
     if (mode === "unseen") return baseList.filter(q => !progress.get("grade:" + q.id));
     if (mode === "mcq") return baseList.filter(q => Array.isArray(q.options) && q.options.length > 0);
     if (mode === "free") return baseList.filter(q => !Array.isArray(q.options) || q.options.length === 0);
@@ -3925,13 +4995,28 @@ function renderStudy() {
   }
 
   const isTopicDone = item => progress.get("topic:" + item.id) === "yes";
-  const mistakesOf = () => questions.filter(q => progress.get("grade:" + q.id) === "retry");
+  const mistakesOf = () => questions.filter(q => {
+    const g = progress.get("grade:" + q.id);
+    return g === "retry" || (!g && isChatMistake(q));
+  });
 
-  // Persistent Two-Column Study Sidebar (shared across Quiz / Mistakes / Notes / Flashcards / Path)
+  // Persistent Two-Column Study Sidebar + Bidirectional Split Workbench (Notes <-> Quiz)
+  const pageShell = document.querySelector(".page-shell");
   const hasStudySidebar = questions.length > 0 || flashcards.length > 0 || items.length >= 2 || hasPath;
   const narrowMedia = window.matchMedia?.("(max-width: 960px)");
+  const splitWideMedia = window.matchMedia?.("(max-width: 1320px)");
   let sidebarCollapsed;
+  let splitNoteTopicId = "";
+  let splitQuiz = null;
+  let activeSplitSync = null;
+
+  const isSplitOpen = () => (viewMode === "notes" && Boolean(splitQuiz && splitQuiz.queue.length))
+    || ((viewMode === "quiz" || viewMode === "mistakes") && !quizFinished && quizQueue.length > 0 && Boolean(splitNoteTopicId && topicMap.has(splitNoteTopicId)));
+
   function applyStudySidebar() {
+    const splitOpen = isSplitOpen();
+    pageShell?.classList.toggle("is-split-open", splitOpen);
+    layoutGrid.classList.toggle("has-split", splitOpen);
     if (!hasStudySidebar) {
       tocAside.hidden = true;
       tocToggleBtn.hidden = true;
@@ -3939,7 +5024,8 @@ function renderStudy() {
       syncTopbarVisibility();
       return;
     }
-    const show = !(sidebarCollapsed ?? narrowMedia?.matches ?? false);
+    const autoCollapseForSplit = splitOpen && Boolean(splitWideMedia?.matches);
+    const show = !(sidebarCollapsed ?? (autoCollapseForSplit || Boolean(narrowMedia?.matches)));
     tocAside.hidden = !show;
     layoutGrid.classList.toggle("has-toc", show);
     tocToggleBtn.hidden = false;
@@ -3954,6 +5040,7 @@ function renderStudy() {
       applyStudySidebar();
     };
     narrowMedia?.addEventListener?.("change", applyStudySidebar);
+    splitWideMedia?.addEventListener?.("change", applyStudySidebar);
   }
   tocAside.replaceChildren();
   const sidebarCard = hasStudySidebar ? el("div", undefined, tocAside, "surface-card study-sidebar") : null;
@@ -3970,13 +5057,13 @@ function renderStudy() {
     return btn;
   }
 
-  const tabQuiz = questions.length ? makeNavBtn("quiz", t("刷题", "Practice Quiz")) : null;
-  const tabMistakes = questions.length ? makeNavBtn("mistakes", t("错题", "Mistakes")) : null;
+  const tabNotes = makeNavBtn("notes", hasConceptSignals ? t("学习精讲", "Study Map") : t("精讲", "Study Notes"));
+  const tabQuiz = questions.length ? makeNavBtn("quiz", isFeynmanSet ? t("自检", "Self-Check") : t("刷题", "Practice Quiz")) : null;
+  const tabMistakes = questions.length ? makeNavBtn("mistakes", isFeynmanSet ? t("薄弱项", "To Review") : t("错题", "Mistakes")) : null;
   let mistakeBadge = null;
   if (tabMistakes) {
     mistakeBadge = el("span", "0", tabMistakes, "tab-badge");
   }
-  const tabNotes = makeNavBtn("notes", t("精讲", "Study Notes"));
   const tabFlash = flashcards.length ? makeNavBtn("flashcards", t("闪卡", "Flashcards")) : null;
   const tabPath = hasPath ? makeNavBtn("path", t("学习路线", "Learning Path"), "is-wide") : null;
   navHost.hidden = navHost.childElementCount <= 1;
@@ -4004,15 +5091,25 @@ function renderStudy() {
       btn.addEventListener("click", () => {
         if (narrowMedia?.matches) { sidebarCollapsed = true; applyStudySidebar(); }
         viewMode = "notes";
-        if (id !== "__graph__" && activeGroup && groupOfTopic(id) !== activeGroup) activeGroup = "";
+        if (!id.startsWith("__") && activeGroup && groupOfTopic(id) !== activeGroup) activeGroup = "";
         renderActiveView();
         toc.setActive(id);
-        if (id === "__graph__") pulseCard(document.getElementById("section-graph"));
+        const specialTargets = {
+          __resume__: "section-resume",
+          __graph__: "section-graph",
+          __misconceptions__: "section-misconceptions",
+          __walkthroughs__: "section-walkthroughs",
+          __deferred__: "section-deferred",
+        };
+        if (specialTargets[id]) pulseCard(document.getElementById(specialTargets[id]));
         else pulseCard(document.getElementById("topic-" + id));
       });
       notesLinkMap.set(id, btn);
     };
-    if (data.graph?.nodes?.length) addNoteLink("__graph__", data.graph.title || t("关系图", "Concept map"), list);
+    if (hasResume) addNoteLink("__resume__", t("上次学到这", "Where I left off"), list);
+    if (data.graph?.nodes?.length) addNoteLink("__graph__", data.graph.title || t("学习足迹图", "Learning map"), list);
+    if (misconceptions.length) addNoteLink("__misconceptions__", t("误解与顿悟", "Misconceptions"), list);
+    if (walkthroughs.length) addNoteLink("__walkthroughs__", t("机制推演", "Walkthroughs"), list);
     for (const item of items) {
       const group = item.group;
       if (group && !notesGroupLists.has(group)) {
@@ -4023,6 +5120,7 @@ function renderStudy() {
       }
       addNoteLink(item.id, item.title, notesGroupLists.get(group) ?? list);
     }
+    if (deferred.length) addNoteLink("__deferred__", t("暂不学边界", "Deferred topics"), list);
   }
   const sideDynamicWrap = sideBody ? el("div", undefined, sideBody, "side-matrix-wrap") : null;
 
@@ -4052,7 +5150,7 @@ function renderStudy() {
     setItems(visible, _pending, showGraph) {
       const ids = new Set(visible.map(item => item.id));
       for (const [id, btn] of notesLinkMap) {
-        btn.parentElement.hidden = id === "__graph__" ? !showGraph : !ids.has(id);
+        btn.parentElement.hidden = id.startsWith("__") ? !showGraph : !ids.has(id);
       }
       for (const groupItems of notesGroupLists.values()) {
         groupItems.closest("li").hidden = [...groupItems.children].every(row => row.hidden);
@@ -4224,6 +5322,8 @@ function renderStudy() {
     if (viewMode === "quiz" || viewMode === "mistakes" || viewMode === "flashcards") {
       returnToPractice = { mode: viewMode, quizIdx, flashIdx };
     }
+    splitNoteTopicId = "";
+    splitQuiz = null;
     viewMode = "notes";
     filterPending = false;
     activeGroup = "";
@@ -4236,6 +5336,8 @@ function renderStudy() {
 
   function startQuiz(list, mode, title, resumeId, opts = {}) {
     clearAutoAdvance();
+    splitQuiz = null;
+    if (opts.clearSplitNote) splitNoteTopicId = "";
     quizBasePool = list;
     quizFilterMode = opts.filterMode ?? "all";
     quizSprint = Boolean(opts.sprint);
@@ -4256,11 +5358,11 @@ function renderStudy() {
     if (document.documentElement) document.documentElement.scrollTop = 0;
     if (document.body) document.body.scrollTop = 0;
   };
-  tabPath?.addEventListener("click", () => { returnToPractice = null; viewMode = "path"; renderActiveView(); resetScrollTop(); });
-  tabNotes?.addEventListener("click", () => { returnToPractice = null; viewMode = "notes"; renderActiveView(); resetScrollTop(); });
-  tabFlash?.addEventListener("click", () => { viewMode = "flashcards"; flashFlipped = false; renderActiveView(); resetScrollTop(); });
-  tabQuiz?.addEventListener("click", () => { startQuiz(questions, "quiz", t("全部题目", "All Questions"), progress.get("current"), { group: "", customTopic: false }); resetScrollTop(); });
-  tabMistakes?.addEventListener("click", () => { startQuiz(mistakesOf(), "mistakes", t("错题重练", "Mistake Review")); resetScrollTop(); });
+  tabPath?.addEventListener("click", () => { returnToPractice = null; splitQuiz = null; splitNoteTopicId = ""; viewMode = "path"; renderActiveView(); resetScrollTop(); });
+  tabNotes?.addEventListener("click", () => { returnToPractice = null; splitNoteTopicId = ""; viewMode = "notes"; renderActiveView(); resetScrollTop(); });
+  tabFlash?.addEventListener("click", () => { splitQuiz = null; splitNoteTopicId = ""; viewMode = "flashcards"; flashFlipped = false; renderActiveView(); resetScrollTop(); });
+  tabQuiz?.addEventListener("click", () => { startQuiz(questions, "quiz", t("全部题目", "All Questions"), progress.get("current"), { group: "", customTopic: false, clearSplitNote: true }); resetScrollTop(); });
+  tabMistakes?.addEventListener("click", () => { startQuiz(mistakesOf(), "mistakes", t("错题重练", "Mistake Review"), undefined, { clearSplitNote: true }); resetScrollTop(); });
 
   searchInput.addEventListener("input", () => {
     searchQuery = searchInput.value.trim().toLowerCase();
@@ -4493,13 +5595,501 @@ function renderStudy() {
     });
   }
 
+  function renderResumeCard(parent) {
+    if (!hasResume) return;
+    const resume = data.resume;
+    const card = el("section", undefined, parent, "surface-card resume-card");
+    card.id = "section-resume";
+    const top = el("div", undefined, card, "resume-top");
+    el("span", t("认知恢复 · 上次学到这", "Where you left off"), top, "resume-kicker");
+    const lead = el("p", undefined, card, "resume-lead");
+    appendInline(lead, resume.whereWeLeftOff);
+    if (resume.cite?.length) appendCitations(lead, resume.cite);
+
+    // Status distribution meter across items
+    const counts = { ok: 0, warn: 0, info: 0, muted: 0 };
+    for (const item of items) {
+      const st = isTopicDone(item) ? "retained" : (item.status || "planned");
+      if (st === "verified" || st === "retained") counts.ok++;
+      else if (st === "practiced" || st === "next") counts.warn++;
+      else if (st === "taught") counts.info++;
+      else counts.muted++;
+    }
+    const total = Math.max(1, items.length);
+    if (items.length > 0) {
+      const meterWrap = el("div", undefined, card, "resume-meter-wrap");
+      const bar = el("div", undefined, meterWrap, "resume-meter");
+      bar.setAttribute("aria-hidden", "true");
+      for (const [key, cls] of [["ok", "is-ok"], ["warn", "is-warn"], ["info", "is-info"], ["muted", "is-muted"]]) {
+        if (counts[key] > 0) {
+          const seg = el("div", undefined, bar, "resume-meter-seg " + cls);
+          seg.style.width = `${(counts[key] / total) * 100}%`;
+        }
+      }
+      const legend = el("div", undefined, meterWrap, "resume-meter-legend");
+      for (const [key, cls, label] of [
+        ["ok", "is-ok", t("已掌握", "Mastered")],
+        ["warn", "is-warn", t("练习/纠偏中", "Practiced")],
+        ["info", "is-info", t("已讲解", "Taught")],
+        ["muted", "is-muted", t("待学/暂不学", "Planned / Skipped")],
+      ]) {
+        if (!counts[key]) continue;
+        const item = el("span", undefined, legend, "resume-legend-item");
+        el("span", undefined, item, "resume-legend-dot " + cls);
+        el("span", `${label} ${counts[key]}`, item);
+      }
+    }
+
+    if (Array.isArray(resume.openQuestions) && resume.openQuestions.length) {
+      const openBox = el("div", undefined, card, "resume-open-block");
+      el("span", t("对话里留下的待解疑问", "Open questions from your chat"), openBox, "resume-open-title");
+      const ul = el("ul", undefined, openBox, "resume-open-list");
+      for (const qText of resume.openQuestions) {
+        appendInline(el("li", undefined, ul), qText);
+      }
+    }
+
+    if (resume.nextFocus || questions.length || hasPath) {
+      const foot = el("div", undefined, card, "resume-foot");
+      if (resume.nextFocus) {
+        const nextP = el("p", undefined, foot, "resume-next-copy");
+        el("strong", t("下次续学：", "Next focus: "), nextP);
+        appendInline(nextP, resume.nextFocus);
+      }
+      const actions = el("div", undefined, foot, "quiz-nav-group");
+      const currentMistakes = mistakesOf();
+      if (currentMistakes.length) {
+        makeBtn(
+          actions,
+          t(`重练错题 (${currentMistakes.length})`, `Review mistakes (${currentMistakes.length})`),
+          () => { startQuiz(currentMistakes, "mistakes", t("错题重练", "Mistake Review")); resetScrollTop(); },
+          "btn btn-primary btn-sm",
+        );
+      }
+      if (questions.length) {
+        makeBtn(
+          actions,
+          isFeynmanSet ? t(`开始自检 (${questions.length})`, `Self-check (${questions.length})`) : t(`开始练习 (${questions.length})`, `Practice (${questions.length})`),
+          () => { startQuiz(questions, "quiz", isFeynmanSet ? t("概念自检", "Self-Check") : t("全部题目", "All Questions"), progress.get("current"), { group: "", customTopic: false }); resetScrollTop(); },
+          currentMistakes.length ? "btn btn-soft btn-sm" : "btn btn-primary btn-sm",
+        );
+      }
+      if (hasPath) {
+        makeBtn(actions, t("查看学习路线", "View path"), () => { viewMode = "path"; renderActiveView(); }, "btn btn-soft btn-sm");
+      }
+    }
+  }
+
+  function renderMisconceptionsSection(parent) {
+    if (!misconceptions.length) return;
+    const sec = el("section", undefined, parent, "study-section-block");
+    sec.id = "section-misconceptions";
+    const head = el("div", undefined, sec, "study-section-head");
+    el("h2", t("误解与顿悟轨迹", "Misconceptions → Breakthroughs"), head);
+    el("p", t("还原你在对话里卡壳又想通的关键瞬间", "Key moments where your mental model shifted"), head, "study-section-sub");
+    const grid = el("div", undefined, sec, "misconception-grid");
+    for (const mc of misconceptions) {
+      const card = el("article", undefined, grid, "surface-card misconception-card");
+      const ch = el("div", undefined, card, "misconception-head");
+      const h3 = el("h3", mc.title, ch);
+      if (mc.cite?.length) appendCitations(h3, mc.cite);
+      if (mc.topic && topicMap.has(mc.topic)) {
+        makeBtn(ch, topicMap.get(mc.topic).title + " →", () => jumpToTopic(mc.topic), "btn btn-soft btn-sm");
+      }
+      const split = el("div", undefined, card, "misconception-split");
+      const beforePane = el("div", undefined, split, "mc-pane is-before");
+      el("span", t("当时的误解 / 卡点", "Earlier misconception"), beforePane, "mc-label");
+      renderRichText(beforePane, mc.before).classList.add("ui-prose");
+      const afterPane = el("div", undefined, split, "mc-pane is-after");
+      el("span", t("纠偏后的理解", "Corrected mental model"), afterPane, "mc-label");
+      renderRichText(afterPane, mc.after).classList.add("ui-prose");
+      if (mc.trigger) {
+        const trig = el("div", undefined, card, "mc-trigger");
+        el("strong", t("顿悟转折：", "What made it click: "), trig);
+        appendInline(trig, mc.trigger);
+      }
+    }
+  }
+
+  function renderWalkthroughsSection(parent) {
+    if (!walkthroughs.length) return;
+    const sec = el("section", undefined, parent, "study-section-block");
+    sec.id = "section-walkthroughs";
+    const head = el("div", undefined, sec, "study-section-head");
+    el("h2", t("机制与推导步进", "Interactive Walkthroughs"), head);
+    el("p", t("按步骤拆解复杂机制或推导过程", "Step through mechanisms and derivations one change at a time"), head, "study-section-sub");
+
+    for (const wt of walkthroughs) {
+      const steps = Array.isArray(wt.steps) ? wt.steps : [];
+      if (!steps.length) continue;
+      const card = el("article", undefined, sec, "surface-card walkthrough-card");
+      const wh = el("div", undefined, card, "walkthrough-head");
+      el("h3", wt.title, wh);
+      if (wt.subtitle) el("p", wt.subtitle, wh, "study-section-sub");
+      const stepper = el("div", undefined, card, "walkthrough-stepper");
+      stepper.setAttribute("role", "group");
+      stepper.setAttribute("aria-label", wt.title);
+      const stage = el("div", undefined, card, "walkthrough-stage");
+      stage.setAttribute("aria-live", "polite");
+      const foot = el("div", undefined, card, "walkthrough-foot");
+      let activeStep = 0;
+
+      const pills = steps.map((st, idx) => {
+        const b = el("button", `${String(idx + 1).padStart(2, "0")} ${st.label}`, stepper, "walkthrough-step-pill");
+        b.type = "button";
+        b.addEventListener("click", () => showStep(idx));
+        return b;
+      });
+      const prevBtn = makeBtn(foot, t("← 上一步", "← Prev"), () => showStep(activeStep - 1), "btn btn-sm");
+      const counter = el("span", "", foot, "stepper-progress");
+      const nextBtn = makeBtn(foot, t("下一步 →", "Next →"), () => showStep(activeStep + 1), "btn btn-primary btn-sm");
+
+      function showStep(idx) {
+        activeStep = Math.max(0, Math.min(steps.length - 1, idx));
+        pills.forEach((b, i) => b.setAttribute("aria-pressed", String(i === activeStep)));
+        const st = steps[activeStep];
+        stage.replaceChildren();
+        const h4 = el("h4", st.title, stage);
+        if (st.cite?.length) appendCitations(h4, st.cite);
+        renderRichText(stage, st.body).classList.add("ui-prose");
+        if (st.highlight) {
+          const hi = el("div", undefined, stage, "walkthrough-highlight");
+          appendInline(hi, st.highlight);
+        }
+        if (st.code) {
+          el("code", st.code, el("pre", undefined, stage, "walkthrough-code"));
+        }
+        counter.textContent = `${activeStep + 1} / ${steps.length}`;
+        prevBtn.disabled = activeStep === 0;
+        nextBtn.disabled = activeStep === steps.length - 1;
+      }
+      showStep(0);
+    }
+  }
+
+  function renderDeferredSection(parent) {
+    if (!deferred.length) return;
+    const sec = el("section", undefined, parent, "surface-card deferred-card");
+    sec.id = "section-deferred";
+    const head = el("div", undefined, sec, "study-section-head");
+    el("h2", t("明确暂不学", "Explicitly deferred"), head);
+    el("p", t("对话中决定先放一放，保持当前学习聚焦", "Set aside intentionally to stay focused"), head, "study-section-sub");
+    const ul = el("ul", undefined, sec, "deferred-list");
+    for (const item of deferred) {
+      const li = el("li", undefined, ul, "deferred-item");
+      el("strong", item.label, li);
+      if (item.reason) el("span", "· " + item.reason, li, "deferred-reason");
+      if (item.cite?.length) appendCitations(li, item.cite);
+    }
+  }
+
+  function renderConceptCard(parent, item, opts = {}) {
+    const inSplit = Boolean(opts.inSplit);
+    const card = el("article", undefined, parent, "reading-row note-card");
+    card.id = "topic-" + item.id;
+    card.dataset.topicId = item.id;
+    const head = el("div", undefined, card, "card-head");
+    const titleRow = el("div", undefined, head, "card-title-row");
+    el(inSplit ? "h3" : "h2", item.title, titleRow);
+    if (item.tags?.length || (item.status && (!item.statusText || item.statusText.length <= 12))) {
+      const tags = el("div", undefined, head, "tag-row");
+      if (item.status) appendLearnStatus(tags, item.status, item.statusText && item.statusText.length <= 12 ? item.statusText : undefined);
+      for (const tag of item.tags ?? []) el("span", tag, tags, "tag-pill");
+    }
+
+    renderRichText(card, item.body, item.cite).classList.add("ui-prose");
+
+    if (item.aha && item.aha.breakthrough) {
+      const ahaBox = el("div", undefined, card, "note-aha-box");
+      const kicker = el("span", t("对话里的顿悟", "Breakthrough from your chat"), ahaBox, "note-aha-kicker");
+      if (item.aha.cite?.length) appendCitations(kicker, item.aha.cite);
+      if (item.aha.question) {
+        const qp = el("p", undefined, ahaBox, "note-aha-meta");
+        el("strong", t("你当时问：", "You asked: "), qp);
+        appendInline(qp, item.aha.question);
+      }
+      if (item.aha.misconception) {
+        const mp = el("p", undefined, ahaBox, "note-aha-meta");
+        el("strong", t("原先卡点：", "Earlier confusion: "), mp);
+        appendInline(mp, item.aha.misconception);
+      }
+      renderRichText(ahaBox, item.aha.breakthrough).classList.add("ui-prose");
+    }
+
+    if (item.attempt && item.attempt.before && item.attempt.after) {
+      const attBox = el("div", undefined, card, "note-attempt-box");
+      const attHead = el("div", undefined, attBox, "note-attempt-head");
+      const titleSpan = el("span", item.attempt.label || t("你的尝试 vs 订正", "Your attempt vs. fix"), attHead);
+      if (item.attempt.cite?.length) appendCitations(titleSpan, item.attempt.cite);
+      const diff = el("div", undefined, attBox, "attempt-diff-grid");
+      const bPane = el("div", undefined, diff, "attempt-pane is-before");
+      el("span", t("你的原写法", "Your original"), bPane, "mc-label");
+      if (item.attempt.isCode) el("code", item.attempt.before, el("pre", undefined, bPane));
+      else renderRichText(bPane, item.attempt.before).classList.add("ui-prose");
+      const aPane = el("div", undefined, diff, "attempt-pane is-after");
+      el("span", t("订正后", "Corrected"), aPane, "mc-label");
+      if (item.attempt.isCode) el("code", item.attempt.after, el("pre", undefined, aPane));
+      else renderRichText(aPane, item.attempt.after).classList.add("ui-prose");
+      if (item.attempt.reason) {
+        const rp = el("p", undefined, attBox, "attempt-reason");
+        el("strong", t("错因与改法：", "Why it changed: "), rp);
+        appendInline(rp, item.attempt.reason);
+      }
+    }
+
+    const foot = el("div", undefined, card, "card-foot");
+    const checked = isTopicDone(item);
+    const label = el("label", undefined, foot, "mastery-toggle" + (checked ? " is-checked" : ""));
+    const cb = el("input", undefined, label);
+    cb.type = "checkbox";
+    cb.checked = checked;
+    el("span", checked ? t("已掌握", "Mastered") : t("标记已掌握", "Mark mastered"), label);
+    cb.addEventListener("change", () => {
+      save("topic:" + item.id, cb.checked ? "yes" : "no");
+      label.classList.toggle("is-checked", cb.checked);
+      label.lastChild.textContent = cb.checked ? t("已掌握", "Mastered") : t("标记已掌握", "Mark mastered");
+      toc.refresh();
+      if (!inSplit && filterPending && cb.checked) renderNotes();
+    });
+
+    let practiceBtn = null;
+    if (!inSplit) {
+      const related = questions.filter(q => q.topic === item.id);
+      if (related.length) {
+        practiceBtn = makeBtn(
+          foot,
+          t(`练习 (${related.length})`, `Practice (${related.length})`),
+          () => opts.onPractice?.(item, related),
+          "btn btn-soft btn-sm",
+        );
+        practiceBtn.dataset.practiceTopic = item.id;
+      }
+    }
+    return { card, practiceBtn };
+  }
+
+  function renderQuizCard(parent, ctx) {
+    const q = ctx.queue[ctx.getIdx()];
+    if (!q) return {};
+    save("current", q.id);
+    const topicObj = topicMap.get(q.topic);
+    const isFeynman = q.kind === "feynman";
+    const kindText = q.options ? t("选择", "MCQ") : isFeynman ? t("费曼自检", "Feynman") : t("解答", "Written");
+
+    const card = el("div", undefined, parent, "quiz-card");
+    const cardHead = el("div", undefined, card, "quiz-card-head quiz-top");
+    let topicChip = null;
+    if (!ctx.isSplit && topicObj) {
+      const chipLabel = topicObj.group
+        ? `${topicObj.group} · ${topicObj.title}`
+        : topicObj.title;
+      topicChip = makeBtn(cardHead, chipLabel, () => ctx.onToggleConcept?.(topicObj), "quiz-topic-chip");
+      topicChip.setAttribute("aria-label", t("分屏对照知识点 ", "Split view concept ") + topicObj.title);
+    } else {
+      el("span", ctx.title, cardHead, "quiz-title-meta");
+    }
+    const kindPill = el("span", "", cardHead, "quiz-kind-pill quiz-title-meta");
+
+    function refreshQuizHeader() {
+      const g = progress.get("grade:" + q.id);
+      const pos = `${ctx.getIdx() + 1} / ${ctx.queue.length}`;
+      kindPill.textContent = g === "done"
+        ? t(`${pos} · ${kindText} · 已掌握`, `${pos} · ${kindText} · Mastered`)
+        : g === "retry"
+          ? t(`${pos} · ${kindText} · 待重练`, `${pos} · ${kindText} · Retry`)
+          : `${pos} · ${kindText}`;
+      kindPill.className = "quiz-kind-pill quiz-title-meta" + (g === "done" ? " is-done" : g === "retry" ? " is-retry" : "");
+      if (!ctx.isSplit) renderStudySidebarBody();
+    }
+    refreshQuizHeader();
+
+    const promptWrap = el("div", undefined, card, "quiz-prompt");
+    renderRichText(promptWrap, q.prompt).classList.add("ui-prose");
+
+    if (q.formula) {
+      const formulaBox = el("div", undefined, card, "formula-box");
+      formulaBox.setAttribute("aria-label", t("公式", "Formula"));
+      appendMathText(formulaBox, q.formula);
+    }
+
+    if (q.hint) {
+      const hintBox = el("details", undefined, card, "hint-box");
+      el("summary", t("思路提示", "Hint"), hintBox);
+      const hintBody = el("div", undefined, hintBox, "hint-body");
+      renderRichText(hintBody, q.hint).classList.add("ui-prose");
+    }
+
+    const feedbackBox = el("div", undefined, card, "quiz-feedback");
+    feedbackBox.hidden = true;
+    feedbackBox.setAttribute("aria-live", "polite");
+
+    let answered = false;
+    const optionButtons = [];
+    const writtenSteps = !q.options ? splitNumberedSteps(q.explanation) : [];
+    let revealedSteps = 0;
+
+    function scheduleAutoNext() {
+      if (!autoAdvance) return;
+      clearAutoAdvance();
+      autoAdvanceTimer = setTimeout(() => {
+        autoAdvanceTimer = null;
+        if (ctx.getIdx() < ctx.queue.length - 1) ctx.setIdx(ctx.getIdx() + 1);
+        else ctx.setFinished(true);
+        ctx.rerender();
+      }, 520);
+    }
+
+    function showFeedback(result, chosenIndex, stepLimit = null) {
+      feedbackBox.hidden = false;
+      feedbackBox.replaceChildren();
+      feedbackBox.className = "quiz-feedback" + (result === "done" ? " is-ok" : result === "retry" ? " is-retry" : "");
+      if (result) {
+        save("grade:" + q.id, result);
+        ctx.results.set(q.id, result);
+        syncTabs();
+        refreshQuizHeader();
+        const banner = el("div", undefined, feedbackBox, "feedback-banner");
+        const statusWrap = el("span", undefined, banner, "quiz-nav-group");
+        statusWrap.style.alignItems = "center";
+        statusWrap.style.gap = "6px";
+        statusWrap.append(makeSvgIcon(result === "done" ? "check" : "x"));
+        el("span", result === "done" ? t("已掌握", "Mastered") : t("已记入错题", "Saved to mistakes"), statusWrap);
+      }
+      if (q.options) {
+        answered = true;
+        optionButtons.forEach((b, idx) => {
+          b.disabled = true;
+          if (idx === q.correct) b.classList.add("is-correct");
+          else if (idx === chosenIndex && idx !== q.correct) b.classList.add("is-wrong");
+        });
+      }
+      const partialSteps = !q.options && stepLimit && stepLimit < writtenSteps.length;
+      if (q.userMistake && (!partialSteps || stepLimit === 1)) {
+        const mr = el("div", undefined, feedbackBox, "quiz-mistake-recall");
+        el("strong", t("你上次在对话里栽在这：", "Your previous mistake in chat:"), mr);
+        appendInline(mr, q.userMistake);
+      }
+      const bodyText = partialSteps ? writtenSteps.slice(0, stepLimit).join("\n") : q.explanation;
+      renderRichText(feedbackBox, bodyText, partialSteps ? undefined : q.cite).classList.add("reading-prose");
+
+      if (partialSteps) {
+        const stepBar = el("div", undefined, feedbackBox, "quiz-step-bar");
+        const nextStepBtn = makeBtn(
+          stepBar,
+          t(`下一步 (${stepLimit + 1}/${writtenSteps.length})`, `Next step (${stepLimit + 1}/${writtenSteps.length})`),
+          () => {
+            revealedSteps = stepLimit + 1;
+            showFeedback(null, undefined, revealedSteps);
+          },
+          "btn btn-primary btn-sm quiz-next-step-btn",
+        );
+        nextStepBtn.setAttribute("data-step-next", "1");
+        makeBtn(
+          stepBar,
+          t("展开全部", "Show all steps"),
+          () => {
+            revealedSteps = writtenSteps.length;
+            showFeedback(null);
+          },
+          "btn btn-soft btn-sm",
+        );
+        return;
+      }
+
+      if (!q.options && !result) {
+        const rateRow = el("div", undefined, feedbackBox, "quiz-rate-row");
+        const retryBtn = makeBtn(rateRow, isFeynman ? t("还模糊", "Still fuzzy") : t("记错题", "Needs review"), () => {
+          showFeedback("retry");
+          scheduleAutoNext();
+        }, "btn btn-warn quiz-rate-retry");
+        retryBtn.setAttribute("aria-keyshortcuts", "1");
+        const doneBtn = makeBtn(rateRow, isFeynman ? t("讲得清", "Can explain") : t("已掌握", "Mastered"), () => {
+          showFeedback("done");
+          scheduleAutoNext();
+        }, "btn btn-ok quiz-rate-done");
+        doneBtn.setAttribute("aria-keyshortcuts", "2");
+      } else if (q.options && result === "done") {
+        scheduleAutoNext();
+      }
+    }
+
+    if (q.options) {
+      const list = el("div", undefined, card, "option-list");
+      q.options.forEach((opt, idx) => {
+        const b = el("button", undefined, list, "option-btn");
+        b.type = "button";
+        if (idx < 9) b.setAttribute("aria-keyshortcuts", String(idx + 1));
+        el("span", String.fromCharCode(65 + idx), b, "option-letter");
+        const optCopy = el("span", undefined, b);
+        appendInline(optCopy, opt);
+        b.addEventListener("click", () => {
+          if (answered) return;
+          showFeedback(idx === q.correct ? "done" : "retry", idx);
+        });
+        optionButtons.push(b);
+      });
+    } else {
+      const revealRow = el("div", undefined, card, "quiz-reveal-row");
+      if (writtenSteps.length >= 2) {
+        const stepBtn = makeBtn(revealRow, t(`逐步看 (${writtenSteps.length} 步)`, `Step by step (${writtenSteps.length})`), () => {
+          revealRow.hidden = true;
+          revealedSteps = 1;
+          showFeedback(null, undefined, 1);
+        }, "btn btn-primary quiz-step-start-btn");
+        stepBtn.setAttribute("data-step-start", "1");
+        makeBtn(revealRow, t("看解析", "Reveal answer"), () => {
+          revealRow.hidden = true;
+          revealedSteps = writtenSteps.length;
+          showFeedback(null);
+        }, "btn btn-soft quiz-reveal-all-btn");
+      } else {
+        makeBtn(revealRow, isFeynman ? t("先想一遍，再对照要点", "Reveal key points") : t("看解析", "Reveal answer"), () => {
+          revealRow.hidden = true;
+          showFeedback(null);
+        }, "btn btn-primary quiz-reveal-all-btn");
+      }
+    }
+
+    const nav = el("div", undefined, card, "quiz-nav");
+    const navBtns = el("div", undefined, nav, "quiz-nav-group");
+    const prevBtn = makeBtn(navBtns, t("← 上一题", "← Previous"), () => {
+      clearAutoAdvance();
+      ctx.setIdx(ctx.getIdx() - 1);
+      ctx.rerender();
+    });
+    prevBtn.disabled = ctx.getIdx() === 0;
+    prevBtn.setAttribute("aria-keyshortcuts", "ArrowLeft");
+    const isLast = ctx.getIdx() === ctx.queue.length - 1;
+    const nextBtn = makeBtn(
+      navBtns,
+      isLast ? t("完成 →", "Finish →") : t("下一题 →", "Next →"),
+      () => {
+        clearAutoAdvance();
+        if (isLast) ctx.setFinished(true);
+        else ctx.setIdx(ctx.getIdx() + 1);
+        ctx.rerender();
+      },
+      "btn btn-primary",
+    );
+    nextBtn.setAttribute("aria-keyshortcuts", "ArrowRight");
+
+    let conceptBtn = null;
+    if (!ctx.isSplit && topicObj) {
+      conceptBtn = makeBtn(nav, t("看知识点", "Review concept"), () => ctx.onToggleConcept?.(topicObj), "btn btn-soft btn-sm");
+    }
+    return { card, topicChip, conceptBtn };
+  }
+
   function renderNotes() {
+    clearAutoAdvance();
+    activeSplitSync = null;
     viewHost.replaceChildren();
     if (returnToPractice) {
       const backBar = el("div", undefined, viewHost, "return-quiz-bar");
       const backBtn = makeBtn(backBar, t("← 返回练习", "← Back to practice"), () => {
         const snap = returnToPractice;
         returnToPractice = null;
+        splitQuiz = null;
         viewMode = snap.mode;
         quizIdx = snap.quizIdx;
         flashIdx = snap.flashIdx;
@@ -4507,12 +6097,26 @@ function renderStudy() {
       }, "btn btn-primary btn-sm");
       backBtn.setAttribute("aria-label", t("返回刚才的练习位置", "Return to previous practice item"));
     }
-    if (data.intro && !hasPath && !searchQuery) {
+    if (!searchQuery && !activeGroup) {
+      renderResumeCard(viewHost);
+    }
+    if (data.intro && !hasPath && !hasResume && !searchQuery) {
       const callout = el("div", undefined, viewHost, "intro-callout");
       renderRichText(callout, data.intro, data.introCite).classList.add("ui-prose");
     }
     if (data.graph && !searchQuery) {
-      renderGraph(viewHost, data.graph, jumpToTopic);
+      renderGraph(viewHost, data.graph, jumpToTopic, node => {
+        const linked = node.topic ? topicMap.get(node.topic) : null;
+        const done = linked ? isTopicDone(linked) : false;
+        return {
+          status: done ? "retained" : (node.status || linked?.status),
+          aha: node.aha || linked?.aha?.breakthrough,
+        };
+      });
+    }
+    if (!searchQuery && !activeGroup) {
+      renderMisconceptionsSection(viewHost);
+      renderWalkthroughsSection(viewHost);
     }
     if (groups.length > 1) {
       const label = el("label", t("主题", "Topic group"), viewHost, "notes-filter");
@@ -4537,6 +6141,8 @@ function renderStudy() {
     toc.setItems(visible, filterPending, !searchQuery);
 
     if (!visible.length) {
+      splitQuiz = null;
+      applyStudySidebar();
       const empty = el("div", undefined, viewHost, "empty-state");
       el("p", searchQuery || activeGroup
         ? t("当前筛选下没有匹配的知识点。", "No concepts match the active filter.")
@@ -4551,50 +6157,130 @@ function renderStudy() {
       return;
     }
 
-    const notes = el("div", undefined, viewHost, "surface-card reading-list");
+    const notesSplitWrap = el("div", undefined, viewHost);
+    const notesPrimary = el("div", undefined, notesSplitWrap, "split-primary");
+    const notes = el("div", undefined, notesPrimary, "surface-card reading-list");
+    const splitCompanion = el("aside", undefined, notesSplitWrap, "split-companion");
+    splitCompanion.setAttribute("aria-label", t("分屏刷题", "Split practice"));
+
+    const cardEntries = new Map();
+    const syncNotesSplitPane = () => {
+      clearAutoAdvance();
+      const open = Boolean(splitQuiz && splitQuiz.queue.length);
+      notesSplitWrap.className = open ? "study-split-grid" : "";
+      splitCompanion.hidden = !open;
+      for (const [id, entry] of cardEntries) {
+        const isActive = open && splitQuiz.topicId === id;
+        entry.card.classList.toggle("is-split-active", isActive);
+        if (entry.practiceBtn) {
+          entry.practiceBtn.classList.toggle("is-split-on", isActive);
+          entry.practiceBtn.setAttribute("aria-pressed", String(isActive));
+        }
+      }
+      applyStudySidebar();
+      splitCompanion.replaceChildren();
+      if (!open) return;
+
+      const head = el("div", undefined, splitCompanion, "split-head");
+      const headLeft = el("div", undefined, head, "split-head-left");
+      el("span", t("分屏刷题", "Split quiz"), headLeft, "split-kicker");
+      el("span", splitQuiz.title, headLeft, "split-title").title = splitQuiz.title;
+      const headActions = el("div", undefined, head, "split-head-actions");
+      makeBtn(headActions, t("全屏刷题", "Full view"), () => {
+        const snap = splitQuiz;
+        const curId = snap.queue[snap.idx]?.id;
+        splitQuiz = null;
+        startQuiz(snap.queue, "quiz", snap.title, curId, { customTopic: true, clearSplitNote: true });
+      }, "btn btn-soft btn-sm");
+      const closeBtn = makeBtn(headActions, "×", () => {
+        splitQuiz = null;
+        syncNotesSplitPane();
+      }, "split-close-btn");
+      closeBtn.setAttribute("aria-label", t("关闭分屏", "Close split view"));
+      closeBtn.title = t("关闭分屏 (Esc)", "Close split view (Esc)");
+
+      const body = el("div", undefined, splitCompanion, "split-body");
+      if (splitQuiz.finished) {
+        const summary = el("div", undefined, body, "quiz-card");
+        el("h3", t("本知识点练习完成", "Topic Practice Complete"), summary);
+        let doneCount = 0;
+        let retryCount = 0;
+        for (const q of splitQuiz.queue) {
+          const res = splitQuiz.results.get(q.id) ?? progress.get("grade:" + q.id);
+          if (res === "done") doneCount++;
+          else if (res === "retry") retryCount++;
+        }
+        const grid = el("div", undefined, summary, "summary-grid");
+        const s1 = el("div", undefined, grid, "summary-stat");
+        el("strong", String(splitQuiz.queue.length), s1);
+        el("small", t("总题数", "Total"), s1);
+        const s2 = el("div", undefined, grid, "summary-stat");
+        el("strong", String(doneCount), s2);
+        el("small", t("已掌握", "Mastered"), s2);
+        const s3 = el("div", undefined, grid, "summary-stat");
+        el("strong", String(retryCount), s3);
+        el("small", t("待重练", "To retry"), s3);
+        const nav = el("div", undefined, summary, "quiz-nav");
+        const left = el("div", undefined, nav, "quiz-nav-group");
+        makeBtn(left, t("再练一遍", "Practice again"), () => {
+          splitQuiz.idx = 0;
+          splitQuiz.finished = false;
+          splitQuiz.results = new Map();
+          syncNotesSplitPane();
+        }, "btn btn-primary btn-sm");
+        makeBtn(nav, t("关闭分屏", "Close"), () => {
+          splitQuiz = null;
+          syncNotesSplitPane();
+        }, "btn btn-soft btn-sm");
+      } else {
+        renderQuizCard(body, {
+          isSplit: true,
+          queue: splitQuiz.queue,
+          title: splitQuiz.title,
+          results: splitQuiz.results,
+          getIdx: () => splitQuiz.idx,
+          setIdx: next => { splitQuiz.idx = next; },
+          isFinished: () => splitQuiz.finished,
+          setFinished: val => { splitQuiz.finished = val; },
+          rerender: syncNotesSplitPane,
+        });
+      }
+    };
+    activeSplitSync = syncNotesSplitPane;
+
     visible.forEach(item => {
-      const card = el("article", undefined, notes, "reading-row note-card");
-      card.id = "topic-" + item.id;
-      const head = el("div", undefined, card, "card-head");
-      const titleRow = el("div", undefined, head, "card-title-row");
-      el("h2", item.title, titleRow);
-      if (item.tags?.length || (item.status && (!item.statusText || item.statusText.length <= 12))) {
-        const tags = el("div", undefined, head, "tag-row");
-        if (item.status) appendLearnStatus(tags, item.status, item.statusText && item.statusText.length <= 12 ? item.statusText : undefined);
-        for (const tag of item.tags ?? []) el("span", tag, tags, "tag-pill");
-      }
-
-      renderRichText(card, item.body, item.cite).classList.add("ui-prose");
-
-      const foot = el("div", undefined, card, "card-foot");
-      const checked = isTopicDone(item);
-      const label = el("label", undefined, foot, "mastery-toggle" + (checked ? " is-checked" : ""));
-      const cb = el("input", undefined, label);
-      cb.type = "checkbox";
-      cb.checked = checked;
-      el("span", checked ? t("已掌握", "Mastered") : t("标记已掌握", "Mark mastered"), label);
-      cb.addEventListener("change", () => {
-        save("topic:" + item.id, cb.checked ? "yes" : "no");
-        label.classList.toggle("is-checked", cb.checked);
-        label.lastChild.textContent = cb.checked ? t("已掌握", "Mastered") : t("标记已掌握", "Mark mastered");
-        toc.refresh();
-        if (filterPending && cb.checked) renderNotes();
+      const entry = renderConceptCard(notes, item, {
+        inSplit: false,
+        onPractice: (topicItem, related) => {
+          if (splitQuiz && splitQuiz.topicId === topicItem.id) {
+            splitQuiz = null;
+            syncNotesSplitPane();
+          } else {
+            splitQuiz = {
+              topicId: topicItem.id,
+              title: topicItem.title,
+              queue: related,
+              idx: 0,
+              finished: false,
+              results: new Map(),
+            };
+            syncNotesSplitPane();
+            entry.card.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+          }
+        },
       });
-
-      const related = questions.filter(q => q.topic === item.id);
-      if (related.length) {
-        makeBtn(
-          foot,
-          t(`练习 (${related.length})`, `Practice (${related.length})`),
-          () => startQuiz(related, "quiz", item.title, undefined, { customTopic: true }),
-          "btn btn-soft btn-sm",
-        );
-      }
+      cardEntries.set(item.id, entry);
     });
+
+    syncNotesSplitPane();
+    if (!searchQuery && !activeGroup) {
+      renderDeferredSection(viewHost);
+    }
   }
 
   function renderQuiz() {
     clearAutoAdvance();
+    activeSplitSync = null;
     viewHost.replaceChildren();
     renderStudySidebarBody();
     const shell = el("section", undefined, viewHost, "quiz-shell");
@@ -4605,10 +6291,12 @@ function renderStudy() {
         const filterStrip = el("div", undefined, shell, "quiz-filter-strip");
         const leftFilters = el("div", undefined, filterStrip, "quiz-filter-group");
         const unseenCount = basePool.filter(q => !progress.get("grade:" + q.id)).length;
+        const chatMistakeCount = basePool.filter(isChatMistake).length;
         const mcqCount = basePool.filter(q => Array.isArray(q.options) && q.options.length > 0).length;
         const freeCount = basePool.length - mcqCount;
         const modes = [
           ["all", t(`全部 (${basePool.length})`, `All (${basePool.length})`)],
+          ...(chatMistakeCount > 0 ? [["chatMistake", t(`原对话错题 (${chatMistakeCount})`, `Chat mistakes (${chatMistakeCount})`)]] : []),
           ["unseen", t(`未做 (${unseenCount})`, `Unseen (${unseenCount})`)],
           ...(mcqCount > 0 && freeCount > 0 ? [
             ["mcq", t(`选择 (${mcqCount})`, `MCQ (${mcqCount})`)],
@@ -4653,6 +6341,7 @@ function renderStudy() {
       }
     }
     if (!quizQueue.length) {
+      applyStudySidebar();
       const empty = el("div", undefined, shell, "empty-state");
       el("p", viewMode === "mistakes"
         ? t("当前没有待重练的错题，继续保持！", "No mistakes left to retry — nice work!")
@@ -4664,12 +6353,13 @@ function renderStudy() {
           startQuiz(quizBasePool.length ? quizBasePool : questions, "quiz", quizTitle, undefined, { group: quizGroup, customTopic: quizCustomTopic, filterMode: "all" });
         }, "btn btn-soft btn-sm");
       } else {
-        makeBtn(empty, t("查看精讲", "Back to notes"), () => { viewMode = "notes"; renderActiveView(); }, "btn btn-soft btn-sm");
+        makeBtn(empty, t("查看精讲", "Back to notes"), () => { splitNoteTopicId = ""; viewMode = "notes"; renderActiveView(); }, "btn btn-soft btn-sm");
       }
       return;
     }
 
     if (quizFinished) {
+      applyStudySidebar();
       const card = el("div", undefined, shell, "quiz-card");
       el("h2", quizSprint ? t("10 题快刷完成", "10-Question Sprint Complete") : t("本轮练习完成", "Practice Round Complete"), card);
       let doneCount = 0;
@@ -4701,199 +6391,96 @@ function renderStudy() {
       } else {
         makeBtn(left, t("再练一轮", "Practice again"), () => startQuiz(quizBasePool.length ? quizBasePool : quizQueue, viewMode, quizTitle, undefined, { group: quizGroup, customTopic: quizCustomTopic, filterMode: quizFilterMode }), "btn");
       }
-      makeBtn(nav, t("看精讲", "Back to notes"), () => { viewMode = "notes"; renderActiveView(); }, "btn btn-soft");
+      makeBtn(nav, t("看精讲", "Back to notes"), () => { splitNoteTopicId = ""; viewMode = "notes"; renderActiveView(); }, "btn btn-soft");
       return;
     }
 
     const q = quizQueue[quizIdx];
-    save("current", q.id);
     const topicObj = topicMap.get(q.topic);
-    const kindText = q.options ? t("选择", "MCQ") : t("解答", "Written");
-
-    const card = el("div", undefined, shell, "quiz-card");
-    const cardHead = el("div", undefined, card, "quiz-card-head quiz-top");
-    if (topicObj) {
-      const chipLabel = topicObj.group
-        ? `${topicObj.group} · ${topicObj.title}`
-        : topicObj.title;
-      const chip = makeBtn(cardHead, chipLabel, () => jumpToTopic(topicObj.id), "quiz-topic-chip");
-      chip.setAttribute("aria-label", t("跳转到知识点 ", "Jump to concept ") + topicObj.title);
-    } else {
-      el("span", quizTitle, cardHead, "quiz-title-meta");
-    }
-    const kindPill = el("span", "", cardHead, "quiz-kind-pill quiz-title-meta");
-
-    function refreshQuizHeader() {
-      const g = progress.get("grade:" + q.id);
-      const pos = `${quizIdx + 1} / ${quizQueue.length}`;
-      kindPill.textContent = g === "done"
-        ? t(`${pos} · ${kindText} · 已掌握`, `${pos} · ${kindText} · Mastered`)
-        : g === "retry"
-          ? t(`${pos} · ${kindText} · 待重练`, `${pos} · ${kindText} · Retry`)
-          : `${pos} · ${kindText}`;
-      kindPill.className = "quiz-kind-pill quiz-title-meta" + (g === "done" ? " is-done" : g === "retry" ? " is-retry" : "");
-      renderStudySidebarBody();
-    }
-    refreshQuizHeader();
-
-    const promptWrap = el("div", undefined, card, "quiz-prompt");
-    renderRichText(promptWrap, q.prompt).classList.add("ui-prose");
-
-    if (q.formula) {
-      const formulaBox = el("div", undefined, card, "formula-box");
-      formulaBox.setAttribute("aria-label", t("公式", "Formula"));
-      appendMathText(formulaBox, q.formula);
+    // Auto-sync open concept split pane to the current question's topic
+    if (splitNoteTopicId && topicObj) {
+      splitNoteTopicId = topicObj.id;
     }
 
-    if (q.hint) {
-      const hintBox = el("details", undefined, card, "hint-box");
-      el("summary", t("思路提示", "Hint"), hintBox);
-      const hintBody = el("div", undefined, hintBox, "hint-body");
-      renderRichText(hintBody, q.hint).classList.add("ui-prose");
-    }
+    const quizSplitWrap = el("div", undefined, shell);
+    const quizPrimary = el("div", undefined, quizSplitWrap, "split-primary");
+    const splitCompanion = el("aside", undefined, quizSplitWrap, "split-companion");
+    splitCompanion.setAttribute("aria-label", t("对照精讲", "Concept reference"));
 
-    const feedbackBox = el("div", undefined, card, "quiz-feedback");
-    feedbackBox.hidden = true;
-    feedbackBox.setAttribute("aria-live", "polite");
+    let syncQuizNoteSplitPane;
+    const refs = renderQuizCard(quizPrimary, {
+      isSplit: false,
+      queue: quizQueue,
+      title: quizTitle,
+      results: quizSessionResults,
+      getIdx: () => quizIdx,
+      setIdx: next => { quizIdx = next; },
+      isFinished: () => quizFinished,
+      setFinished: val => { quizFinished = val; },
+      rerender: renderQuiz,
+      onToggleConcept: targetTopic => {
+        if (!targetTopic) return;
+        if (splitNoteTopicId === targetTopic.id) {
+          splitNoteTopicId = "";
+          syncQuizNoteSplitPane(false);
+        } else {
+          splitNoteTopicId = targetTopic.id;
+          syncQuizNoteSplitPane(true);
+        }
+      },
+    });
 
-    let answered = false;
-    const optionButtons = [];
-    const writtenSteps = !q.options ? splitNumberedSteps(q.explanation) : [];
-    let revealedSteps = 0;
-
-    function scheduleAutoNext() {
-      if (!autoAdvance) return;
-      clearAutoAdvance();
-      autoAdvanceTimer = setTimeout(() => {
-        autoAdvanceTimer = null;
-        if (quizIdx < quizQueue.length - 1) quizIdx++;
-        else quizFinished = true;
-        renderQuiz();
-      }, 520);
-    }
-
-    function showFeedback(result, chosenIndex, stepLimit = null) {
-      feedbackBox.hidden = false;
-      feedbackBox.replaceChildren();
-      feedbackBox.className = "quiz-feedback" + (result === "done" ? " is-ok" : result === "retry" ? " is-retry" : "");
-      if (result) {
-        save("grade:" + q.id, result);
-        quizSessionResults.set(q.id, result);
-        syncTabs();
-        refreshQuizHeader();
-        const banner = el("div", undefined, feedbackBox, "feedback-banner");
-        const statusWrap = el("span", undefined, banner, "quiz-nav-group");
-        statusWrap.style.alignItems = "center";
-        statusWrap.style.gap = "6px";
-        statusWrap.append(makeSvgIcon(result === "done" ? "check" : "x"));
-        el("span", result === "done" ? t("已掌握", "Mastered") : t("已记入错题", "Saved to mistakes"), statusWrap);
+    syncQuizNoteSplitPane = (shouldScroll = false) => {
+      const activeTopic = splitNoteTopicId ? topicMap.get(splitNoteTopicId) : null;
+      const open = Boolean(activeTopic);
+      quizSplitWrap.className = open ? "study-split-grid" : "";
+      splitCompanion.hidden = !open;
+      if (refs.conceptBtn) {
+        refs.conceptBtn.classList.toggle("is-split-on", open);
+        refs.conceptBtn.setAttribute("aria-pressed", String(open));
       }
-      if (q.options) {
-        answered = true;
-        optionButtons.forEach((b, idx) => {
-          b.disabled = true;
-          if (idx === q.correct) b.classList.add("is-correct");
-          else if (idx === chosenIndex && idx !== q.correct) b.classList.add("is-wrong");
+      if (refs.topicChip) {
+        refs.topicChip.setAttribute("aria-pressed", String(open && activeTopic?.id === topicObj?.id));
+      }
+      applyStudySidebar();
+      splitCompanion.replaceChildren();
+      if (!open) return;
+
+      const head = el("div", undefined, splitCompanion, "split-head");
+      const headLeft = el("div", undefined, head, "split-head-left");
+      el("span", t("对照精讲", "Concept"), headLeft, "split-kicker");
+      if (items.length > 1) {
+        const sel = el("select", undefined, headLeft, "split-topic-select");
+        sel.setAttribute("aria-label", t("切换对照知识点", "Switch concept"));
+        for (const it of items) {
+          const opt = el("option", it.group ? `${it.group} · ${it.title}` : it.title, sel);
+          opt.value = it.id;
+        }
+        sel.value = activeTopic.id;
+        sel.addEventListener("change", () => {
+          splitNoteTopicId = sel.value;
+          syncQuizNoteSplitPane(false);
         });
-      }
-      const partialSteps = !q.options && stepLimit && stepLimit < writtenSteps.length;
-      const bodyText = partialSteps ? writtenSteps.slice(0, stepLimit).join("\n") : q.explanation;
-      renderRichText(feedbackBox, bodyText, partialSteps ? undefined : q.cite).classList.add("reading-prose");
-
-      if (partialSteps) {
-        const stepBar = el("div", undefined, feedbackBox, "quiz-step-bar");
-        const nextStepBtn = makeBtn(
-          stepBar,
-          t(`下一步 (${stepLimit + 1}/${writtenSteps.length})`, `Next step (${stepLimit + 1}/${writtenSteps.length})`),
-          () => {
-            revealedSteps = stepLimit + 1;
-            showFeedback(null, undefined, revealedSteps);
-          },
-          "btn btn-primary btn-sm quiz-next-step-btn",
-        );
-        nextStepBtn.setAttribute("data-step-next", "1");
-        makeBtn(
-          stepBar,
-          t("展开全部", "Show all steps"),
-          () => {
-            revealedSteps = writtenSteps.length;
-            showFeedback(null);
-          },
-          "btn btn-soft btn-sm",
-        );
-        return;
-      }
-
-      if (!q.options && !result) {
-        const rateRow = el("div", undefined, feedbackBox, "quiz-rate-row");
-        const retryBtn = makeBtn(rateRow, t("记错题", "Needs review"), () => {
-          showFeedback("retry");
-          scheduleAutoNext();
-        }, "btn btn-warn quiz-rate-retry");
-        retryBtn.setAttribute("aria-keyshortcuts", "1");
-        const doneBtn = makeBtn(rateRow, t("已掌握", "Mastered"), () => {
-          showFeedback("done");
-          scheduleAutoNext();
-        }, "btn btn-ok quiz-rate-done");
-        doneBtn.setAttribute("aria-keyshortcuts", "2");
-      } else if (q.options && result === "done") {
-        scheduleAutoNext();
-      }
-    }
-
-    if (q.options) {
-      const list = el("div", undefined, card, "option-list");
-      q.options.forEach((opt, idx) => {
-        const b = el("button", undefined, list, "option-btn");
-        b.type = "button";
-        if (idx < 9) b.setAttribute("aria-keyshortcuts", String(idx + 1));
-        el("span", String.fromCharCode(65 + idx), b, "option-letter");
-        const optCopy = el("span", undefined, b);
-        appendInline(optCopy, opt);
-        b.addEventListener("click", () => {
-          if (answered) return;
-          showFeedback(idx === q.correct ? "done" : "retry", idx);
-        });
-        optionButtons.push(b);
-      });
-    } else {
-      const revealRow = el("div", undefined, card, "quiz-reveal-row");
-      if (writtenSteps.length >= 2) {
-        const stepBtn = makeBtn(revealRow, t(`逐步看 (${writtenSteps.length} 步)`, `Step by step (${writtenSteps.length})`), () => {
-          revealRow.hidden = true;
-          revealedSteps = 1;
-          showFeedback(null, undefined, 1);
-        }, "btn btn-primary quiz-step-start-btn");
-        stepBtn.setAttribute("data-step-start", "1");
-        makeBtn(revealRow, t("看解析", "Reveal answer"), () => {
-          revealRow.hidden = true;
-          revealedSteps = writtenSteps.length;
-          showFeedback(null);
-        }, "btn btn-soft quiz-reveal-all-btn");
       } else {
-        makeBtn(revealRow, t("看解析", "Reveal answer"), () => {
-          revealRow.hidden = true;
-          showFeedback(null);
-        }, "btn btn-primary quiz-reveal-all-btn");
+        el("span", activeTopic.title, headLeft, "split-title").title = activeTopic.title;
       }
-    }
+      const headActions = el("div", undefined, head, "split-head-actions");
+      makeBtn(headActions, t("全屏精讲", "Full notes"), () => jumpToTopic(activeTopic.id), "btn btn-soft btn-sm");
+      const closeBtn = makeBtn(headActions, "×", () => {
+        splitNoteTopicId = "";
+        syncQuizNoteSplitPane(false);
+      }, "split-close-btn");
+      closeBtn.setAttribute("aria-label", t("关闭分屏", "Close split view"));
+      closeBtn.title = t("关闭分屏 (Esc)", "Close split view (Esc)");
 
-    const nav = el("div", undefined, card, "quiz-nav");
-    const navBtns = el("div", undefined, nav, "quiz-nav-group");
-    const prevBtn = makeBtn(navBtns, t("← 上一题", "← Previous"), () => { quizIdx--; renderQuiz(); });
-    prevBtn.disabled = quizIdx === 0;
-    prevBtn.setAttribute("aria-keyshortcuts", "ArrowLeft");
-    const isLast = quizIdx === quizQueue.length - 1;
-    const nextBtn = makeBtn(
-      navBtns,
-      isLast ? t("完成 →", "Finish →") : t("下一题 →", "Next →"),
-      () => { if (isLast) quizFinished = true; else quizIdx++; renderQuiz(); },
-      "btn btn-primary",
-    );
-    nextBtn.setAttribute("aria-keyshortcuts", "ArrowRight");
-    if (topicObj) {
-      makeBtn(nav, t("看知识点", "Review concept"), () => jumpToTopic(topicObj.id), "btn btn-soft btn-sm");
-    }
+      const body = el("div", undefined, splitCompanion, "split-body");
+      const { card: noteCard } = renderConceptCard(body, activeTopic, { inSplit: true });
+      if (shouldScroll) {
+        noteCard.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+      }
+    };
+    activeSplitSync = () => syncQuizNoteSplitPane(false);
+    syncQuizNoteSplitPane(false);
   }
 
   function renderFlashcards() {
@@ -4982,37 +6569,60 @@ function renderStudy() {
     else renderQuiz();
   }
 
-  // Keyboard shortcuts for quiz & flashcards
+  // Keyboard shortcuts for quiz, split-quiz & flashcards
   window.addEventListener("keydown", event => {
     if (dialog.open) return;
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
-    if ((viewMode === "quiz" || viewMode === "mistakes") && !quizFinished && quizQueue.length) {
-      if (event.key === "ArrowLeft" && quizIdx > 0) { quizIdx--; renderQuiz(); return; }
+    if (event.key === "Escape" && isSplitOpen()) {
+      event.preventDefault();
+      if (viewMode === "notes") splitQuiz = null;
+      else splitNoteTopicId = "";
+      activeSplitSync?.();
+      return;
+    }
+
+    const splitQuizActive = viewMode === "notes" && splitQuiz && !splitQuiz.finished && splitQuiz.queue.length > 0;
+    const mainQuizActive = (viewMode === "quiz" || viewMode === "mistakes") && !quizFinished && quizQueue.length > 0;
+
+    if (mainQuizActive || splitQuizActive) {
+      const scope = splitQuizActive
+        ? (viewHost.querySelector(".split-companion") || viewHost)
+        : (viewHost.querySelector(".split-primary") || viewHost);
+      if (event.key === "ArrowLeft") {
+        if (splitQuizActive && splitQuiz.idx > 0) { splitQuiz.idx--; activeSplitSync?.(); return; }
+        if (mainQuizActive && quizIdx > 0) { quizIdx--; renderQuiz(); return; }
+      }
       if (event.key === "ArrowRight") {
+        if (splitQuizActive) {
+          if (splitQuiz.idx < splitQuiz.queue.length - 1) splitQuiz.idx++;
+          else splitQuiz.finished = true;
+          activeSplitSync?.();
+          return;
+        }
         if (quizIdx < quizQueue.length - 1) quizIdx++;
         else quizFinished = true;
         renderQuiz();
         return;
       }
       if (event.key === " " && !document.activeElement?.closest?.("button")) {
-        const nextStep = viewHost.querySelector("[data-step-next]");
-        const startStep = viewHost.querySelector("[data-step-start]");
-        const revealAll = viewHost.querySelector(".quiz-reveal-all-btn");
+        const nextStep = scope.querySelector("[data-step-next]");
+        const startStep = scope.querySelector("[data-step-start]");
+        const revealAll = scope.querySelector(".quiz-reveal-all-btn");
         if (nextStep && !nextStep.hidden) { event.preventDefault(); nextStep.click(); return; }
         if (startStep && !startStep.closest("[hidden]")) { event.preventDefault(); startStep.click(); return; }
         if (revealAll && !revealAll.closest("[hidden]")) { event.preventDefault(); revealAll.click(); return; }
       }
       const num = Number(event.key);
       if (num >= 1 && num <= 9) {
-        const btns = viewHost.querySelectorAll(".option-btn");
+        const btns = scope.querySelectorAll(".option-btn");
         if (btns.length) {
           if (btns[num - 1] && !btns[num - 1].disabled) btns[num - 1].click();
         } else if (num === 1) {
-          viewHost.querySelector(".quiz-rate-retry")?.click();
+          scope.querySelector(".quiz-rate-retry")?.click();
         } else if (num === 2) {
-          viewHost.querySelector(".quiz-rate-done")?.click();
+          scope.querySelector(".quiz-rate-done")?.click();
         }
       }
     } else if (viewMode === "flashcards") {

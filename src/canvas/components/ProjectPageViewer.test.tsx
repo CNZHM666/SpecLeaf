@@ -127,3 +127,88 @@ it("opens the matched source, navigates its conversation, and keeps other citati
   fireEvent.click(within(drawer).getByRole("button", { name: "在原文阅读器中打开完整对话" }));
   expect(onOpenConversation).toHaveBeenCalledWith(chatId, "msg-4");
 });
+
+it("loads review-data offline images, expands multi-turn episodes, and copies handoff snippets from iframe", async () => {
+  const db = await getDatabase();
+  const chatId = "claude:study";
+  await db.put("conversations", {
+    id: chatId,
+    platform: "claude",
+    title: "理解闭包与作用域",
+    url: "https://claude.ai/chat/study",
+    updatedAt: 20,
+    messageCount: 4,
+    importState: "complete",
+    hydrationState: "hydrated",
+  });
+  const turns = [
+    { id: "s-0", role: "user" as const, content: "我以为函数执行完局部变量就销毁了。" },
+    { id: "s-1", role: "assistant" as const, content: "只要内部函数引用了外层变量，词法环境就会被保留。" },
+    { id: "s-2", role: "user" as const, content: "那循环里的 var 和 let 为什么表现不一样？![图解](<atlas-image:study_img_1>)" },
+    { id: "s-3", role: "assistant" as const, content: "因为 let 每次迭代创建新的块级绑定。" },
+  ];
+  for (const [messageIndex, turn] of turns.entries()) {
+    await db.put("messages", {
+      ...turn,
+      conversationId: chatId,
+      messageIndex,
+      preview: turn.content,
+      contentHash: turn.id,
+      createdAt: messageIndex + 1,
+      updatedAt: messageIndex + 1,
+    });
+  }
+  const page: ProjectPage = {
+    id: "workspace:study-v2",
+    projectId: "proj-study",
+    title: "闭包学习工作台",
+    filename: "闭包学习.html",
+    origin: "workspace",
+    kind: "study",
+    version: 1,
+    html: '<script type="application/json" id="review-data">' + JSON.stringify({
+      images: { "images/closure.png": "data:image/png;base64,iVBORw0KGgo=" },
+      sourceImages: { m0003: ["images/closure.png"] },
+    }) + "</script>",
+    sourceMode: "conversations",
+    sourceIds: [chatId],
+    covered: [],
+    evidence: [
+      { id: "m0001", conversationId: chatId, messageId: "s-0", title: "理解闭包与作用域", excerpt: "局部变量销毁" },
+      { id: "m0003", conversationId: chatId, messageId: "s-2", title: "理解闭包与作用域", excerpt: "var 和 let" },
+    ],
+    createdAt: 200,
+    updatedAt: 200,
+  };
+  await db.put("projectPages", page);
+
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+
+  render(
+    <PreferencesProvider>
+      <ProjectPageViewer
+        pageId={page.id}
+        onSelectPage={vi.fn()}
+        onOpenProject={vi.fn()}
+      />
+    </PreferencesProvider>,
+  );
+
+  const frame = (await screen.findByTitle(page.title)) as HTMLIFrameElement;
+  window.dispatchEvent(new MessageEvent("message", {
+    source: frame.contentWindow,
+    data: { type: "specleaf-cite", alias: "m0003", aliases: ["m0001", "m0003"] },
+  }));
+
+  const drawer = await screen.findByRole("complementary", { name: "原对话依据" });
+  expect(await within(drawer).findByText("我以为函数执行完局部变量就销毁了。")).toBeVisible();
+  expect(await within(drawer).findByRole("img", { name: "图解" })).toHaveAttribute("src", "data:image/png;base64,iVBORw0KGgo=");
+
+  window.dispatchEvent(new MessageEvent("message", {
+    source: frame.contentWindow,
+    data: { type: "specleaf-copy-handoff", text: "## 续聊上下文\n\n继续讨论闭包优化" },
+  }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith("## 续聊上下文\n\n继续讨论闭包优化"));
+  expect(await screen.findByText(/已复制续聊上下文/)).toBeVisible();
+});

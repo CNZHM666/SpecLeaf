@@ -8,7 +8,6 @@ import { saveProjectMarkdownText } from "../storage/sidecar-projects";
 import { NativeProjects } from "./NativeProjects";
 import { ProjectContextCards } from "./ProjectContextCards";
 import { SidecarProjectWiki } from "./SidecarProjectWiki";
-import { projectDesk } from "../storage/project-desk";
 import type { AtlasMessage } from "../shared/messages";
 import type { ProjectPage } from "../shared/project-pages";
 import { PROJECT_FILE_DRAG } from "../shared/project-files";
@@ -109,8 +108,8 @@ it("merges interactive HTML pages into the 交接 tab and opens them in a dedica
   sendMessage.mockClear();
 
   render(<NativeProjects zh onToggleLanguage={vi.fn()} conversationId={chat} conversationTitle="架构讨论" canInsert platformLabel="Gemini" />);
-  expect(await screen.findByRole("tab", { name: "交接" })).toHaveAttribute("aria-selected", "true");
-  expect(screen.queryByRole("tab", { name: "互动网页" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "素材" })).not.toBeInTheDocument();
   const openBtn = await screen.findByRole("button", { name: /^系统架构全景\.html/u });
   fireEvent.click(openBtn);
   await waitFor(() => expect(sendMessage).toHaveBeenCalledWith({ type: "ATLAS_OPEN_PAGE", pageId: "workspace:page-v1" }));
@@ -140,7 +139,7 @@ it("opens a project's Wiki in the sidebar and offers direct navigation to workbe
 
   expect(screen.queryByRole("button", { name: "查找历史消息" })).not.toBeInTheDocument();
   fireEvent.click(await screen.findByRole("button", { name: project.title }));
-  expect(screen.getByRole("tablist", { name: "项目工作区" })).toBeVisible();
+  expect(screen.queryByRole("tablist", { name: "项目工作区" })).not.toBeInTheDocument();
   let wiki = screen.getByRole("region", { name: "项目 Wiki" });
   expect(within(wiki).getByRole("heading", { name: "章节目录" })).toBeVisible();
   expect(screen.queryByText(project.goal)).not.toBeInTheDocument();
@@ -154,8 +153,7 @@ it("opens a project's Wiki in the sidebar and offers direct navigation to workbe
   wiki = screen.getByRole("region", { name: "项目 Wiki" });
   expect(await within(wiki).findByText(/需求采集提取目标与约束/)).toBeVisible();
   expect(within(wiki).getByText("1 / 2")).toBeVisible();
-  expect(screen.queryByRole("tablist", { name: "项目工作区" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("tabpanel")).not.toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "项目文档" })).not.toBeInTheDocument();
   fireEvent.click(within(wiki).getByRole("button", { name: "下一章" }));
   expect(await within(wiki).findByText("下一章保留已确认的实施步骤。")).toBeVisible();
   expect(within(wiki).getByText("2 / 2")).toBeVisible();
@@ -164,7 +162,7 @@ it("opens a project's Wiki in the sidebar and offers direct navigation to workbe
   await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith({ type: "ATLAS_OPEN_REVIEW", sessionId: project.id, sectionId: "next" }));
   fireEvent.click(within(wiki).getByRole("button", { name: "章节目录" }));
   expect(within(screen.getByRole("region", { name: "项目 Wiki" })).getByRole("button", { name: "核心流程" })).toBeVisible();
-  expect(screen.getByRole("tablist", { name: "项目工作区" })).toBeVisible();
+  expect(screen.getByRole("region", { name: "项目文档" })).toBeVisible();
   expect(screen.getByRole("button", { name: "删除项目" })).toBeVisible();
   expect(screen.queryByLabelText("侧栏设置")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "返回我的项目" }));
@@ -173,40 +171,16 @@ it("opens a project's Wiki in the sidebar and offers direct navigation to workbe
   await waitFor(() => expect(sendMessage).toHaveBeenLastCalledWith({ type: "ATLAS_OPEN", home: true }));
 });
 
-it("keeps files and sticky notes beside the document without writing them into the Wiki", async () => {
+it("keeps project detail single-page with no Assets tab and hides empty outputs section", async () => {
   const project = await createLivingProject("工作区", "", "zh-CN");
   vi.stubGlobal("chrome", { runtime: { sendMessage: vi.fn() } });
   render(<NativeProjects zh onToggleLanguage={vi.fn()} conversationId="chat" conversationTitle="当前对话" canInsert platformLabel="ChatGPT"/>);
   fireEvent.click(await screen.findByRole("button", { name: project.title }));
-  expect(screen.getByRole("tab", { name: "交接" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+  expect(screen.queryByRole("tab", { name: "素材" })).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "项目资料" })).not.toBeInTheDocument();
-  fireEvent.keyDown(screen.getByRole("tab", { name: "交接" }), { key: "ArrowRight" });
-  expect(screen.getByRole("tab", { name: "素材" })).toHaveFocus();
-  expect(screen.getByRole("tabpanel", { name: "素材" })).toBeVisible();
-  expect(await screen.findByText("拖入、粘贴或点击添加资料")).toBeVisible();
-  expect(screen.queryByRole("checkbox", { name: "自动收录本页上传" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "便利贴" }));
-  const create = screen.getByRole("button", { name: "新建" });
-  await waitFor(() => expect(create).toBeEnabled());
-  fireEvent.click(create);
-  fireEvent.change(screen.getByRole("textbox", { name: "便利贴内容" }), { target: { value: "待会儿问暂停规则" } });
-  fireEvent.click(screen.getByRole("button", { name: "保存" }));
-  expect(within(await screen.findByRole("list", { name: "已保存的便利贴" })).getByText("待会儿问暂停规则")).toBeVisible();
-  expect((await projectDesk(project.canvasId!)).notes[0].text).toBe("待会儿问暂停规则");
-  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-  try {
-    fireEvent.click(screen.getByRole("button", { name: "复制便利贴" }));
-    expect(writeText).toHaveBeenCalledExactlyOnceWith("待会儿问暂停规则");
-    expect(await screen.findByText(/已复制便利贴/)).toBeVisible();
-  } finally {
-    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
-    else Reflect.deleteProperty(navigator, "clipboard");
-  }
-  fireEvent.click(screen.getByRole("tab", { name: "交接" }));
-  expect(screen.queryByText("待会儿问暂停规则")).not.toBeInTheDocument();
-  expect((await (await getDatabase()).get("focusSessions", project.id))?.sections).toEqual([]);
+  expect(screen.queryByRole("heading", { name: /^项目产出/ })).not.toBeInTheDocument();
+  expect(screen.queryByText(/暂无产出/)).not.toBeInTheDocument();
 });
 
 it("omits the legacy version-diff card while opening the saved Markdown document cleanly", async () => {
@@ -224,7 +198,7 @@ it("omits the legacy version-diff card while opening the saved Markdown document
   render(<NativeProjects zh onToggleLanguage={vi.fn()} conversationId="chat" conversationTitle="当前对话" canInsert platformLabel="Gemini"/>);
   const cards = await screen.findByRole("region", { name: "项目文档" });
   const sources = (await screen.findByText("关联对话")).closest("summary")!;
-  expect(sources.compareDocumentPosition(screen.getByRole("tablist")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(sources.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(cards).getByRole("heading", { name: /^项目产出/ })).toBeVisible();
   expect(within(cards).queryByRole("heading", { name: "本轮更新" })).toBeNull();
 
@@ -259,7 +233,7 @@ it("previews a dropped Markdown update, keeps its previous version, and attaches
   const db = await getDatabase();
   expect((await db.getAll("focusSessions")).some(entry => entry.sections[0]?.body.includes("下周发布。"))).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "保存这版" }));
-  expect(await screen.findByText("已保存总结文档。")).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole("region", { name: "导入预览" })).not.toBeInTheDocument());
   const latest = (await db.getAll("focusSessions")).find(entry => entry.previousSessionId === previous.id)!;
   expect(await db.get("focusSessions", previous.id)).toMatchObject({ sections: previous.sections });
   expect(latest.sections[0].body).toContain("下周发布。");
@@ -324,55 +298,49 @@ it("includes soft preference focus, optional idea, and avoids referencing missin
       onSave={vi.fn()}
     />,
   );
-  // Generator card is open by default with 自由定制 selected and a multi-line custom prompt box.
+  // Frameless generator is always visible with 自动 selected by default.
   expect(screen.getByRole("radio", { name: "互动网页" })).toHaveAttribute("aria-checked", "true");
   expect(screen.getByRole("radio", { name: "总结文档" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "自由定制" })).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText(/按你的提示词自由发挥/)).toBeVisible();
-  fireEvent.change(screen.getByRole("textbox", { name: "自定义提示词（可选）" }), { target: { value: "做成 5 天行程时间轴" } });
+  expect(screen.getByRole("button", { name: "自动" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("heading", { name: /^项目产出/ })).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("textbox", { name: "补充要求（可选）" }), { target: { value: "重点画概念关系图" } });
   fireEvent.click(screen.getByRole("button", { name: /复制 Agent 指令/ }));
   await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
   expect(onSyncWorkspace).toHaveBeenCalledWith({ silent: true, pullChat: "if-missing" });
-  const customPrompt = writeText.mock.calls[0][0] as string;
-  expect(customPrompt).toContain("自由定制模式");
-  expect(customPrompt).toContain("用户定制要求：做成 5 天行程时间轴");
-  expect(customPrompt).toContain("SpecLeaf 基础底座契约");
+  const autoPrompt = writeText.mock.calls[0][0] as string;
+  expect(autoPrompt).toContain("重点画概念关系图");
+  expect(autoPrompt).toContain("specleaf-interactive-page");
 
-  // Re-open chooser to test preset chips (学习刷题 / 总结文档 / 两者都要).
-  fireEvent.click(screen.getByRole("button", { name: /交给 Agent 生成/ }));
-  fireEvent.click(screen.getByRole("button", { name: "学习刷题" }));
-  expect(screen.getByText(/接着学、复习知识点或验证独立作答/)).toBeVisible();
+  // Switch presets directly without re-opening any accordion (only 自动 / 学习 / 项目 exposed).
+  fireEvent.click(screen.getByRole("button", { name: "学习" }));
   fireEvent.change(screen.getByRole("textbox", { name: "补充想法（可选）" }), { target: { value: "重点考内存模型" } });
   fireEvent.click(screen.getByRole("button", { name: /复制 Agent 指令/ }));
   await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
   const prompt = writeText.mock.calls[1][0] as string;
   expect(prompt).toContain("当前没有 项目进展.md");
   expect(prompt).toContain("study");
-  expect(prompt).toContain("补充想法：重点考内存模型");
+  expect(prompt).toContain("重点考内存模型");
   expect(prompt).toContain("[1]");
 
-  fireEvent.click(screen.getByRole("button", { name: /交给 Agent 生成/ }));
   fireEvent.click(screen.getByRole("radio", { name: "总结文档" }));
   expect(screen.getByRole("group", { name: "总结文档模板" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "排障记录" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "自由定制" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "学习笔记" }));
-  expect(screen.getByText(/概念公式、卡点纠偏与代表母题/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "自动" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "学习" }));
   fireEvent.click(screen.getByRole("button", { name: /复制 Agent 指令/ }));
   await waitFor(() => expect(writeText).toHaveBeenCalledTimes(3));
   const mdPrompt = writeText.mock.calls[2][0] as string;
-  expect(mdPrompt).toContain("study（学习与刷题）");
-  expect(mdPrompt).toContain("禁止抽样略题");
+  expect(mdPrompt).toContain("study");
+  expect(mdPrompt).toContain("specleaf-summarize");
 
-  fireEvent.click(screen.getByRole("button", { name: /交给 Agent 生成/ }));
   fireEvent.click(screen.getByRole("radio", { name: "两者都要" }));
   expect(screen.getByRole("group", { name: "统一生成模板" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "排障步骤" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "产品全景" }));
+  fireEvent.click(screen.getByRole("button", { name: "项目" }));
   fireEvent.click(screen.getByRole("button", { name: /复制 Agent 指令/ }));
   await waitFor(() => expect(writeText).toHaveBeenCalledTimes(4));
   const bothPrompt = writeText.mock.calls[3][0] as string;
-  expect(bothPrompt).toContain("project（项目与产品）");
+  expect(bothPrompt).toContain("project");
   expect(bothPrompt).toContain("product");
 });
 
@@ -485,18 +453,19 @@ it("shows global default workspace binding on My Projects and keeps project deta
   const project = await createLivingProject("硬件AI", "", "zh-CN");
   render(<NativeProjects zh onToggleLanguage={vi.fn()} conversationId="" conversationTitle="" canInsert={false} platformLabel="" />);
 
-  // 1. Directory view ("我的项目") displays the global default workspace binding prompt and unified dismissible notice bar.
+  // 1. Directory view ("我的项目") displays the unified default workspace card without noisy success banners.
   expect(await screen.findByText("尚未绑定本地工作区")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "选择目录" }));
   await waitFor(() => expect(pickSpy).toHaveBeenCalledWith());
-  expect(await screen.findByText("默认工作区 · SpecLeaf")).toBeVisible();
+  expect(await screen.findByText("SpecLeaf")).toBeVisible();
+  expect(screen.getByText("默认工作区 · 已绑定")).toBeVisible();
   expect(screen.getByRole("button", { name: "更换" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "关闭提示" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "关闭提示" })).not.toBeInTheDocument();
 
-  // 2. Inside a project, folder bar & floating "写入工作区" row are completely absent; generator is open by default.
+  // 2. Inside a project, folder bar, empty outputs box, and floating "写入工作区" row are absent; generator is open by default.
   fireEvent.click(screen.getByRole("button", { name: project.title }));
   expect(await screen.findByRole("button", { name: "复制 Agent 指令" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "读取最新产出" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: /^项目产出/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "写入工作区" })).not.toBeInTheDocument();
   expect(screen.queryByText("尚未绑定本地工作区")).not.toBeInTheDocument();
   expect(screen.queryByText("更换独立目录")).not.toBeInTheDocument();
@@ -544,4 +513,67 @@ it("unifies chat sync with workspace export and avoids re-scraping already saved
   expect(sync).toHaveBeenCalledTimes(1);
   expect(write).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ readPages: false }));
   expect(await screen.findByText(/指令已复制/)).toBeVisible();
+});
+
+it("auto-saves conflict-free disk Markdown updates without extra confirmation and triggers fast capture for stale chats", async () => {
+  const id = "gemini:stale-chat";
+  await (await getDatabase()).put("conversations", { id, title: "续聊对话", platform: "gemini", url: "https://gemini.google.com/app/stale",
+    updatedAt: 1, messageCount: 6, importState: "complete" });
+  const created = await createLivingProject("自动入库测试", "", "zh-CN", [id]);
+  const sendMessage = vi.fn().mockResolvedValue({ ok: true });
+  vi.stubGlobal("chrome", { runtime: { sendMessage } });
+  const workspace = await import("../storage/local-workspace");
+  vi.spyOn(workspace, "getWorkspaceRootStatus").mockResolvedValue({ state: "ready", name: "SpecLeaf" });
+  const incomingDraft = {
+    title: "自动入库测试",
+    sections: [{ id: "s1", title: "最新章节", transition: "", kind: "finding" as const, body: "# 自动入库测试\n\n无需二次确认直接保存。", origin: "markdown" as const, evidenceIds: [] }],
+    evidence: [],
+    unresolved: [],
+    handoffFound: true,
+  };
+  const syncSpy = vi.spyOn(workspace, "syncProjectWorkspace")
+    .mockResolvedValueOnce({
+      folderRelativePath: "projects/auto-save",
+      conversationsWritten: 1,
+      newMessagesCount: 2,
+      imagesExported: 0,
+      documentUpdated: false,
+      pages: [],
+      skippedPages: [],
+    })
+    .mockResolvedValueOnce({
+      folderRelativePath: "projects/auto-save",
+      conversationsWritten: 1,
+      newMessagesCount: 0,
+      imagesExported: 0,
+      documentUpdated: true,
+      incomingDocument: { draft: incomingDraft, mtime: Date.now(), hash: "h1", conflict: false },
+      pages: [],
+      skippedPages: [],
+    })
+    .mockResolvedValueOnce({
+      folderRelativePath: "projects/auto-save",
+      conversationsWritten: 1,
+      newMessagesCount: 0,
+      imagesExported: 0,
+      documentUpdated: false,
+      pages: [],
+      skippedPages: [],
+    });
+  const copy = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText: copy }, configurable: true });
+
+  render(<NativeProjects zh onToggleLanguage={vi.fn()} conversationId={id} conversationTitle="续聊对话" pageUrl="https://gemini.google.com/app/stale" canInsert platformLabel="Gemini" />);
+  // 1. Clicking Copy Agent prompt on a previously saved chat triggers lightweight ATLAS_SIDECAR_CAPTURE automatically.
+  fireEvent.click(await screen.findByRole("button", { name: "复制 Agent 指令" }));
+  await waitFor(() => expect(copy).toHaveBeenCalledOnce());
+  expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({ type: "ATLAS_SIDECAR_CAPTURE", conversationId: id }));
+
+  // 2. Clicking "读取最新产出" auto-saves conflict-free MD immediately (no manual "保存这版" preview gate).
+  fireEvent.click(screen.getAllByRole("button", { name: "读取最新产出" })[0]);
+  expect(await screen.findByText(/已自动更新 项目进展\.md/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "保存这版" })).not.toBeInTheDocument();
+  expect(syncSpy).toHaveBeenCalledTimes(3);
+  const latest = (await (await getDatabase()).getAll("focusSessions")).find(entry => entry.canvasId === created.canvasId && entry.sections.some(s => s.body.includes("无需二次确认直接保存")));
+  expect(latest).toBeTruthy();
 });

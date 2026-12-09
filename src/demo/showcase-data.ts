@@ -5,7 +5,7 @@ export type ShowcaseLocale = "zh" | "en";
 export type ShowcaseKind = "product" | "study";
 
 export interface ShowcaseTurn {
-  field: "question" | "answer" | "correction";
+  field: string;
   role: "user" | "assistant";
   label: string;
 }
@@ -17,6 +17,7 @@ export interface ShowcaseContext {
   answer?: string;
   correction?: string;
   turns: ShowcaseTurn[];
+  [key: string]: unknown;
 }
 
 export interface ShowcaseBundle {

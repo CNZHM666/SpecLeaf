@@ -415,6 +415,49 @@ it("upserts external HTML from the project root and legacy pages/, tracks update
   expect(await listProjectPages(projectId)).toEqual([legacy]);
 });
 
+it("reads template metadata safely in either attribute order and backfills cached pages without a new version", async () => {
+  const { workspace, root } = setup();
+  const { project, projectId, db } = await seed();
+  await workspace.pickWorkspaceRoot();
+  const sync = await workspace.syncProjectWorkspace(project, { zh: false });
+  const dir = await root.dir(sync.folderRelativePath);
+  const entries = [
+    ["study", 'type="application/json" id="review-data"', { kind: "study", studyMode: "concept" }, "study", { template: "study", studyMode: "concept" }],
+    ["product", "id='product-data' type='application/json'", { kind: "product", studyMode: "drill" }, "custom", { template: "product" }],
+    ["comparison", 'id="review-data"', { kind: "comparison" }, "custom", { template: "comparison" }],
+    ["procedure", 'id="review-data"', { kind: "procedure" }, "custom", { template: "procedure" }],
+    ["v1-study", 'id="review-data"', { kind: "study" }, "study", { template: "study" }],
+    ["unknown-mode", 'id="review-data"', { kind: "study", studyMode: "unknown" }, "study", { template: "study" }],
+    ["unrecognized", 'id="review-data"', { kind: "unknown" }, "custom", undefined],
+    ["custom", 'data-id="review-data"', { kind: "study", studyMode: "path" }, "custom", undefined],
+  ] as const;
+  for (const [name, attrs, data] of entries) {
+    (await dir.file(name + ".html", true)).put(`<!doctype html><title>${name}</title><main><script ${attrs}>${JSON.stringify({ data })}</script></main>`);
+  }
+  const malformed = await dir.file("malformed.html", true);
+  malformed.put('<title>Malformed</title><script id="review-data" type="application/json">{broken}</script>');
+  const indexed = await workspace.syncProjectWorkspace(project, { zh: false });
+  const pages = new Map(indexed.pages.map(page => [page.title, page]));
+  for (const [name, , , kind, pageMeta] of entries) {
+    expect(pages.get(name)?.kind).toBe(kind);
+    expect(pages.get(name)?.pageMeta).toEqual(pageMeta);
+  }
+  expect(pages.get("Malformed")?.kind).toBe("custom");
+  expect(pages.get("Malformed")?.pageMeta).toBeUndefined();
+
+  const study = pages.get("study")!;
+  await db.put("projectPages", { ...study, kind: "custom", pageMeta: undefined });
+  const refreshed = await workspace.syncProjectWorkspace(project, { zh: false });
+  expect(refreshed.pages.find(page => page.id === study.id)).toEqual(study);
+  expect((await listProjectPages(projectId)).find(page => page.id === study.id)).toEqual(study);
+
+  (await dir.file("study.html")).put('<title>Updated</title><script id="review-data">{"data":{"kind":"study","studyMode":"path"}}</script>');
+  const revised = await workspace.syncProjectWorkspace(project, { zh: false });
+  expect(revised.pages.find(page => page.id === study.id)).toMatchObject({
+    version: study.version + 1, pageMeta: { template: "study", studyMode: "path" },
+  });
+});
+
 it("uses clean project folder names without hash suffixes, avoids title collisions, and follows renamed folders by projectId", async () => {
   const { workspace, root } = setup();
   await workspace.pickWorkspaceRoot();
@@ -435,7 +478,7 @@ it("uses clean project folder names without hash suffixes, avoids title collisio
   expect(projectsDir.children.has("硬件AI方向推荐")).toBe(false);
 });
 
-it("builds instructions for the chosen project and confines page updates to the pages directory", () => {
+it("builds instructions for the chosen project and confines page updates to the project directory", () => {
   const base = { projectTitle: "Research", folderRelativePath: "projects/research-ab", zh: false };
   const progress = buildWorkspaceProgressPrompt({ ...base, newMessagesCount: 3, instruction: "Summarize the diagrams." });
   expect(progress).toContain("3 new messages");
@@ -445,8 +488,8 @@ it("builds instructions for the chosen project and confines page updates to the 
   expect(progress).toContain("md-audit.mjs --scan");
   expect(progress).toContain("md-audit.mjs --check");
   const studyProgress = buildWorkspaceProgressPrompt({ ...base, zh: true, newMessagesCount: 0, focus: "study" });
-  expect(studyProgress).toContain("study（学习与刷题）");
-  expect(studyProgress).toContain("禁止抽样略题");
+  expect(studyProgress).toContain("学习用 study");
+  expect(studyProgress).toContain("只交付 MD 时保留全部有依据的原题");
   const enPage = buildWorkspacePagePrompt(base);
   expect(enPage).toContain("specleaf-interactive-page/SKILL.en.md");
   expect(enPage).toContain('"lang": "en"');
@@ -464,7 +507,9 @@ it("builds instructions for the chosen project and confines page updates to the 
   expect(combined).toContain("specleaf-summarize");
   expect(combined).toContain("specleaf-interactive-page");
   expect(combined).toContain("specleaf-summarize/SKILL.md");
-  expect(combined).toContain("study（学习与刷题）");
+  expect(combined).toContain("完整题库交给 HTML");
+  expect(combined).toContain("高频母题与真实错题／错因索引");
+  expect(combined).not.toContain("只交付 MD 时保留全部有依据的原题");
   expect(combined).toContain('"lang": "zh"');
   const enCombined = buildWorkspaceCombinedPrompt({ ...base, newMessagesCount: 2 });
   expect(enCombined).toContain("specleaf-summarize/SKILL.en.md");
@@ -476,8 +521,8 @@ it("builds instructions for the chosen project and confines page updates to the 
   expect(customPage).toContain("用户定制要求：做成 5 天行程时间轴");
   expect(customPage).toContain("SpecLeaf 基础底座契约");
   const customBlankMd = buildWorkspaceProgressPrompt({ projectTitle: "笔记", folderRelativePath: "projects/notes", newMessagesCount: 1, focus: "custom", zh: true });
-  expect(customBlankMd).toContain("自由定制模式（未填额外要求）");
-  expect(customBlankMd).toContain("SpecLeaf 基础底座契约");
+  expect(customBlankMd).toContain("按对话主任务自动选择文档模式");
+  expect(customBlankMd).not.toContain("自由定制模式");
 });
 
 it("distinguishes new conversations from incremental edits and preserves existing page data in all applicable prompts", () => {
@@ -503,11 +548,39 @@ it("distinguishes new conversations from incremental edits and preserves existin
     expect(prompt).toContain('--extract-data "Review.html" "review-data.json"');
     expect(prompt).toContain("禁止从零重写");
   }
-  expect(buildWorkspaceCombinedPrompt(delta)).toContain("先完整生成 项目进展.md 并通过 md-audit.mjs --check，再依据全量事实增量编译 HTML");
-  expect(buildWorkspaceCombinedPrompt({ ...delta, totalMessagesCount: 149 })).not.toContain("不得压缩或省略");
+  expect(buildWorkspaceCombinedPrompt(delta)).toContain("按时间通扫全部对话并核对中后段转向");
+  expect(buildWorkspaceCombinedPrompt({ ...delta, totalMessagesCount: 149 })).not.toContain("按时间通扫全部对话");
   const english = buildWorkspaceCombinedPrompt({ ...delta, zh: false });
   expect(english).toContain("Existing conversations: 4 added / 2 edited / 1 removed messages.");
-  expect(english).toContain("Do not compress or omit substantive material from the latter half.");
+  expect(english).toContain("scan the full chronology and verify late turning points");
+});
+
+it("uses built-in templates automatically and gives combined study outputs distinct responsibilities in both languages", () => {
+  const base = { projectTitle: "Learning project", folderRelativePath: "projects/learning", newMessagesCount: 0 };
+  const automatic = buildWorkspacePagePrompt({ ...base, zh: true, focus: "auto", kind: "comparison" });
+  for (const guidance of ["build-review.mjs", "review.html", "product.html", "concept", "path", "drill", "误解→顿悟"]) {
+    expect(automatic).toContain(guidance);
+  }
+  expect(automatic).not.toContain("comparison");
+  expect(buildWorkspacePagePrompt({ ...base, zh: false, focus: "custom", instruction: " " })).toContain("Compile the matching built-in template");
+  const explicit = buildWorkspacePagePrompt({ ...base, zh: false, focus: "custom", instruction: "Show a controllable simulation" });
+  expect(explicit).toContain("only for an explicit user request that needs an interaction the templates cannot express");
+  expect(explicit).toContain("Show a controllable simulation");
+  expect(buildWorkspaceProgressPrompt({ ...base, zh: false, focus: "research" })).not.toContain("`research`");
+  expect(buildWorkspaceProgressPrompt({ ...base, zh: false, focus: "writing" })).not.toContain("`writing`");
+
+  const study = buildWorkspaceCombinedPrompt({ ...base, zh: false, focus: "study" });
+  expect(study).toContain("Put the full question bank in HTML");
+  expect(study).toContain("representative problem types and a cited index of real mistakes");
+  expect(study).toContain("Create zero multiple-choice questions");
+  expect(study).not.toContain("For Markdown-only delivery");
+  const project = buildWorkspaceCombinedPrompt({ ...base, zh: false, focus: "product" });
+  expect(project).toContain("Include What Changed only when making a substantive revision");
+  expect(project).toContain("Establish the current baseline on a first draft and omit deltaSummary and delta");
+  expect(project).toContain("mark at least one corresponding item with delta");
+  expect(project).toContain("keep them out of the deliverable");
+  expect(project).toMatch(/link architecture nodes to decisions and trade-offs/i);
+  expect(project).toContain("open questions the next AI needs");
 });
 
 it.each(["study", "product"] as const)("builds, extracts and recompiles a %s page with platform context titles", async kind => {
